@@ -43,7 +43,6 @@
             (vcPackagesFor epkgs)
             ++ (with pkgs; [
               epkgs.nerd-icons
-              emacs-lsp-booster
             ]);
         };
 
@@ -84,18 +83,22 @@
           '';
         };
 
-        jormungandr = pkgs.symlinkJoin {
-          name = "jormungandr";
-          paths = [jormungandr-unwrapped jormungandr-eln-cache];
-          nativeBuildInputs = [pkgs.makeWrapper];
-          postBuild = ''
-            wrapProgram $out/bin/emacs \
-              --set JORMUNGANDR_DISABLE_PACKAGE_EL 1 \
-              --set JORMUNGANDR_ELN_DIR "$out/share/emacs/native-lisp" \
-              --run ${pkgs.lib.escapeShellArg cfgWrapper} \
-              --add-flags "--init-directory ${tangle}"
-          '';
-        };
+        jormungandr = let
+          deps = with pkgs; [emacs-lsp-booster];
+        in
+          pkgs.symlinkJoin {
+            name = "jormungandr";
+            paths = [jormungandr-unwrapped jormungandr-eln-cache];
+            nativeBuildInputs = [pkgs.makeWrapper];
+            postBuild = ''
+              wrapProgram $out/bin/emacs \
+                --set JORMUNGANDR_DISABLE_PACKAGE_EL 1 \
+                --set JORMUNGANDR_ELN_DIR "$out/share/emacs/native-lisp" \
+                --run ${pkgs.lib.escapeShellArg cfgWrapper} \
+                --add-flags "--init-directory ${tangle}" \
+                --prefix PATH ":" "${pkgs.lib.makeBinPath deps}"
+            '';
+          };
       in {
         _module.args.pkgs = pkgs;
 
@@ -129,7 +132,7 @@
         };
 
         checks = {
-          tangle = tangle;
+          inherit tangle;
           emacs-smoke =
             pkgs.runCommand "emacs-smoke" {
               buildInputs = [self.packages.${system}.jormungandr];
