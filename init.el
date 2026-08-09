@@ -55,13 +55,13 @@
             (or (cdr (assoc hostname size-by-hostname))
                 default-size)))
         (font-height (* font-size 10)))
-    (set-face-attribute 'default nil :font "JBMono Nerd Font" :height font-height)
-    (set-fontset-font t nil (font-spec :size font-size :name "JBMono Nerd Font"))
+    (set-face-attribute 'default nil :font "IosevkaCadmus Nerd Font" :height font-height)
+    (set-fontset-font t nil (font-spec :size font-size :name "IosevkaCadmus Nerd Font"))
     (setq-default line-spacing 0.2)
     (custom-theme-set-faces
      'user
      `(variable-pitch ((t (:family "Atkinson Hyperlegible Next" :height ,font-height))))
-     `(fixed-pitch ((t (:family "JBMono Nerd Font" :height ,font-height))))))
+     `(fixed-pitch ((t (:family "IosevkaCadmus Nerd Font" :height ,font-height))))))
   (add-to-list 'face-font-rescale-alist '("Atkinson Hyperlegible Next" . 1.2))
   (setopt inhibit-splash-screen t)
   (setopt initial-major-mode 'fundamental-mode)
