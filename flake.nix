@@ -62,18 +62,18 @@
             pkgs.findutils
           ];
           buildPhase = ''
-                        runHook preBuild
-                        export HOME=$TMPDIR
-                        export XDG_CONFIG_HOME=$TMPDIR/.config
-                        export XDG_STATE_HOME=$TMPDIR/.local/state
-                        export JORMUNGANDR_IMMUTABLE=1
-                        export JORMUNGANDR_STATE_DIR=$XDG_STATE_HOME/jormungandr
-                        theme_dir="$out/share/emacs/site-lisp/themes"
-                        native_dir="$out/share/emacs/native-lisp"
+          runHook preBuild
+          export HOME=$TMPDIR
+          export XDG_CONFIG_HOME=$TMPDIR/.config
+          export XDG_STATE_HOME=$TMPDIR/.local/state
+          export JORMUNGANDR_IMMUTABLE=1
+          export JORMUNGANDR_STATE_DIR=$XDG_STATE_HOME/jormungandr
+          theme_dir="$out/share/emacs/site-lisp/themes"
+          native_dir="$out/share/emacs/native-lisp"
 
-                        mkdir -p "$theme_dir" "$native_dir"
+          mkdir -p "$theme_dir" "$native_dir"
 
-                        THEME_DIR="$theme_dir" NATIVE_DIR="$native_dir" ${jormungandr-unwrapped}/bin/emacs --batch <<'EOF'
+          THEME_DIR="$theme_dir" NATIVE_DIR="$native_dir" ${jormungandr-unwrapped}/bin/emacs --batch <<'EOF'
             (require 'comp)
             (require 'use-package)
             (setq use-package-always-ensure nil)
@@ -85,8 +85,8 @@
               (when (and theme-dir (file-directory-p theme-dir))
                 (setq files (nconc files (directory-files-recursively theme-dir "\\.el\\'"))))
               (mapc #'native-compile files))
-            EOF
-                        runHook postBuild
+          EOF
+          runHook postBuild
           '';
           installPhase = ''
             runHook preInstall

@@ -206,10 +206,9 @@
 
 (use-package general
   :ensure t
-  :after (evil)
+  :after (meow)
   :demand t
   :config
-  (general-evil-setup)
   (dysthesis/start/leader-keys
     "." '(find-file :wk "Find file")
     "TAB" '(comment-line :wk "Comment lines")
@@ -357,19 +356,26 @@
   ;; Accept VCS markers as project root markers
   (setopt project-vc-extra-root-markers '(".projectile" ".git")))
 
-(use-package evil
-  :ensure t
-  :init
-  (setq evil-want-integration t) ;; This is optional since it's already set to t by default.
-  (setq evil-want-keybinding nil)
+;; Modal editing
+(use-package meow
   :config
-  (evil-mode 1))
+  (meow-global-mode 1)
 
-(use-package evil-collection
-  :after evil
-  :ensure t
-  :config
-  (evil-collection-init))
+  ;; Vim-ish movement
+  (meow-normal-define-key
+   '("h" . meow-left)
+   '("j" . meow-next)
+   '("k" . meow-prev)
+   '("l" . meow-right)
+
+   ;; common operators
+   '("d" . meow-kill)
+   '("y" . meow-save)
+   '("c" . meow-change)
+
+   ;; insert mode
+   '("i" . meow-insert)
+   '("a" . meow-append)))
 
 (use-package corfu
   :ensure t
@@ -509,103 +515,6 @@
   :config
   (treesit-auto-add-to-auto-mode-alist 'all)
   (global-treesit-auto-mode))
-
-(use-package evil-textobj-tree-sitter
-  :ensure t
-  :after (:and treesit evil)
-  :functions (evil-textobj-tree-sitter-get-textobj
-              evil-textobj-tree-sitter-goto-textobj
-              evil-textobj-tree-sitter-function--parameter.inner-call.inner
-              evil-textobj-tree-sitter-function--parameter.outer-call.outer
-              evil-textobj-tree-sitter-function--function.inner
-              evil-textobj-tree-sitter-function--function.outer
-              evil-textobj-tree-sitter-function--call.inner
-              evil-textobj-tree-sitter-function--call.outer
-              evil-textobj-tree-sitter-function--class.inner
-              evil-textobj-tree-sitter-function--class.outer
-              evil-textobj-tree-sitter-function--comment.outer
-              evil-textobj-tree-sitter-function--conditional.inner
-              evil-textobj-tree-sitter-function--conditional.outer
-              evil-textobj-tree-sitter-function--loop.inner
-              evil-textobj-tree-sitter-function--loop.outer)
-  :preface
-  (eval-and-compile
-    (require 'evil)
-    (require 'evil-textobj-tree-sitter))
-  :config
-  (defvar dysthesis/tree-sitter-inner-text-objects-map (make-sparse-keymap))
-  (defvar dysthesis/tree-sitter-outer-text-objects-map (make-sparse-keymap))
-  (defvar dysthesis/tree-sitter-goto-previous-map (make-sparse-keymap))
-  (defvar dysthesis/tree-sitter-goto-next-map (make-sparse-keymap))
-
-  (evil-define-key '(visual operator) 'tree-sitter-mode
-    "i" dysthesis/tree-sitter-inner-text-objects-map
-    "a" dysthesis/tree-sitter-outer-text-objects-map)
-  (evil-define-key 'normal 'tree-sitter-mode
-    "[g" dysthesis/tree-sitter-goto-previous-map
-    "]g" dysthesis/tree-sitter-goto-next-map)
-
-  ;; Inner text objects
-  (define-key dysthesis/tree-sitter-inner-text-objects-map "A"
-    (evil-textobj-tree-sitter-get-textobj ("parameter.inner" "call.inner")))
-  (define-key dysthesis/tree-sitter-inner-text-objects-map "f"
-    (evil-textobj-tree-sitter-get-textobj "function.inner"))
-  (define-key dysthesis/tree-sitter-inner-text-objects-map "F"
-    (evil-textobj-tree-sitter-get-textobj "call.inner"))
-  (define-key dysthesis/tree-sitter-inner-text-objects-map "C"
-    (evil-textobj-tree-sitter-get-textobj "class.inner"))
-  (define-key dysthesis/tree-sitter-inner-text-objects-map "v"
-    (evil-textobj-tree-sitter-get-textobj "conditional.inner"))
-  (define-key dysthesis/tree-sitter-inner-text-objects-map "l"
-    (evil-textobj-tree-sitter-get-textobj "loop.inner"))
-
-  ;; Outer text objects
-  (define-key dysthesis/tree-sitter-outer-text-objects-map "A"
-    (evil-textobj-tree-sitter-get-textobj ("parameter.outer" "call.outer")))
-  (define-key dysthesis/tree-sitter-outer-text-objects-map "f"
-    (evil-textobj-tree-sitter-get-textobj "function.outer"))
-  (define-key dysthesis/tree-sitter-outer-text-objects-map "F"
-    (evil-textobj-tree-sitter-get-textobj "call.outer"))
-  (define-key dysthesis/tree-sitter-outer-text-objects-map "C"
-    (evil-textobj-tree-sitter-get-textobj "class.outer"))
-  (define-key dysthesis/tree-sitter-outer-text-objects-map "c"
-    (evil-textobj-tree-sitter-get-textobj "comment.outer"))
-  (define-key dysthesis/tree-sitter-outer-text-objects-map "v"
-    (evil-textobj-tree-sitter-get-textobj "conditional.outer"))
-  (define-key dysthesis/tree-sitter-outer-text-objects-map "l"
-    (evil-textobj-tree-sitter-get-textobj "loop.outer"))
-
-  ;; Goto previous
-  (define-key dysthesis/tree-sitter-goto-previous-map "a"
-    (lambda () (interactive) (evil-textobj-tree-sitter-goto-textobj "parameter.outer" t)))
-  (define-key dysthesis/tree-sitter-goto-previous-map "f"
-    (lambda () (interactive) (evil-textobj-tree-sitter-goto-textobj "function.outer" t)))
-  (define-key dysthesis/tree-sitter-goto-previous-map "F"
-    (lambda () (interactive) (evil-textobj-tree-sitter-goto-textobj "call.outer" t)))
-  (define-key dysthesis/tree-sitter-goto-previous-map "C"
-    (lambda () (interactive) (evil-textobj-tree-sitter-goto-textobj "class.outer" t)))
-  (define-key dysthesis/tree-sitter-goto-previous-map "c"
-    (lambda () (interactive) (evil-textobj-tree-sitter-goto-textobj "comment.outer" t)))
-  (define-key dysthesis/tree-sitter-goto-previous-map "v"
-    (lambda () (interactive) (evil-textobj-tree-sitter-goto-textobj "conditional.outer" t)))
-  (define-key dysthesis/tree-sitter-goto-previous-map "l"
-    (lambda () (interactive) (evil-textobj-tree-sitter-goto-textobj "loop.outer" t)))
-
-  ;; Goto next
-  (define-key dysthesis/tree-sitter-goto-next-map "a"
-    (lambda () (interactive) (evil-textobj-tree-sitter-goto-textobj "parameter.outer")))
-  (define-key dysthesis/tree-sitter-goto-next-map "f"
-    (lambda () (interactive) (evil-textobj-tree-sitter-goto-textobj "function.outer")))
-  (define-key dysthesis/tree-sitter-goto-next-map "F"
-    (lambda () (interactive) (evil-textobj-tree-sitter-goto-textobj "call.outer")))
-  (define-key dysthesis/tree-sitter-goto-next-map "C"
-    (lambda () (interactive) (evil-textobj-tree-sitter-goto-textobj "class.outer")))
-  (define-key dysthesis/tree-sitter-goto-next-map "c"
-    (lambda () (interactive) (evil-textobj-tree-sitter-goto-textobj "comment.outer")))
-  (define-key dysthesis/tree-sitter-goto-next-map "v"
-    (lambda () (interactive) (evil-textobj-tree-sitter-goto-textobj "conditional.outer")))
-  (define-key dysthesis/tree-sitter-goto-next-map "l"
-    (lambda () (interactive) (evil-textobj-tree-sitter-goto-textobj "loop.outer"))))
 
 (defvar +lsp--default-read-process-output-max nil)
 (defvar +lsp--default-gcmh-high-cons-threshold nil)
