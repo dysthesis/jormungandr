@@ -4,25 +4,28 @@
 
 ;; Run in a module directory:
 ;;
-;;   emacs -Q --batch -l tangle.el NAME "NEEDS"
+;;   emacs -Q --batch -l tangle.el NAME "NEEDS" "IMPLICIT"
 ;;
 ;; NEEDS is `#+needs:' as Nix read it; it must equal what Org reads, so
-;; the two parsers cannot drift apart.  Every emacs-lisp block tangles
-;; to +NAME.el unless it says otherwise (`:tangle no', `:tangle FILE').
+;; the two parsers cannot drift apart.  IMPLICIT lists the modules that
+;; the module needs without saying so: the module that contains it.
+;; Every emacs-lisp block tangles to +NAME.el unless it says otherwise
+;; (`:tangle no', `:tangle FILE').
 
 ;;; Code:
 
 (require 'org)
 (require 'ob-tangle)
 
-(pcase-let* ((`(,name ,expected) command-line-args-left)
+(pcase-let* ((`(,name ,expected ,implicit) command-line-args-left)
              (file (concat "+" name ".el"))
              (keywords (with-temp-buffer
                          (insert-file-contents "README.org")
                          (org-mode)
                          (org-collect-keywords '("TITLE" "NEEDS"))))
              (title (mapconcat #'identity (cdr (assoc "TITLE" keywords)) " "))
-             (needs (mapcan #'split-string (cdr (assoc "NEEDS" keywords)))))
+             (needs (mapcan #'split-string (cdr (assoc "NEEDS" keywords))))
+             (requires (append (split-string (or implicit "")) needs)))
   (setq command-line-args-left nil)
   (when (string-empty-p title)
     (error "%s: README.org needs a #+title:" name))
@@ -40,10 +43,10 @@
             ";; Version: 0\n"
             (format ";; Package-Requires: %S\n"
                     (mapcar (lambda (pkg) (list (intern pkg) "0"))
-                            (cons "plus" needs)))
+                            (cons "plus" requires)))
             ";;; Code:\n"
             "(eval-when-compile (require 'plus))\n")
-    (dolist (pkg needs)
+    (dolist (pkg requires)
       (when (string-prefix-p "+" pkg)
         (insert (format "(require '%s)\n" pkg))))
     (goto-char (point-max))

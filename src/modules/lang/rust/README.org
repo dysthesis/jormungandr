@@ -1,0 +1,55 @@
+#+title: Rust
+#+grammars: rust
+#+needs:
+
+* Classes of code
+From the Rust queries of minimal.nvim, and its keywords for control
+flow.
+#+begin_src emacs-lisp
+(colour-treesit-add
+ 'rust
+ '((struct_item name: (type_identifier) @colour-definition)
+   (enum_item name: (type_identifier) @colour-definition)
+   (impl_item type: (type_identifier) @colour-definition)
+   (impl_item type: (scoped_type_identifier
+                     path: (scoped_identifier)
+                     name: (type_identifier) @colour-definition))
+   (impl_item body: (declaration_list
+                     (type_item name: (type_identifier) @colour-definition)))
+   (impl_item type: (generic_type type: (type_identifier) @colour-definition))
+   (trait_item name: (type_identifier) @colour-definition)
+   (trait_item body: (declaration_list
+                      (associated_type
+                       name: (type_identifier) @colour-definition)))
+   (trait_item body: (declaration_list
+                      (function_signature_item
+                       name: (identifier) @colour-definition)))
+   (function_item name: (identifier) @colour-definition)
+   (macro_definition name: (identifier) @colour-definition)
+   (parameter pattern: (identifier) @colour-binding)
+   (self_parameter (self) @colour-binding)
+   (let_declaration pattern: (identifier) @colour-binding)
+   (for_expression pattern: (identifier) @colour-binding)
+   (tuple_pattern (identifier) @colour-binding)
+   (mut_pattern (identifier) @colour-binding)
+   (field_pattern name: (shorthand_field_identifier) @colour-binding)
+   (field_pattern pattern: (identifier) @colour-binding)
+   (match_pattern (identifier) @colour-binding)
+   (tuple_struct_pattern type: (identifier) (identifier) @colour-binding)
+   (for_expression "in" @colour-punctuation)
+   (type_arguments ["<" ">"] @colour-punctuation)
+   (type_parameters ["<" ">"] @colour-punctuation)
+   ["if" "else" "match" "for" "while" "loop"] @colour-control-structure
+   ["return" "yield" "await" "break" "continue"] @colour-control-transfer
+   (try_expression "?" @colour-control-transfer)
+   ;; Paths are plain text, as namespaces are in minimal.nvim.
+   (scoped_identifier path: (identifier) @colour-base)
+   (scoped_identifier path: (scoped_identifier
+                             name: (identifier) @colour-base))
+   (scoped_use_list path: (identifier) @colour-base)
+   (scoped_use_list path: (scoped_identifier
+                           name: (identifier) @colour-base))
+   (scoped_type_identifier path: (identifier) @colour-base)
+   (scoped_type_identifier path: (scoped_identifier
+                                  name: (identifier) @colour-base))))
+#+end_src

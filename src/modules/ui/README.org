@@ -5,14 +5,13 @@
 Frame parameters must be in place before the first frame exists.
 =;;;###autoload= copies a form into the package's autoload file, which
 the package system loads before that, so the frame never shows a tool
-bar or flashes white.
+bar.  The module that chooses the colours sets them for the first
+frame.
 #+begin_src emacs-lisp
 ;;;###autoload
 (setf (alist-get 'tool-bar-lines default-frame-alist) 0
       (alist-get 'menu-bar-lines default-frame-alist) 0
-      (alist-get 'vertical-scroll-bars default-frame-alist) nil
-      (alist-get 'background-color initial-frame-alist) "#000000"
-      (alist-get 'foreground-color initial-frame-alist) "#ffffff")
+      (alist-get 'vertical-scroll-bars default-frame-alist) nil)
 #+end_src
 
 The modes must agree with those parameters, or toggling one brings
@@ -49,6 +48,109 @@ choose the size of a window.
 #+end_src
 
 * Theme
+=modus-vivendi= puts colours in faces for most packages.  It is the
+mechanism; the colours are policy, from the roles of =colour.el= (see
+=+palette=).  This bridge says which role each Modus palette entry
+is, and loads the theme again when the roles change.  Without roles,
+Modus keeps its own colours.
+
+Modus has two kinds of entry: named colours (=red-warmer=,
+=bg-blue-subtle=), which faces also use directly, and mappings
+(=keyword=, =err=).  The bridge sets both, so no Modus colour shows
+through.  The code entries follow the classes of =colour.el=: what
+has no class (types, calls, built-ins) is plain text.
 #+begin_src emacs-lisp
-(load-theme 'modus-vivendi t)
+(require 'colour)
+
+(defconst +ui-modus-roles
+  (append
+   '((bg-main bg) (fg-main fg) (bg-dim bg-dim) (fg-dim fg-dim)
+     (fg-alt accent) (bg-active bg-active) (bg-inactive bg-inactive)
+     (border border) (cursor cursor) (bg-hl-line bg-hl)
+     (bg-completion bg-selection) (bg-hover bg-active)
+     (bg-hover-secondary bg-active) (bg-region bg-region)
+     (fg-region fg-region) (bg-paren-match bg-active)
+     (bg-paren-expression bg-hl) (fringe bg) (bg-diff-context bg-dim)
+     (bg-mode-line-active bg-mode-line) (fg-mode-line-active fg-mode-line)
+     (border-mode-line-active bg-mode-line)
+     (bg-mode-line-inactive bg-mode-line-inactive)
+     (fg-mode-line-inactive fg-mode-line-inactive)
+     (border-mode-line-inactive bg-mode-line-inactive)
+     (modeline-err error) (modeline-warning warning) (modeline-info info)
+     (bg-tab-bar bg-dim) (bg-tab-current bg) (bg-tab-other bg-dim)
+     (bg-line-number-active bg) (bg-line-number-inactive bg)
+     (fg-line-number-active fg-active) (fg-line-number-inactive fg-faint)
+     (bg-search-current bg-search) (fg-search-current fg-search)
+     (bg-search-lazy bg-search-lazy) (fg-search-lazy fg)
+     (bg-search-static bg-active) (bg-search-replace error)
+     (err error) (warning warning) (info info)
+     (underline-err error) (underline-warning warning) (underline-note info)
+     (bg-prominent-err error) (fg-prominent-err bg)
+     (bg-prominent-warning warning) (fg-prominent-warning bg)
+     (bg-prominent-note info) (fg-prominent-note bg)
+     (keybind accent) (name accent) (identifier fg) (fg-prompt accent)
+     (fg-link accent) (underline-link accent)
+     (fg-link-symbolic accent) (underline-link-symbolic accent)
+     (fg-link-visited accent) (underline-link-visited accent)
+     (fg-completion-match-0 match) (fg-completion-match-1 match)
+     (fg-completion-match-2 match) (fg-completion-match-3 match)
+     (accent-0 accent) (accent-1 accent) (accent-2 accent) (accent-3 accent)
+     (prose-done added) (prose-todo error) (prose-metadata fg-dim)
+     (prose-metadata-value fg-dim) (prose-table fg-dim) (prose-tag fg-dim)
+     (fg-prose-code string) (fg-prose-verbatim string) (fg-prose-macro constant)
+     ;; Code
+     (keyword fg) (builtin fg) (type fg) (fnname definition) (fnname-call fg)
+     (variable binding) (variable-use fg) (property fg) (preprocessor fg)
+     (constant constant) (number constant) (string string)
+     (docstring string) (comment comment)
+     (rx-construct constant) (rx-backslash constant)
+     (punctuation punctuation) (operator punctuation)
+     (bracket punctuation) (delimiter punctuation))
+   ;; Headings
+   (mapcar (lambda (n) (list (intern (format "fg-heading-%d" n)) 'heading))
+           (number-sequence 0 8))
+   ;; Diffs: each kind blended into the background.
+   (mapcan (lambda (kind)
+             (let ((name (lambda (fmt) (intern (format fmt kind)))))
+               `((,(funcall name "bg-%s") (blend ,kind bg 0.18))
+                 (,(funcall name "bg-%s-faint") (blend ,kind bg 0.10))
+                 (,(funcall name "bg-%s-refine") (blend ,kind bg 0.32))
+                 (,(funcall name "bg-%s-fringe") ,kind)
+                 (,(funcall name "fg-%s") ,kind)
+                 (,(funcall name "fg-%s-intense") ,kind))))
+           '(added changed removed))
+   ;; Hues: each Modus variant of a hue is that hue.
+   (mapcan (lambda (hue)
+             (let ((role (pcase hue ('rust 'orange) ('gold 'yellow)
+                                ('olive 'green) ('slate 'cyan) ('indigo 'blue)
+                                ('maroon 'red) ('pink 'magenta) (_ hue))))
+               (append
+                (mapcar (lambda (suffix)
+                          (list (intern (format "%s%s" hue suffix)) role))
+                        (if (memq hue '(red green yellow blue magenta cyan))
+                            '("" "-warmer" "-cooler" "-faint" "-intense")
+                          '("")))
+                (when (memq hue '(red green yellow blue magenta cyan))
+                  `((,(intern (format "bg-%s-intense" hue)) (blend ,role bg 0.45))
+                    (,(intern (format "bg-%s-subtle" hue)) (blend ,role bg 0.25))
+                    (,(intern (format "bg-%s-nuanced" hue)) (blend ,role bg 0.12)))))))
+           '(red green yellow blue magenta cyan
+             rust gold olive slate indigo maroon pink))
+   '((bg-term-black bg) (fg-term-black bg)
+     (bg-term-black-bright fg-faint) (fg-term-black-bright fg-faint)
+     (bg-term-white fg) (fg-term-white fg)
+     (bg-term-white-bright fg) (fg-term-white-bright fg)))
+  "Which role each Modus palette entry is, as a colour table.")
+
+(defvar modus-vivendi-palette-overrides)
+
+(defun +ui-load-theme ()
+  "Load `modus-vivendi' with the colours of the current roles."
+  (setq modus-vivendi-palette-overrides
+        (and colour-roles
+             (colour-resolve +ui-modus-roles (colour-resolved-roles))))
+  (load-theme 'modus-vivendi t))
+
+(add-hook 'colour-update-hook #'+ui-load-theme)
+(+ui-load-theme)
 #+end_src

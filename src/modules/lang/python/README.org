@@ -1,0 +1,29 @@
+#+title: Python
+#+grammars: python
+#+needs:
+
+* Classes of code
+From the Python queries of minimal.nvim, and its keywords for control
+flow.
+#+begin_src emacs-lisp
+(colour-treesit-add
+ 'python
+ '((function_definition name: (identifier) @colour-definition)
+   (class_definition name: (identifier) @colour-definition)
+   ((module :anchor (comment) @colour-hashbang)
+    (:match "\\`#!/" @colour-hashbang))
+   (decorator (identifier) @colour-base)
+   (parameters (identifier) @colour-binding)
+   (default_parameter name: (identifier) @colour-binding)
+   (typed_parameter (identifier) @colour-binding)
+   (typed_default_parameter name: (identifier) @colour-binding)
+   (list_splat_pattern (identifier) @colour-binding)
+   (dictionary_splat_pattern (identifier) @colour-binding)
+   (for_statement left: (identifier) @colour-binding)
+   (as_pattern alias: (as_pattern_target (identifier) @colour-binding))
+   ["if" "elif" "else" "for" "while" "try" "except" "finally" "with"
+    "match" "case"]
+   @colour-control-structure
+   ["return" "yield" "assert" "await" "break" "continue" "raise"]
+   @colour-control-transfer))
+#+end_src

@@ -1,0 +1,124 @@
+#+title: Colour palette
+#+needs:
+
+This module is policy: which colours to use, and which colour each
+role is.  It says nothing about where a role goes; that is mechanism,
+in =colour.el= and the modules that use it.  To recolour Emacs, change
+this file and nothing else.
+
+The colours are those of [[https://github.com/dysthesis/minimal.nvim][minimal.nvim]]
+(dark), so Emacs looks like Neovim, on a pure black background.
+Surfaces are lighter greys, a step for each level: buffers that do not
+visit a file, then the current line and popups, then the mode line.
+
+* Colours
+The names of =minimal.nvim=, with its values.
+#+begin_src emacs-lisp
+;;;###autoload
+(defconst +palette-colours
+  '((lack    "#708090")
+    (luster  "#deeeed")
+    (orange  "#ffaa88")
+    (yellow  "#abab77")
+    (green   "#789978")
+    (blue    "#7788aa")
+    (red     "#d70000")
+    (sage    "#7a8a7a")
+    (black   "#000000")
+    (white "#ffffff")
+    (gray1   "#080808")
+    (gray2   "#191919")
+    (gray3   "#2a2a2a")
+    (gray4   "#444444")
+    (gray5   "#555555")
+    (gray6   "#7a7a7a")
+    (gray7   "#aaaaaa")
+    (gray8   "#cccccc")
+    (gray9   "#dddddd")
+    ;; The "special" colours of minimal.nvim that this palette uses.
+    (dim     "#3a3a3a")
+    (keyword "#666666")
+    (param   "#8e8e8e")
+    (shade   "#202020")
+    ;; Surfaces above the black background, darkest first.
+    (surface1 "#0c0c0c")
+    (surface2 "#151515")
+    (surface3 "#222222"))
+  "The colours, as a colour table; see `colour-resolve'.")
+#+end_src
+
+* Roles
+Each role is one of the colours, or a blend of two.  =colour.el= lists
+the roles.  The comments give the =minimal.nvim= highlight group that
+the value comes from.
+#+begin_src emacs-lisp
+;;;###autoload
+(defconst +palette-roles
+  '((bg                    black)
+    (fg white)        ; Normal
+    (bg-alt black)
+    (bg-dim                surface2)
+    (fg-dim                gray6)        ; StatusLineNC
+    (fg-faint              gray4)        ; LineNr
+    (fg-active             blue)         ; CursorLineNr
+    (bg-active             gray3)        ; PmenuSel
+    (bg-inactive           surface2)
+    (bg-hl                 surface2)
+    (bg-selection          gray3)        ; PmenuSel
+    (bg-region             gray8)        ; Visual
+    (fg-region             black)
+    (border                gray3)        ; VertSplit
+    (cursor                gray7)        ; Cursor
+    (accent                blue)         ; Directory, Question
+    (match                 orange)       ; TelescopeMatching
+    (heading               lack)
+    (bg-mode-line          surface3)
+    (fg-mode-line          gray8)        ; StatusLine
+    (bg-mode-line-inactive surface1)
+    (fg-mode-line-inactive gray6)        ; StatusLineNC
+    (bg-search             yellow)       ; IncSearch
+    (fg-search             black)
+    (bg-search-lazy        gray4)        ; Search
+    (error                 red)          ; DiagnosticError
+    (warning               orange)       ; DiagnosticWarn
+    (info                  lack)         ; DiagnosticInfo
+    (added                 green)        ; DiffAdd
+    (changed               blue)         ; DiffChange
+    (removed               orange)       ; DiffDelete
+    (red                   red)
+    (orange                orange)
+    (yellow                yellow)
+    (green                 green)
+    (blue                  blue)
+    (magenta               blue)         ; ansi.magenta
+    (cyan                  lack)         ; ansi.cyan
+    ;; Code: the seven classes of minimal.nvim, and plain text.
+    (definition            lack)         ; @MinimalDefinition
+    (binding               lack)         ; @MinimalBinding
+    (constant              gray6)        ; Constant
+    (string                gray7)        ; String
+    (comment               yellow)       ; Comment
+    (comment-dim           dim)          ; @MinimalHashbang
+    (punctuation           gray6)        ; Delimiter
+    (control-structure     keyword)      ; @MinimalControlStructure
+    (control-transfer      orange))      ; @MinimalControlTransfer
+  "The colour of each role, as a colour table; see `colour-resolve'.")
+#+end_src
+
+#+begin_src emacs-lisp
+(require 'colour)
+(+set colour-palette +palette-colours
+      colour-roles +palette-roles)
+#+end_src
+
+* Frame
+The first frame exists before this module loads, so give it the
+colours of =bg= and =fg= now, or it flashes white.
+#+begin_src emacs-lisp
+;;;###autoload
+(let ((colour (lambda (role)
+                (cadr (assq (cadr (assq role +palette-roles))
+                            +palette-colours)))))
+  (setf (alist-get 'background-color initial-frame-alist) (funcall colour 'bg)
+        (alist-get 'foreground-color initial-frame-alist) (funcall colour 'fg)))
+#+end_src

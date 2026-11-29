@@ -6,8 +6,11 @@ modular.
 * Layout
 - =src/early-init.el= :: moves writable state to =$XDG_STATE_HOME/jormungandr/=.
 - =src/init.el= :: requires every installed module.
-- =src/lib/= :: the =plus= package: =+set=.
+- =src/lib/= :: the =plus= package: =+set=, and =colour.el= (colours by
+  role; see its commentary).
 - =src/modules/NAME/= :: the module =+NAME=: a =README.org= and any other files.
+  A module can contain modules: =lang/rust/= is =+rust=, and it needs
+  =+lang= without saying so.  Module names must be unique.
 - =nix/= :: builds the modules and runs the check.
 
 * Modules
@@ -17,6 +20,8 @@ A module is an Org file with the following properties:
 - =#+needs:= lists Emacs packages and modules (=+NAME=).  It becomes
   =Package-Requires=, and the module compiles with nothing else
   installed, warnings as errors.
+- =#+grammars:= lists tree-sitter grammars from nixpkgs (=rust= is
+  =tree-sitter-rust=) to install with the module.
 - Every =emacs-lisp= block tangles into =+NAME.el= unless it says
   =:tangle no=.  Other =.el= files in the directory are part of the
   package.
@@ -32,6 +37,13 @@ A module is an Org file with the following properties:
 warning, on a =+set= of something that is not a user option or of a
 value of the wrong type, and on an option that two modules set.  So
 what a module sets holds, whatever else is installed.
+
+* Colours
+Policy and mechanism are apart.  =+palette= is policy: the colours,
+and which colour each role is.  Mechanism puts roles in place:
+=colour.el= for classes of code, =+ui= for the Modus faces, and each
+=lang/= module for the tree-sitter nodes of its language.  To recolour,
+change =+palette= only.
 
 * Use
 - =nix run= :: start Emacs.

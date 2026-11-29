@@ -24,16 +24,27 @@
           emacs = pkgs.emacs-pgtk;
           modules = [
             "base"
+            "palette"
             "ui"
+            "solaire"
             "complete"
             "vertico"
             "embark"
+            "python"
+            "rust"
           ];
         };
 
         checks.default = pkgs.runCommand "jormungandr-check" {} ''
           export HOME=$TMPDIR XDG_STATE_HOME=$TMPDIR/state
-          ${pkgs.lib.getExe self'.packages.default} --fg-daemon=check -l ${./nix/check.el}
+          ${pkgs.lib.getExe self'.packages.default} --fg-daemon=check -l ${./tests/check.el}
+          touch $out
+        '';
+
+        checks.colours = pkgs.runCommand "jormungandr-colour-check" {} ''
+          export HOME=$TMPDIR XDG_STATE_HOME=$TMPDIR/state
+          ${pkgs.lib.getExe self'.packages.default} --fg-daemon=colour-check \
+            -l ${./tests/colour-tests.el} --eval "(let ((noninteractive t)) (ert-run-tests-batch-and-exit))"
           touch $out
         '';
 

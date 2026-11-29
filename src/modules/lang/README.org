@@ -1,0 +1,24 @@
+#+title: Programming languages
+#+needs:
+
+A module in this directory is one language: =lang/rust/= is the
+module =+rust=, and it needs this one without saying so.  It installs
+the tree-sitter grammars that its =#+grammars:= line lists, and says
+where the nodes of the language go, with =colour-treesit-add=.
+
+* Tree-sitter modes
+Use a tree-sitter mode whenever its grammar is installed.  Grammars
+come from Nix, so never offer to download one.
+#+begin_src emacs-lisp
+(require 'treesit)
+(+set treesit-enabled-modes t
+      treesit-auto-install-grammar 'never)
+#+end_src
+
+* Classes of code
+Each language module puts nodes into the faces of =colour.el=; this
+adds them to every tree-sitter buffer.
+#+begin_src emacs-lisp
+(require 'colour)
+(add-hook 'after-change-major-mode-hook #'colour-treesit-setup)
+#+end_src
