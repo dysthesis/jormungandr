@@ -1,0 +1,51 @@
+#+title: Built-in defaults
+#+needs:
+
+This module contains some reasonable defaults that were ported from
+[[https://codeberg.org/ashton314/emacs-bedrock][Emacs Bedrock]]'s =init.el=.
+
+* Files
+
+Reread files when they change on disk, using file notifications rather than polling.
+
+#+begin_src emacs-lisp
+(+set auto-revert-avoid-polling t
+      auto-revert-check-vc-info t
+      global-auto-revert-mode t)
+#+end_src
+
+Keep backups and the history of the minibuffer and point under the state directory.
+
+#+begin_src emacs-lisp
+(+set backup-directory-alist `(("." . ,(locate-user-emacs-file "backup/")))
+      savehist-mode t
+      save-place-mode t)
+#+end_src
+
+* Editing
+
+#+begin_src emacs-lisp
+(+set save-interprogram-paste-before-kill t
+      kill-do-not-save-duplicates t
+      sentence-end-double-space nil
+      ffap-machine-p-known 'reject
+      repeat-mode t)
+#+end_src
+
+* Windows
+
+Move between windows with =C-<arrow>=, and keep splits balanced.
+
+#+begin_src emacs-lisp
+(+set window-combination-resize t
+      split-window-preferred-direction 'longest)
+(windmove-default-keybindings 'control)
+#+end_src
+
+* Help
+
+#+begin_src emacs-lisp
+
+(+set view-lossage-auto-refresh t
+      which-key-mode t)
+#+end_src
