@@ -4,7 +4,6 @@
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs";
     flake-parts.url = "github:hercules-ci/flake-parts";
-    emacs-overlay.url = "github:nix-community/emacs-overlay";
   };
 
   outputs = inputs @ {flake-parts, ...}:
@@ -15,7 +14,29 @@
         "aarch64-darwin"
       ];
 
-      perSystem = {pkgs, ...}: {
+      perSystem = {
+        pkgs,
+        self',
+        ...
+      }: {
+        # Any Emacs >= 31.1 works: `.override { emacs = ...; }'.
+        packages.default = pkgs.callPackage ./nix {
+          emacs = pkgs.emacs-pgtk;
+          modules = [
+            "base"
+            "ui"
+            "complete"
+            "vertico"
+            "embark"
+          ];
+        };
+
+        checks.default = pkgs.runCommand "jormungandr-check" {} ''
+          export HOME=$TMPDIR XDG_STATE_HOME=$TMPDIR/state
+          ${pkgs.lib.getExe self'.packages.default} --fg-daemon=check -l ${./nix/check.el}
+          touch $out
+        '';
+
         devShells.default = pkgs.mkShell {
           packages = with pkgs; [
             nixd
