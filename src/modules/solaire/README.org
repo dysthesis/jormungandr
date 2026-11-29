@@ -1,0 +1,35 @@
+#+title: Alternate background for buffers that do not visit a file
+#+needs: solaire-mode
+
+[[https://github.com/hlissner/emacs-solaire-mode][solaire-mode]] gives
+buffers that do not visit a file (help, the minibuffer, which-key,
+=*Messages*=) a different background, so the buffers that hold files
+stand out.  The colour is the role =bg-alt= of =colour.el=; this module
+says only where it goes.
+
+* Faces
+#+begin_src emacs-lisp
+(require 'colour)
+(colour-add-faces
+ '(solaire-default-face :background bg-alt)
+ '(solaire-fringe-face :background bg-alt)
+ '(solaire-line-number-face :background bg-alt :foreground fg-faint))
+#+end_src
+
+* Mode
+Solaire turns itself off for a theme that does not know it, unless
+told otherwise.  The faces above come from roles, not from the theme,
+so every theme works.
+#+begin_src emacs-lisp
+(+set solaire-mode-supported-themes :all)
+(require 'solaire-mode)
+#+end_src
+
+Solaire reads that option only for a theme with a =theme-feature=, and
+the Modus themes of Emacs 31 do not have one, so it stays off.  Turn
+it on here, before the global mode, which leaves alone the buffers
+that it finds while off.
+#+begin_src emacs-lisp
+(setq solaire-mode--supported-p t)
+(+set solaire-global-mode t)
+#+end_src
