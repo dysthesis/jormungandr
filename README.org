@@ -1,0 +1,38 @@
+#+title: Personal Emacs configuration
+
+This repository contains my personal Emacs configuration that is made to before
+modular.
+
+* Layout
+- =src/early-init.el= :: moves writable state to =$XDG_STATE_HOME/jormungandr/=.
+- =src/init.el= :: requires every installed module.
+- =src/lib/= :: the =plus= package: =+set=.
+- =src/modules/NAME/= :: the module =+NAME=: a =README.org= and any other files.
+- =nix/= :: builds the modules and runs the check.
+
+* Modules
+
+A module is an Org file with the following properties:
+
+- =#+needs:= lists Emacs packages and modules (=+NAME=).  It becomes
+  =Package-Requires=, and the module compiles with nothing else
+  installed, warnings as errors.
+- Every =emacs-lisp= block tangles into =+NAME.el= unless it says
+  =:tangle no=.  Other =.el= files in the directory are part of the
+  package.
+- =+set= is =setopt= that records the module as the owner, in a
+  Custom theme named after it: =C-h v= shows it, and
+  =(get 'OPTION 'theme-value)= lists it.
+- =;;;###autoload= forms run before the first frame exists; use them
+  for frame parameters.
+- A module is unconditional.  To make two modules work together, add
+  a third that needs both, as =+embark= does for =+vertico=.
+
+=nix flake check= starts Emacs and fails on a startup error or
+warning, on a =+set= of something that is not a user option or of a
+value of the wrong type, and on an option that two modules set.  So
+what a module sets holds, whatever else is installed.
+
+* Use
+- =nix run= :: start Emacs.
+- =flake.nix= :: the list of modules, and the Emacs build (any >= 31.1).
