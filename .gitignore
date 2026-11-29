@@ -13,3 +13,4 @@ tramp
 dape-breakpoints
 .direnv/
 result
+core.*
