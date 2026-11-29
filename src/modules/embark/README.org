@@ -1,0 +1,14 @@
+#+title: Actions on minibuffer candidates
+#+needs: embark consult embark-consult +vertico
+
+An integration module: it needs both sides instead of one side asking
+whether the other is enabled.  Without it, =+vertico= is unchanged.
+
+#+begin_src emacs-lisp
+(keymap-global-set "C-." #'embark-act)
+(keymap-global-set "C-x b" #'consult-buffer)
+(keymap-global-set "M-y" #'consult-yank-pop)
+(keymap-global-set "M-s l" #'consult-line)
+(keymap-global-set "M-s r" #'consult-ripgrep)
+(keymap-set vertico-map "C-c C-o" #'embark-export)
+#+end_src

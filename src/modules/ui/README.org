@@ -1,0 +1,54 @@
+#+title: Frame and display
+#+needs:
+
+* Frame
+Frame parameters must be in place before the first frame exists.
+=;;;###autoload= copies a form into the package's autoload file, which
+the package system loads before that, so the frame never shows a tool
+bar or flashes white.
+#+begin_src emacs-lisp
+;;;###autoload
+(setf (alist-get 'tool-bar-lines default-frame-alist) 0
+      (alist-get 'menu-bar-lines default-frame-alist) 0
+      (alist-get 'vertical-scroll-bars default-frame-alist) nil
+      (alist-get 'background-color initial-frame-alist) "#000000"
+      (alist-get 'foreground-color initial-frame-alist) "#ffffff")
+#+end_src
+
+The modes must agree with those parameters, or toggling one brings
+its bar back.
+#+begin_src emacs-lisp
+(+set menu-bar-mode nil
+      tool-bar-mode nil
+      scroll-bar-mode nil)
+#+end_src
+
+Resize by pixel, not by character: tiling Wayland compositors
+choose the size of a window.
+#+begin_src emacs-lisp
+(+set frame-resize-pixelwise t
+      frame-inhibit-implied-resize t)
+#+end_src
+
+* Display
+#+begin_src emacs-lisp
+(+set inhibit-startup-screen t
+      initial-major-mode 'fundamental-mode
+      use-short-answers t
+      blink-cursor-mode nil
+      pixel-scroll-precision-mode t
+      column-number-mode t
+      global-hl-line-mode t
+      global-hl-line-sticky-flag 'window
+      show-paren-delay 0
+      show-paren-context-when-offscreen 'overlay
+      display-line-numbers-width 3
+      indicate-buffer-boundaries 'left)
+(add-hook 'prog-mode-hook #'display-line-numbers-mode)
+(add-hook 'text-mode-hook #'visual-line-mode)
+#+end_src
+
+* Theme
+#+begin_src emacs-lisp
+(load-theme 'modus-vivendi t)
+#+end_src

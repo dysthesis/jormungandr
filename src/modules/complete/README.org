@@ -1,0 +1,24 @@
+#+title: Built-in completion
+#+needs:
+
+How the minibuffer and =completion-at-point= complete, whichever user
+interface shows the candidates.
+
+#+begin_src emacs-lisp
+(setq completion-ignore-case t)         ; a variable, not an option
+(+set enable-recursive-minibuffers t
+      read-buffer-completion-ignore-case t
+      read-file-name-completion-ignore-case t
+      completions-detailed t
+      completions-group t
+      tab-always-indent 'complete)
+#+end_src
+
+Search shows a count of matches, and wraps without a pause.
+#+begin_src emacs-lisp
+(+set isearch-lazy-count t
+      lazy-count-prefix-format "(%s/%s) "
+      isearch-allow-scroll t
+      isearch-repeat-on-direction-change t
+      isearch-wrap-pause 'no-ding)
+#+end_src
