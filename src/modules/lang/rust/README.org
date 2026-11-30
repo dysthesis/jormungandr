@@ -231,3 +231,69 @@ CALLBACK and ARGS are as in `eldoc-documentation-functions'."
 
 (add-hook 'eglot-managed-mode-hook #'+rust--use-hover-echo)
 #+end_src
+
+** One diagnostic per problem
+
+rust-analyzer reports its own diagnostics while you type, and the
+=cargo check= results after a save. Both can describe the same
+problem: after saving =let _bad: u32 = 1.5;=, Flymake listed E0308
+from rustc and E0308 from rust-analyzer on the same text. Drop a =cargo check= diagnostic when rust-analyzer already
+reports the same code on overlapping text. Keep rust-analyzer's,
+because it follows edits; the compiler's would be stale until the next
+save. Diagnostics with other codes, and notes such as "expected due to
+this", stay.
+
+Eglot sends its own diagnostics first, replacing the old ones, and then
+adds the =cargo check= ones. The filter compares that second report
+with the diagnostics already in the buffer.
+
+#+begin_src emacs-lisp
+(use-package eglot :ensure nil :defer t
+  :functions (eglot-flymake-backend))
+(use-package flymake :defer t
+  :functions (flymake-diagnostics flymake-diagnostic-beg flymake-diagnostic-end
+              flymake-diagnostic-data))
+
+(defun +rust--diagnostic-key (diagnostic)
+  "Return (SOURCE CODE) of an Eglot DIAGNOSTIC, or nil."
+  (when-let* ((lsp (alist-get 'eglot-lsp-diag (flymake-diagnostic-data diagnostic))))
+    (list (plist-get lsp :source) (format "%s" (plist-get lsp :code)))))
+
+(defun +rust--duplicate-p (diagnostic existing)
+  "Return non-nil if DIAGNOSTIC from rustc repeats one in EXISTING.
+EXISTING are diagnostics already in the buffer."
+  (pcase (+rust--diagnostic-key diagnostic)
+    (`("rustc" ,code)
+     (seq-find (lambda (other)
+                 (and (equal (+rust--diagnostic-key other) (list "rust-analyzer" code))
+                      (< (flymake-diagnostic-beg other) (flymake-diagnostic-end diagnostic))
+                      (< (flymake-diagnostic-beg diagnostic) (flymake-diagnostic-end other))))
+               existing))))
+
+(defun +rust-flymake-backend (report &rest args)
+  "Run Eglot's Flymake backend, dropping rustc duplicates before REPORT.
+ARGS are passed on."
+  (apply #'eglot-flymake-backend
+         (lambda (diagnostics &rest plist)
+           (let ((region (plist-get plist :region)))
+             ;; A report that replaces the whole buffer cannot repeat
+             ;; anything already there.
+             (when (and (consp diagnostics) region (= (car region) (cdr region)))
+               (let ((existing (flymake-diagnostics)))
+                 (setq diagnostics
+                       (seq-remove (lambda (d) (+rust--duplicate-p d existing))
+                                   diagnostics))))
+             (apply report diagnostics plist)))
+         args))
+
+(defun +rust--use-flymake-backend ()
+  "Replace Eglot's Flymake backend in this Rust buffer while Eglot manages it."
+  (when (and (derived-mode-p 'rust-ts-mode)
+             (bound-and-true-p eglot--managed-mode)
+             (memq #'eglot-flymake-backend flymake-diagnostic-functions))
+    (setq-local flymake-diagnostic-functions
+                (cl-substitute #'+rust-flymake-backend #'eglot-flymake-backend
+                               flymake-diagnostic-functions))))
+
+(add-hook 'eglot-managed-mode-hook #'+rust--use-flymake-backend)
+#+end_src

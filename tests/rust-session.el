@@ -86,8 +86,14 @@
                   (equal (rust-session--definition-file)
                          (rust-session--file "model/src/counter.rs")))
          :check (lambda ()
-                  (seq-find (lambda (text) (string-match-p "E0308" text))
-                            (rust-session--codes))))
+                  ;; After the save, cargo check has reported too, but
+                  ;; the type error is listed once.
+                  (and (seq-find (lambda (d) (equal (plist-get (alist-get 'eglot-lsp-diag (flymake-diagnostic-data d)) :source)
+                                                    "rustc"))
+                                 (flymake-diagnostics))
+                       (= 1 (seq-count (lambda (d) (and (eq (flymake-diagnostic-type d) 'eglot-error)
+                                                        (string-match-p "E0308" (flymake-diagnostic-text d))))
+                                       (flymake-diagnostics))))))
    ;; Documentation at point: the echo area shows the signature.
    (list (rust-session--file "demo/src/main.rs")
          "g g / a d d ( <return> l h |"

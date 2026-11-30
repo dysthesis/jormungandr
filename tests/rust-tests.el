@@ -153,6 +153,35 @@ The check has no rust-analyzer, so the real start fails."
                         "ide_model\n\nfn f()")))
     (should (equal (+rust-hover-echo hidden) "fn f()"))))
 
+(defun rust-tests--diag (beg end source code type)
+  "Make an Eglot-style Flymake diagnostic from SOURCE with CODE."
+  (flymake-make-diagnostic (current-buffer) beg end type (format "%s %s" source code)
+                           `((eglot-lsp-diag :source ,source :code ,code))))
+
+(ert-deftest rust-drops-rustc-duplicates ()
+  "A rustc diagnostic that repeats rust-analyzer's is dropped; others stay."
+  (require 'eglot)
+  (with-temp-buffer
+    (insert "fn main() {\n    let _bad: u32 = 1.5;\n}\n")
+    (let* ((ra (rust-tests--diag 33 36 "rust-analyzer" "E0308" :error))
+           (rustc (rust-tests--diag 33 36 "rustc" "E0308" :error))
+           (note (rust-tests--diag 27 30 "rustc" "E0308" :note))
+           (other (rust-tests--diag 33 36 "rustc" "E0599" :error))
+           reports)
+      (cl-letf (((symbol-function 'eglot-flymake-backend)
+                 (lambda (report &rest _)
+                   (funcall report (list ra) :region (cons (point-min) (point-max)))
+                   (funcall report (list rustc note other) :region (cons (point-min) (point-min)))))
+                ((symbol-function 'flymake-diagnostics) (lambda (&rest _) (list ra))))
+        (+rust-flymake-backend (lambda (diags &rest plist) (push (cons diags plist) reports))))
+      (setq reports (nreverse reports))
+      ;; The replacing report passes through unchanged.
+      (should (equal (car (nth 0 reports)) (list ra)))
+      ;; The added report loses only the overlapping rustc E0308.
+      (should (equal (car (nth 1 reports)) (list note other)))
+      (should (equal (plist-get (cdr (nth 1 reports)) :region)
+                     (cons (point-min) (point-min)))))))
+
 (ert-deftest rust-eglot-policy ()
   "Shared Eglot settings keep Tree-sitter faces, the index and fast keys."
   (require 'eglot)
