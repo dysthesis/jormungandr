@@ -10,7 +10,8 @@ directory variable for other projects.
 
 #+begin_src emacs-lisp
 (use-package +lang :demand t)
-(+set python-indent-guess-indent-offset nil)
+(use-package python :ensure nil :defer t
+  :init (+set python-indent-guess-indent-offset nil))
 #+end_src
 
 * Syntax highlighting
