@@ -6,9 +6,10 @@ Prefer Tree-sitter modes when their grammars are available. Nix supplies
 the grammars; Emacs does not download them.
 
 #+begin_src emacs-lisp
-(require 'treesit)
-(+set treesit-enabled-modes t
-      treesit-auto-install-grammar 'never)
+(use-package treesit :ensure nil :demand t
+  :config
+  (+set treesit-enabled-modes t
+        treesit-auto-install-grammar 'never))
 #+end_src
 
 * Syntax highlighting
