@@ -89,7 +89,7 @@ server for workspace symbols. No pinned-buffer or local-leader
 bindings are installed.
 
 #+begin_src emacs-lisp
-(use-package +vertico :demand t)
+(use-package +complete :demand t)
 (use-package consult :defer t)
 (defun +evil-find-file ()
   "Find a project file, or any file when outside a project."

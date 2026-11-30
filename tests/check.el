@@ -271,10 +271,10 @@ read files.")
 ;;;; Dependencies
 
 (defvar check-indirect-needs
-  '((+embark embark-consult))
+  '((+complete embark-consult))
   "Dependencies a module needs only for their side effects, as
 \(MODULE PACKAGE).  `embark-consult' integrates Embark with Consult
-when both load; no symbol in `+embark' names it.")
+when both load; no symbol in `+complete' names it.")
 
 (defun check--symbols (file)
   "Return a hash table of every symbol read from FILE."

@@ -52,9 +52,10 @@ Packages available in nixpkgs, emacs-overlay or MELPA/ELPA must not have
 duplicate package lists in Nix. Fonts and Tree-sitter grammar builds are
 separate from Lisp package declarations.
 
-Put optional integrations in a separate module that depends on both
-sides. For example, =+embark= adds bindings to =+vertico= without making
-Vertico depend on Embark.
+Group configuration by scope, not by package: one module per area,
+such as completion, Evil, Org or display. Put an integration in the
+module whose behaviour it changes. For example, =+complete= holds
+Vertico, Marginalia and Embark together.
 
 Use =+set= to record which module sets a user option. Inspect the owner
 with =C-h v= or read =(get 'OPTION 'theme-value)=. Use =+bind= the same
