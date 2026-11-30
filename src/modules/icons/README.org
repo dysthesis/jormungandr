@@ -29,8 +29,8 @@ collapses with pixel-wise layout, so use a plain space.
 (add-hook 'dired-mode-hook #'nerd-icons-dired-mode)
 #+end_src
 
-A Dired icon sits next to a coloured directory name and takes its colour.
-Wrap the icon functions so every icon has the dim colour.
+A Dired icon sits next to a coloured directory name and takes its colour;
+a completion icon takes the text colour. Dim both.
 
 #+begin_src emacs-lisp
 (require 'colour)
@@ -55,4 +55,9 @@ Wrap the icon functions so every icon has the dim colour.
 
 (+set nerd-icons-dired-file-icon-function #'+icons-for-file
       nerd-icons-dired-dir-icon-function #'+icons-for-dir)
+#+end_src
+
+#+begin_src emacs-lisp
+(with-eval-after-load 'nerd-icons-completion
+  (advice-add 'nerd-icons-completion-get-icon :filter-return #'+icons-dim))
 #+end_src
