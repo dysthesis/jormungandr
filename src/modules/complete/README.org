@@ -1,4 +1,6 @@
-#+title: Built-in completion
+#+title: Completion
+
+* Built-in completion
 
 These settings apply to minibuffer and in-buffer completion, regardless
 of which interface displays the candidates.
@@ -23,4 +25,84 @@ Show the current match and total. Wrap without ringing the bell.
       isearch-allow-scroll t
       isearch-repeat-on-direction-change t
       isearch-wrap-pause 'no-ding)
+#+end_src
+
+* Vertico
+
+[[https://github.com/minad/vertico][Vertico]] displays candidates; [[https://github.com/minad/marginalia][Marginalia]] annotates them. [[https://github.com/oantolin/orderless][Orderless]]
+matches space-separated terms in any order. File names use basic and
+partial completion instead.
+
+#+begin_src emacs-lisp
+(use-package vertico :demand t)
+(use-package orderless :defer t)
+(use-package marginalia :defer t)
+(+set vertico-mode t
+      vertico-cycle t
+      marginalia-mode t
+      completion-styles '(orderless basic)
+      completion-category-overrides '((file (styles basic partial-completion))))
+#+end_src
+
+The candidate count is secondary to the prompt and the input, so it
+uses the dim colour, not the prompt's accent.
+
+#+begin_src emacs-lisp
+(+set vertico-count-format (cons (propertize "%-6s " 'face 'shadow) "%s/%s"))
+#+end_src
+
+Marginalia marks each buffer with =---=-style flags. Show the same marks
+as the mode line instead, so a clean buffer has none.
+
+#+begin_src emacs-lisp
+(use-package +ui :demand t
+  :functions (+ui-buffer-status))
+(defvar marginalia-separator)
+(defun +complete-buffer-status (buffer)
+  "Return BUFFER's unusual-state marks, size and mode for Marginalia."
+  (format-mode-line
+   `((2 ,(string-trim-right (+ui-buffer-status buffer)))
+     marginalia-separator
+     (7 (:propertize "%I" face marginalia-size))
+     marginalia-separator
+     (20 (-20 (:propertize mode-name face marginalia-mode))))
+   nil nil buffer))
+
+(with-eval-after-load 'marginalia
+  (advice-add 'marginalia--buffer-status :override #'+complete-buffer-status))
+#+end_src
+
+Use =M-DEL= to delete a directory component when completing a file name.
+
+#+begin_src emacs-lisp
+(+bind vertico-map "M-DEL" #'vertico-directory-delete-word)
+#+end_src
+
+* Embark
+
+Use =C-.= to act on a candidate and =C-c C-o= to export the candidate
+list. In Normal state, Evil's =C-.= (=evil-repeat-pop=) takes
+precedence, so =C-.= acts on candidates in Insert state and the
+minibuffer.
+
+#+begin_src emacs-lisp
+(use-package embark :defer t)
+(use-package consult :defer t)
+(use-package embark-consult :after (embark consult) :demand t)
+(+bind global-map
+  "C-." #'embark-act
+  "C-x b" #'consult-buffer
+  "M-y" #'consult-yank-pop
+  "M-s l" #'consult-line
+  "M-s r" #'consult-ripgrep)
+(+bind vertico-map "C-c C-o" #'embark-export)
+#+end_src
+
+Loading Embark takes 20 to 60 ms, mostly in =ffap=, which runs the C
+compiler to find include directories when one is on =PATH=. Load both
+in idle time after startup so the first =C-.= does not wait for them.
+
+#+begin_src emacs-lisp
+(+defer load-ffap (require 'ffap))
+(+defer load-embark (require 'embark))
 #+end_src

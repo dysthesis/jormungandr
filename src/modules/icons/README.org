@@ -16,7 +16,7 @@ family, whose glyphs fit one cell. Dired's default tab separator also
 collapses with pixel-wise layout, so use a plain space.
 
 #+begin_src emacs-lisp
-(use-package +vertico :demand t)
+(use-package +complete :demand t)
 (use-package nerd-icons :defer t)
 (use-package nerd-icons-dired :defer t)
 (use-package nerd-icons-completion :defer t)
