@@ -79,15 +79,19 @@ Use =C-j= and =C-k= to move down and up in Vertico, not to switch splits. The ar
 | =SPC s= | Pick a symbol in the buffer                  |
 | =SPC S= | Pick a symbol from open buffers in the project |
 | =SPC r= | Find references with the active Xref backend |
+| =SPC a= | Pick a language-server code action (quick fix) at point or in the region |
 
 These use Emacs commands, not Neovim plugins. For example, =SPC g= opens
 a diff rather than a hunk picker, and =SPC S= does not query a language
-server for workspace symbols. No pinned-buffer or local-leader
+server for workspace symbols. =SPC a= offers the server's fixes and
+refactorings in the completion picker, preferred fix first. Outside an Eglot buffer it reports that there
+is no connection. No pinned-buffer or local-leader
 bindings are installed.
 
 #+begin_src emacs-lisp
 (use-package +complete :demand t)
 (use-package consult :defer t)
+(use-package eglot :ensure nil :defer t :commands eglot-code-actions)
 (defun +evil-find-file ()
   "Find a project file, or any file when outside a project."
   (interactive)
@@ -102,7 +106,8 @@ bindings are installed.
  "SPC g" #'vc-diff
  "SPC s" #'consult-imenu
  "SPC S" #'consult-imenu-multi
- "SPC r" #'xref-find-references)
+ "SPC r" #'xref-find-references
+ "SPC a" #'eglot-code-actions)
 
 (use-package vertico :defer t
   :config
