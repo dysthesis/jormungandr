@@ -67,3 +67,27 @@ when to connect. These settings are the same for every language.
   :config
   (add-to-list 'eglot-stay-out-of 'imenu))
 #+end_src
+
+Eglot lists references in the order the server sends them, so lines
+in one file can appear out of order (8, 18, 30, 4 in the comparison).
+Sort them by file, then by line, then by column.
+
+#+begin_src emacs-lisp
+(use-package xref :defer t
+  :functions (xref-item-location xref-location-group xref-location-line
+              xref-file-location-column))
+
+(defun +lang-xref-lessp (a b)
+  "Return non-nil if xref A comes before B by file, line and column."
+  (let ((la (xref-item-location a)) (lb (xref-item-location b)))
+    (pcase-let ((`(,fa ,na ,ca) (list (xref-location-group la) (or (xref-location-line la) 0)
+                                      (if (xref-file-location-p la) (xref-file-location-column la) 0)))
+                (`(,fb ,nb ,cb) (list (xref-location-group lb) (or (xref-location-line lb) 0)
+                                      (if (xref-file-location-p lb) (xref-file-location-column lb) 0))))
+      (cond ((not (equal fa fb)) (string< fa fb))
+            ((/= na nb) (< na nb))
+            (t (< ca cb))))))
+
+(with-eval-after-load 'eglot
+  (setq eglot-xref-lessp-function #'+lang-xref-lessp)) ; a variable, not an option
+#+end_src

@@ -139,6 +139,20 @@
                              (mapcar #'substring-no-properties
                                      (seq-take corfu--candidates 4))))))))
 
+;; SPC r lists references in the picker, sorted, and RET jumps.
+(setq session-scripts
+      (append session-scripts
+              (list (list (rust-session--file "model/src/counter.rs")
+                          "g g / s t r u c t SPC C <return> w SPC r | <return> |"
+                          :ready (lambda () (setq rust-session--prompts nil) t)
+                          :check (lambda ()
+                                   (and (seq-find (lambda (p) (string-match-p "Go to xref" p))
+                                                  rust-session--prompts)
+                                        (not (get-buffer-window "*xref*"))
+                                        ;; Sorted: the first is demo/src/main.rs line 1.
+                                        (equal (file-name-nondirectory buffer-file-name) "main.rs")
+                                        (= (line-number-at-pos) 1)))))))
+
 ;; SPC S asks the server for workspace symbols across crates.
 (setq session-scripts
       (append session-scripts

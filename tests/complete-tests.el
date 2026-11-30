@@ -36,4 +36,9 @@
        (lambda () (setq seen (list (bound-and-true-p pgtk-wait-for-event-timeout))))))
     (should (equal seen '(nil)))))
 
+(ert-deftest complete-references-in-picker ()
+  "References open in the picker with preview, not in an *xref* window."
+  (require 'xref)
+  (should (eq xref-show-xrefs-function #'consult-xref)))
+
 ;;; complete-tests.el ends here
