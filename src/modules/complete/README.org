@@ -6,13 +6,15 @@ These settings apply to minibuffer and in-buffer completion, regardless
 of which interface displays the candidates.
 
 #+begin_src emacs-lisp
-(setq completion-ignore-case t)         ; a variable, not an option
-(+set enable-recursive-minibuffers t
-      read-buffer-completion-ignore-case t
-      read-file-name-completion-ignore-case t
-      completions-detailed t
-      completions-group t
-      tab-always-indent 'complete)
+(use-package minibuffer :ensure nil
+  :init
+  (setq completion-ignore-case t)       ; a variable, not an option
+  (+set enable-recursive-minibuffers t
+        read-buffer-completion-ignore-case t
+        read-file-name-completion-ignore-case t
+        completions-detailed t
+        completions-group t
+        tab-always-indent 'complete))
 #+end_src
 
 * Incremental search
@@ -20,11 +22,13 @@ of which interface displays the candidates.
 Show the current match and total. Wrap without ringing the bell.
 
 #+begin_src emacs-lisp
-(+set isearch-lazy-count t
-      lazy-count-prefix-format "(%s/%s) "
-      isearch-allow-scroll t
-      isearch-repeat-on-direction-change t
-      isearch-wrap-pause 'no-ding)
+(use-package isearch :ensure nil
+  :init
+  (+set isearch-lazy-count t
+        lazy-count-prefix-format "(%s/%s) "
+        isearch-allow-scroll t
+        isearch-repeat-on-direction-change t
+        isearch-wrap-pause 'no-ding))
 #+end_src
 
 * Vertico
@@ -34,21 +38,24 @@ matches space-separated terms in any order. File names use basic and
 partial completion instead.
 
 #+begin_src emacs-lisp
-(use-package vertico :demand t)
-(use-package orderless :defer t)
-(use-package marginalia :defer t)
-(+set vertico-mode t
-      vertico-cycle t
-      marginalia-mode t
-      completion-styles '(orderless basic)
-      completion-category-overrides '((file (styles basic partial-completion))))
+(use-package orderless :defer t
+  :init
+  (+set completion-styles '(orderless basic)
+        completion-category-overrides '((file (styles basic partial-completion)))))
 #+end_src
 
 The candidate count is secondary to the prompt and the input, so it
-uses the dim colour, not the prompt's accent.
+uses the dim colour, not the prompt's accent. Use =M-DEL= to delete a
+directory component when completing a file name.
 
 #+begin_src emacs-lisp
-(+set vertico-count-format (cons (propertize "%-6s " 'face 'shadow) "%s/%s"))
+(use-package vertico :demand t
+  :init
+  (+set vertico-mode t
+        vertico-cycle t
+        vertico-count-format (cons (propertize "%-6s " 'face 'shadow) "%s/%s"))
+  :config
+  (+bind vertico-map "M-DEL" #'vertico-directory-delete-word))
 #+end_src
 
 Marginalia marks each buffer with =---=-style flags. Show the same marks
@@ -68,7 +75,9 @@ as the mode line instead, so a clean buffer has none.
      (20 (-20 (:propertize mode-name face marginalia-mode))))
    nil nil buffer))
 
-(with-eval-after-load 'marginalia
+(use-package marginalia :defer t
+  :init (+set marginalia-mode t)
+  :config
   (advice-add 'marginalia--buffer-status :override #'+complete-buffer-status))
 #+end_src
 
@@ -78,17 +87,12 @@ faces or themes every row has the same icon. Turn the mode on after
 Marginalia: its advice must wrap Marginalia's, or no icons appear.
 
 #+begin_src emacs-lisp
-(use-package nerd-icons-completion :defer t)
-(+set nerd-icons-completion-category-icons nil
-      nerd-icons-completion-mode t)
-(with-eval-after-load 'nerd-icons-completion
+(use-package nerd-icons-completion :defer t
+  :init
+  (+set nerd-icons-completion-category-icons nil
+        nerd-icons-completion-mode t)
+  :config
   (advice-add 'nerd-icons-completion-get-icon :filter-return #'+ui-icons-dim))
-#+end_src
-
-Use =M-DEL= to delete a directory component when completing a file name.
-
-#+begin_src emacs-lisp
-(+bind vertico-map "M-DEL" #'vertico-directory-delete-word)
 #+end_src
 
 * Embark
@@ -98,24 +102,23 @@ list. In Normal state, Evil's =C-.= (=evil-repeat-pop=) takes
 precedence, so =C-.= acts on candidates in Insert state and the
 minibuffer.
 
-#+begin_src emacs-lisp
-(use-package embark :defer t)
-(use-package consult :defer t)
-(use-package embark-consult :after (embark consult) :demand t)
-(+bind global-map
-  "C-." #'embark-act
-  "C-x b" #'consult-buffer
-  "M-y" #'consult-yank-pop
-  "M-s l" #'consult-line
-  "M-s r" #'consult-ripgrep)
-(+bind vertico-map "C-c C-o" #'embark-export)
-#+end_src
-
 Loading Embark takes 20 to 60 ms, mostly in =ffap=, which runs the C
 compiler to find include directories when one is on =PATH=. Load both
 in idle time after startup so the first =C-.= does not wait for them.
 
 #+begin_src emacs-lisp
-(+defer load-ffap (require 'ffap))
-(+defer load-embark (require 'embark))
+(use-package embark :defer t
+  :init
+  (+bind global-map "C-." #'embark-act)
+  (+bind vertico-map "C-c C-o" #'embark-export)
+  (+defer load-ffap (require 'ffap))
+  (+defer load-embark (require 'embark)))
+(use-package consult :defer t
+  :init
+  (+bind global-map
+    "C-x b" #'consult-buffer
+    "M-y" #'consult-yank-pop
+    "M-s l" #'consult-line
+    "M-s r" #'consult-ripgrep))
+(use-package embark-consult :after (embark consult) :demand t)
 #+end_src
