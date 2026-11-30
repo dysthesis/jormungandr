@@ -1,6 +1,6 @@
 #+title: Python
 #+grammars: python
-#+needs:
+#+needs: +lang
 
 * Syntax highlighting
 

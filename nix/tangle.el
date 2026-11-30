@@ -4,10 +4,10 @@
 
 ;; Run from the module directory:
 ;;
-;;   emacs -Q --batch -l tangle.el NAME "NEEDS" "IMPLICIT"
+;;   emacs -Q --batch -l tangle.el NAME "NEEDS"
 ;;
 ;; NEEDS is Nix's reading of #+needs:. Check it against Org's before
-;; generating package metadata. IMPLICIT names the parent module, if any.
+;; generating package metadata.
 ;; Lisp blocks go into +NAME.el unless a block sets :tangle explicitly.
 
 ;;; Code:
@@ -15,15 +15,14 @@
 (require 'org)
 (require 'ob-tangle)
 
-(pcase-let* ((`(,name ,expected ,implicit) command-line-args-left)
+(pcase-let* ((`(,name ,expected) command-line-args-left)
              (file (concat "+" name ".el"))
              (keywords (with-temp-buffer
                          (insert-file-contents "README.org")
                          (org-mode)
                          (org-collect-keywords '("TITLE" "NEEDS"))))
              (title (mapconcat #'identity (cdr (assoc "TITLE" keywords)) " "))
-             (needs (mapcan #'split-string (cdr (assoc "NEEDS" keywords))))
-             (requires (append (split-string (or implicit "")) needs)))
+             (needs (mapcan #'split-string (cdr (assoc "NEEDS" keywords)))))
   (setq command-line-args-left nil)
   (when (string-empty-p title)
     (error "%s: README.org needs a #+title:" name))
@@ -41,10 +40,10 @@
             ";; Version: 0\n"
             (format ";; Package-Requires: %S\n"
                     (mapcar (lambda (pkg) (list (intern pkg) "0"))
-                            (cons "plus" requires)))
+                            (cons "plus" needs)))
             ";;; Code:\n"
             "(eval-when-compile (require 'plus))\n")
-    (dolist (pkg requires)
+    (dolist (pkg needs)
       (when (string-prefix-p "+" pkg)
         (insert (format "(require '%s)\n" pkg))))
     (goto-char (point-max))
