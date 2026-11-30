@@ -4,10 +4,10 @@
 
 ;; Run from the module directory:
 ;;
-;;   emacs -Q --batch -l tangle.el NAME "NEEDS"
+;;   emacs -Q --batch -l tangle.el NAME "PACKAGES"
 ;;
-;; NEEDS is Nix's reading of #+needs:. Check it against Org's before
-;; generating package metadata.
+;; PACKAGES comes from emacs-overlay's use-package parser.  Nix uses
+;; the same list for build inputs and the generated Package-Requires.
 ;; Lisp blocks go into +NAME.el unless a block sets :tangle explicitly.
 
 ;;; Code:
@@ -15,20 +15,19 @@
 (require 'org)
 (require 'ob-tangle)
 
-(pcase-let* ((`(,name ,expected) command-line-args-left)
+(pcase-let* ((`(,name ,packages) command-line-args-left)
              (file (concat "+" name ".el"))
              (keywords (with-temp-buffer
                          (insert-file-contents "README.org")
                          (org-mode)
                          (org-collect-keywords '("TITLE" "NEEDS"))))
              (title (mapconcat #'identity (cdr (assoc "TITLE" keywords)) " "))
-             (needs (mapcan #'split-string (cdr (assoc "NEEDS" keywords)))))
+             (needs (split-string packages)))
   (setq command-line-args-left nil)
   (when (string-empty-p title)
     (error "%s: README.org needs a #+title:" name))
-  (unless (equal needs (split-string expected))
-    (error "%s: Org reads #+needs: %S, Nix reads %S"
-           name needs (split-string expected)))
+  (when (assoc "NEEDS" keywords)
+    (error "%s: replace #+needs: with use-package declarations" name))
   (setf (alist-get :tangle org-babel-default-header-args) "yes"
         (alist-get :comments org-babel-default-header-args) "link")
   (org-babel-tangle-file "README.org" file "emacs-lisp")
@@ -42,10 +41,13 @@
                     (mapcar (lambda (pkg) (list (intern pkg) "0"))
                             (cons "plus" needs)))
             ";;; Code:\n"
-            "(eval-when-compile (require 'plus))\n")
-    (dolist (pkg needs)
-      (when (string-prefix-p "+" pkg)
-        (insert (format "(require '%s)\n" pkg))))
+            "(eval-when-compile\n"
+            "  (require 'use-package)\n"
+            "  (use-package plus :demand t))\n")
+    ;; Module dependencies must also be available to the byte compiler.
+    (dolist (package needs)
+      (when (string-prefix-p "+" package)
+        (insert (format "(require '%s)\n" package))))
     (goto-char (point-max))
     (insert (format "\n(provide '+%s)\n;;; %s ends here\n" name file))))
 

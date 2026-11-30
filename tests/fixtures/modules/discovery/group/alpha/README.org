@@ -1,3 +1,14 @@
 #+title: Alpha
-#+needs: +beta consult
 #+grammars: rust python
+#+begin_src emacs-lisp
+(use-package +beta :demand t)
+(use-package consult :defer t)
+(use-package emacs :ensure nil)
+(use-package disabled :disabled t)
+(use-package alias :ensure real-package :defer t)
+; (use-package comment-only)
+(setq example "(use-package string-only)")
+#+end_src
+#+begin_src emacs-lisp :tangle no
+(use-package example-only)
+#+end_src

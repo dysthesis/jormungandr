@@ -1,3 +1,5 @@
 #+title: Off
 #+EnAbLe: FaLsE
-#+needs: absent-and-disabled
+#+begin_src emacs-lisp
+(use-package absent-and-disabled)
+#+end_src

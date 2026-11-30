@@ -1,5 +1,4 @@
 #+title: Built-in defaults
-#+needs: gcmh
 
 Adapted from [[https://codeberg.org/ashton314/emacs-bedrock][Emacs Bedrock]].
 
@@ -16,6 +15,7 @@ still happen during a command.
 init so that it does not resume collection while modules load.
 
 #+begin_src emacs-lisp
+(use-package gcmh :defer t)
 (+set gcmh-high-cons-threshold (* 16 1024 1024)
       gcmh-idle-delay 'auto)
 
