@@ -112,8 +112,8 @@ startup: autoloaded commands do not need =require=.
 
 * Editing keys
 
-Evil provides Vim editing. See [[file:src/modules/evil/README.org][split navigation and resizing]] and
-[[file:src/modules/evil-pickers/README.org][Space leader and picker keys]] for the Poincare and Daedalus mappings
+Evil provides Vim editing. See [[file:src/modules/evil/README.org][split navigation, resizing, Space leader and picker keys]]
+for the Poincare and Daedalus mappings
 and their differences inside tmux.
 
 * Org reading
