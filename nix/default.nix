@@ -6,6 +6,7 @@
   runCommand,
   symlinkJoin,
   modules,
+  fonts ? [],
 }: let
   epkgs = emacsPackagesFor emacs;
 
@@ -89,7 +90,8 @@
     install -Dm444 ${../src/init.el} $out/init.el
   '';
 
-  withModules = epkgs.withPackages (_: map (m: mods.${m}) modules);
+  # The Emacs wrapper adds package fonts to its Fontconfig search path.
+  withModules = epkgs.withPackages (_: map (m: mods.${m}) modules ++ fonts);
 in
   symlinkJoin {
     name = "jormungandr-${emacs.version}";
