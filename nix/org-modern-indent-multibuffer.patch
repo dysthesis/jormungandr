@@ -1,0 +1,17 @@
+diff --git a/org-modern-indent.el b/org-modern-indent.el
+--- a/org-modern-indent.el
++++ b/org-modern-indent.el
+@@ -368,7 +368,12 @@
+       (cl-pushnew 'omi/display
+                    (alist-get 'display char-property-alias-alist)))
+     ;; Disabling
+-    (advice-remove 'org-indent-refresh-maybe #'omi/-refresh-maybe-watch)
++    ;; The advice is shared, but this mode is buffer-local.
++    (unless (seq-some (lambda (buffer)
++                        (buffer-local-value 'org-modern-indent-mode buffer))
++                      (buffer-list))
++      (advice-remove 'org-indent-refresh-maybe
++                     #'omi/-refresh-maybe-watch))
+     (remove-hook 'before-change-functions #'omi/-before-change t)
+     (remove-hook 'after-change-functions #'omi/-after-change t)
+     (if (boundp 'org-indent-post-buffer-init-functions)

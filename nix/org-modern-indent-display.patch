@@ -1,0 +1,18 @@
+diff --git a/org-modern-indent.el b/org-modern-indent.el
+--- a/org-modern-indent.el
++++ b/org-modern-indent.el
+@@ -172 +172,4 @@
+-			`( omi/display ,,display-str rear-nonsticky t))))
++			`( omi/display ,(or (get-text-property 0 'display
++							       ,display-str)
++					       ,display-str)
++			   rear-nonsticky t))))
+@@ -195,2 +198,6 @@
+-		      (add-guides (point) (1+ (point))
+-				  (concat guide-display "\n")))))
++		      (if (get-text-property 0 'display guide-display)
++			  ;; Keep the real newline: a graphic must not join lines.
++			  (put-text-property (point) (1+ (point))
++					     'line-prefix guide-prefix)
++			(add-guides (point) (1+ (point))
++				    (concat guide-display "\n"))))))

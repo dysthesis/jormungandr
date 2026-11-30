@@ -1,14 +1,16 @@
 #+title: Faces for non-file buffers
 
 [[https://github.com/hlissner/emacs-solaire-mode][Solaire]] remaps faces in buffers that do not visit files. Those faces
-use =bg-alt=, which currently matches the main background.
+use =bg-alt=, which currently matches the main background. The default
+remap changes only the surface. It must not inherit a font from =default=,
+which would override Mixed Pitch and text zoom in non-file Org buffers.
 
 * Faces
 
 #+begin_src emacs-lisp
 (require 'colour)
 (colour-add-faces
- '(solaire-default-face :background bg-alt)
+ '(solaire-default-face :background bg-alt :inherit unspecified)
  '(solaire-fringe-face :background bg-alt)
  '(solaire-line-number-face :background bg-alt :foreground fg-faint))
 #+end_src

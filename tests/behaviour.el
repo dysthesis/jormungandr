@@ -15,13 +15,14 @@
   '((rust-ts-mode "fn main() {\n    let x = 1;\n    if x > 0 { return; }\n}\n")
     (python-ts-mode "def f(x):\n    for y in x:\n        return y\n")
     (emacs-lisp-mode "(defun f (x)\n  ;; comment\n  (let ((y x)) y))\n")
-    (text-mode "Some prose.\n"))
+    (text-mode "Some prose.\n")
+    (org-mode "#+title: Notes\n* TODO Read :notes:\nA *quiet* [[https://orgmode.org][link]].\n| a | b |\n#+begin_src emacs-lisp\n(+ 1 2)\n#+end_src\n"))
   "Major modes and sample text for highlighting and key checks.")
 
 (defvar behaviour--keys
   '("SPC f" "SPC /" "SPC b" "C-h" "C-j" "C-k" "C-l" "M-h" "M-j" "<f1> k"
     "<tab>" "<backtab>" "C-." "C-x b" "M-y" "M-s l" "M-s r" "C-<left>"
-    "u" "C-r" "/" "n" "TAB")
+    "u" "C-r" "/" "n" "TAB" "RET" "gj" "]]" "C-c v")
   "Keys to look up in each sample buffer and Evil state.")
 
 (defun behaviour--name (binding)

@@ -1,0 +1,280 @@
+#+title: Quiet Org reading
+* Design
+The reading view is the default, not a lock. It does not change document
+text, fold the document on entry, or hide the mode line. Run
+=M-x +org-reading-mode= to return to the underlying Org display.
+Existing local display settings and enabled modes return when it stops.
+
+Use a centred measure of 80 fixed-pitch columns, soft wrapping, and modest
+line spacing. Variable-width prose uses Atkinson Hyperlegible Next;
+tables, source, metadata, and indentation retain Iosevka Cadmus. The measure
+is a starting point, not a claim that every line has 80 prose characters.
+Use =M-x olivetti-set-width= or =C-x C-+= / =C-x C--= to adjust it.
+Narrow splits reduce the margins instead of forcing horizontal scrolling.
+
+Headings use size and weight rather than a rainbow. Keep link underlines,
+TODO words, priorities, tags, dates, and source language labels. Hide
+only display syntax: emphasis markers, title labels, and block fences.
+Minor-mode lighters give way to the major mode; file status, Evil state,
+position, narrowing, and process status remain. Blocks
+have a quiet bracket, not another panel. No inline-image loading, LaTeX
+rendering, or code execution starts automatically.
+
+This applies three design constraints:
+- Perceptual grouping :: indentation and block boundaries show structure.
+- Signal over decoration :: a small type hierarchy separates headings
+  from prose. Dates and task states stay legible, not miniature badges.
+- User control :: one reversible command exposes emphasis syntax.
+  Ordinary Org folding, link editing, and source editing remain available.
+
+These are evidence-informed choices, not a validated optimum for this
+user. [[https://www.w3.org/WAI/WCAG22/Understanding/visual-presentation][WCAG visual presentation]] supports user-adjustable measure and
+spacing; its 80-character and 1.5-spacing criteria concern web accessibility,
+not an Emacs prescription. Our smaller spacing is a density trade-off.
+[[https://www.nngroup.com/articles/progressive-disclosure/][Progressive disclosure]] supports hiding secondary detail, not essential
+controls. [[https://www.nngroup.com/articles/aesthetic-minimalist-design/][Minimalist design]] means reducing competing information, not
+removing useful status. No reading-speed or cognitive-load gain is claimed.
+
+* Packages
+Use Org's standard library API. Nix supplies the display packages. The pinned
+=org-modern-indent= derivation fills a gap in the package set.
+#+begin_src emacs-lisp
+(use-package +ui :demand t
+  :functions (+ui-set-fonts))
+(use-package org :ensure nil :defer t
+  :functions (org-indent-mode)
+  :defines (org-indent-mode))
+(use-package org-modern :defer t)
+(use-package org-modern-indent :defer t
+  :functions (org-modern-indent-init)
+  :defines (org-modern-indent-mode org-modern-indent--init))
+(use-package svg :ensure nil :defer t
+  :functions (svg-create svg-rectangle svg-image))
+(use-package olivetti :defer t
+  :functions (olivetti-set-buffer-windows))
+(use-package mixed-pitch :defer t)
+(require 'face-remap)
+(require 'cl-lib)
+
+(+set org-startup-indented t
+      org-startup-folded 'showeverything
+      org-return-follows-link t
+	  org-ellipsis " ↪"
+      org-modern-hide-stars nil
+      org-modern-star 'replace
+      org-modern-replace-stars
+      (cl-mapcar (lambda (star level)
+                   (propertize star 'face
+                               (intern (format "org-level-%d" level))))
+                 '("◉" "○" "◈" "◇" "✳") '(1 2 3 4 5))
+      org-modern-table nil
+      org-modern-block-fringe nil
+      org-modern-todo nil
+      org-modern-priority nil
+      org-modern-tag nil
+      org-modern-timestamp nil
+      org-modern-progress nil
+      org-modern-keyword '(("title" . "") ("subtitle" . "") (t . t))
+      org-modern-block-name '(("src" "" "") ("example" "example" "")
+                              ("quote" "" "") (t . t))
+      mixed-pitch-variable-pitch-cursor nil)
+
+(with-eval-after-load 'org-agenda
+  (+set org-agenda-loop-over-headlines-in-active-region t))
+;; Org's internal defaults allow 0.4 seconds of uninterrupted idle work.
+;; These are time values, not user options. Keep each slice short.
+(with-eval-after-load 'org-indent
+  (setq org-indent-agent-active-delay (seconds-to-time 0.01)
+        org-indent-agent-passive-delay (seconds-to-time 0.01)))
+#+end_src
+Keep package defaults out of other modes: body width and extra fixed-pitch
+faces are local to this view. Mixed Pitch must not replace Evil's cursor.
+
+* Font and guide geometry
+Atkinson uses Regular weight. Cadmus content uses a 0.9 relative scale
+to match its larger x-height to the prose. Apply this only to the Org
+content faces, never to syntax faces: relative heights multiply when
+those faces occur together. Language labels, block attributes, and code
+share one fixed-pitch size; metadata uses a quieter colour, not smaller
+type. Both fonts still follow text zoom.
+The =◉○◈◇✳= heading symbols inherit their heading's face and size.
+Their shape stays the same when a heading is folded.
+
+Block guides are one-pixel graphics, not font glyphs. This avoids different
+glyph widths, corner metrics, and gaps between lines. Native line spacing
+keeps the rules continuous. Images are cached by geometry and colour, and
+rebuilt only after zoom or a palette change. Plain Org keeps its original
+guides. The small package patch also supports graphics inside list blocks
+without replacing the newline of an empty line.
+
+#+begin_src emacs-lisp
+(defvar-local +org--guide-images nil
+  "Cached block guide images for this buffer.")
+
+(defun +org--guide-prefixes (function indent extra-indent)
+  "Draw FUNCTION's prefixes for INDENT and EXTRA-INDENT as straight rules."
+  (if (not (and (bound-and-true-p +org-reading-mode) (display-graphic-p)
+                (image-type-available-p 'svg)))
+      (funcall function indent extra-indent)
+    (unless +org--guide-images
+      (setq +org--guide-images (make-hash-table :test #'equal)))
+    (let ((key (cons indent extra-indent)))
+      (or (gethash key +org--guide-images)
+          (when-let* ((prefixes (funcall function indent extra-indent)))
+            (require 'svg)
+            (let* ((window (or (get-buffer-window (current-buffer) t)
+                               (selected-window)))
+                   (cell (window-font-width window 'org-indent))
+                   (height (window-font-height window 'default))
+                   (columns (length (car prefixes)))
+                   (svg (svg-create (* columns cell) height)))
+              (when (> extra-indent 0)
+                (svg-rectangle svg (* (- columns extra-indent) cell)
+                               0 (* extra-indent cell) height
+                               :fill (face-background 'org-block nil t)))
+              (svg-rectangle svg (floor (* (- columns 0.5) cell)) 0 1 height
+                             :fill (face-foreground
+                                    'org-modern-indent-bracket-line nil t))
+              (let ((image (svg-image svg :ascent 'center :scale 1.0)))
+                (puthash key
+                         (mapcar (lambda (prefix)
+                                   (propertize (copy-sequence prefix)
+                                               'display image))
+                                 prefixes)
+                         +org--guide-images))))))))
+
+(defun +org--refresh-guides ()
+  "Refresh initialized block guides after a display change."
+  (setq +org--guide-images nil)
+  (when (eq (bound-and-true-p org-modern-indent--init) t)
+    (org-modern-indent-init)))
+
+(defun +org--refresh-visible-guides ()
+  "Refresh reading buffers after the palette changes."
+  (dolist (buffer (buffer-list))
+    (with-current-buffer buffer
+      (when (bound-and-true-p +org-reading-mode)
+        (+org--refresh-guides)))))
+
+(with-eval-after-load 'org-modern-indent
+  (advice-add 'org-modern-indent--prefix :around #'+org--guide-prefixes))
+(add-hook 'colour-update-hook #'+org--refresh-visible-guides 90)
+#+end_src
+
+* Reading view
+Only graphical frames receive font and glyph decoration. Olivetti also
+provides a centred, soft-wrapped terminal view. Font remaps are local;
+theme reloads can still change colours.
+#+begin_src emacs-lisp
+(defvar-local +org--reading-state nil
+  "Display state saved before entering the Org reading view.")
+(defvar-local +org--reading-faces nil
+  "Face remap cookies owned by the Org reading view.")
+
+(defconst +org--reading-variables
+  '(org-hide-emphasis-markers line-spacing
+    display-line-numbers indicate-buffer-boundaries
+    global-hl-line-mode mode-line-modes mixed-pitch-fixed-pitch-faces
+    olivetti-body-width)
+  "Local settings restored when the reading view stops.")
+
+(defun +org--reading-save ()
+  "Save local settings and modes before changing the display."
+  (list
+   (mapcar (lambda (variable)
+             (list variable (local-variable-p variable)
+                   (and (boundp variable) (symbol-value variable))))
+           +org--reading-variables)
+   (mapcar (lambda (mode) (cons mode (+org--enabled-p mode)))
+           '(olivetti-mode mixed-pitch-mode
+             org-modern-mode org-modern-indent-mode))))
+
+(defun +org--enabled-p (symbol)
+  "Return SYMBOL's value if it is bound."
+  (and (boundp symbol) (symbol-value symbol)))
+
+(define-minor-mode +org-reading-mode
+  "Read Org with a quiet, centred display, without changing its text.
+Disable this mode to restore the previous local display settings."
+  :lighter nil
+  (unless (derived-mode-p 'org-mode)
+    (setq +org-reading-mode nil)
+    (user-error "The reading view requires Org mode"))
+  (if +org-reading-mode
+      (unless +org--reading-state
+        (require 'olivetti)
+        (require 'mixed-pitch)
+        (setq +org--reading-state (+org--reading-save))
+        (when (fboundp 'global-hl-line-unhighlight)
+          (global-hl-line-unhighlight))
+        (setq-local olivetti-body-width 80
+                    line-spacing nil
+                    display-line-numbers nil
+                    indicate-buffer-boundaries nil
+                    global-hl-line-mode nil
+                    mode-line-modes '(" %[" mode-name mode-line-process "%n%]"))
+        (olivetti-mode 1)
+        (when (display-graphic-p)
+          ;; File arguments can open Org before window-setup-hook sets fonts.
+          (+ui-set-fonts)
+          (require 'org-modern)
+          (require 'org-modern-indent)
+          (setq-local org-hide-emphasis-markers t
+                      mixed-pitch-fixed-pitch-faces
+                      (append '(org-special-keyword org-drawer
+                                org-property-value)
+                              mixed-pitch-fixed-pitch-faces))
+          (mixed-pitch-mode 1)
+          ;; Scale content once. Scaling syntax faces too would compound
+          ;; with org-block and make keywords smaller than ordinary code.
+          (dolist (face '(org-block org-code org-verbatim org-table org-indent
+                          org-block-begin-line org-block-end-line))
+            (push (face-remap-add-relative face :height 0.9)
+                  +org--reading-faces))
+          (org-modern-mode 1)
+          (when org-indent-mode (org-modern-indent-mode 1))
+          ;; Keep prose ahead of Solaire's default-face remap in non-file
+          ;; buffers, including capture buffers.
+          (push (face-remap-add-relative
+                 'default :height 1.1
+                 :family (face-attribute 'variable-pitch :family)
+                 :weight (face-attribute 'variable-pitch :weight))
+                +org--reading-faces)
+          (dolist (spec '((org-modern-block-name :height 1.0)
+                          (org-document-title :height 1.5 :weight bold)
+                          (org-level-1 :height 1.2 :weight bold)
+                          (org-level-2 :height 1.1 :weight bold)
+                          (org-level-3 :height 1.0 :weight bold)
+                          (org-modern-symbol :family "IosevkaCadmusEmacs Nerd Font")))
+            (push (apply #'face-remap-add-relative spec)
+                  +org--reading-faces)))
+        (add-hook 'text-scale-mode-hook #'+org--refresh-guides nil t)
+        (add-hook 'change-major-mode-hook #'+org--reading-stop nil t)
+        (add-hook 'kill-buffer-hook #'+org--reading-stop nil t))
+    (when +org--reading-state
+      (mapc #'face-remap-remove-relative +org--reading-faces)
+      (setq +org--reading-faces nil)
+      (dolist (entry (reverse (cadr +org--reading-state)))
+        (let ((mode (car entry)) (enabled (cdr entry)))
+          (when (and (fboundp mode)
+                     (not (eq (not (+org--enabled-p mode))
+                              (not enabled))))
+            (funcall mode (if enabled 1 -1)))))
+      (pcase-dolist (`(,variable ,local ,value) (car +org--reading-state))
+        (if local (set (make-local-variable variable) value)
+          (kill-local-variable variable)))
+      (setq +org--reading-state nil
+            +org--guide-images nil)
+      (remove-hook 'text-scale-mode-hook #'+org--refresh-guides t)
+      (+org--refresh-guides)
+      (remove-hook 'change-major-mode-hook #'+org--reading-stop t)
+      (remove-hook 'kill-buffer-hook #'+org--reading-stop t)))
+  (when olivetti-mode (olivetti-set-buffer-windows))
+  (font-lock-flush))
+
+(defun +org--reading-stop ()
+  "Restore the display before changing the major mode."
+  (+org-reading-mode -1))
+
+(add-hook 'org-mode-hook #'+org-reading-mode 95)
+#+end_src
