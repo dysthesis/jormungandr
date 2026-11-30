@@ -1,0 +1,60 @@
+#+title: Vim editing and split keys
+#+needs: evil general
+
+Enable Evil in editing buffers. Keep Emacs undo and redo, and use Evil's
+Ex search with smart case (an uppercase letter makes a pattern case-sensitive).
+
+#+begin_src emacs-lisp
+(require 'evil)
+(require 'general)
+
+(+set evil-undo-system 'undo-redo
+      evil-search-module 'evil-search)
+(evil-mode 1)
+#+end_src
+
+* Splits
+
+In Normal state, =C-h/j/k/l= select the split to the left, below, above or
+right. =M-h/j/k/l= move an internal split boundary in the same directions,
+three columns or lines at a time. A count multiplies the step. Prefer the
+right or bottom edge of the selected window; at the frame edge, move its
+left or top edge instead.
+
+#+begin_src emacs-lisp
+(defun +evil-resize-split (direction count)
+  "Move a split boundary in DIRECTION by COUNT steps."
+  (let* ((horizontal (memq direction '(left right)))
+         (after (if horizontal 'right 'below))
+         (before (if horizontal 'left 'above))
+         (window (selected-window))
+         (edge (cond ((window-in-direction after window nil nil nil 'no-minibuffer)
+                      window)
+                     ((window-in-direction before window nil nil nil 'no-minibuffer)))))
+    (when edge
+      (adjust-window-trailing-edge
+       edge (* count (if (memq direction '(left above)) -3 3)) horizontal))))
+
+(general-define-key
+ :states 'normal
+ "C-h" #'windmove-left
+ "C-j" #'windmove-down
+ "C-k" #'windmove-up
+ "C-l" #'windmove-right
+ "<f1>" help-map
+ "M-h" (lambda (count) (interactive "p") (+evil-resize-split 'left count))
+ "M-j" (lambda (count) (interactive "p") (+evil-resize-split 'below count))
+ "M-k" (lambda (count) (interactive "p") (+evil-resize-split 'above count))
+ "M-l" (lambda (count) (interactive "p") (+evil-resize-split 'right count))
+ "<tab>" #'evil-jump-forward
+ "<backtab>" #'evil-jump-backward)
+#+end_src
+
+Use =F1= for Emacs help in Normal state. Evil's =C-w= split commands
+and the base module's =C-<arrow>= navigation still work. =TAB= keeps Evil's
+forward jump; =S-TAB= jumps back.
+
+These keys act inside Emacs only. Daedalus intercepts the directional
+keys in tmux and does not recognise Emacs as Neovim. Use =C-w= inside
+Emacs if tmux takes the keys. This module does not change tmux bindings
+or switch panes at frame edges.

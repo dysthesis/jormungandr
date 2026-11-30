@@ -1,0 +1,62 @@
+;;; keys-tests.el --- Check Evil and picker bindings -*- lexical-binding: t -*-
+
+;;; Commentary:
+
+;; Run after startup with the default modules.
+
+;;; Code:
+
+(require 'ert)
+
+(ert-deftest keys-evil-editing-states ()
+  (with-temp-buffer
+    (text-mode)
+    (should (evil-normal-state-p))
+    (should (eq (key-binding (kbd "SPC f")) #'+evil-pickers-find-file))
+    (should (eq (key-binding (kbd "SPC /")) #'consult-ripgrep))
+    (should (eq (key-binding (kbd "<f1> k")) #'describe-key))
+    (should (eq (key-binding (kbd "<tab>")) #'evil-jump-forward))
+    (should (eq (key-binding (kbd "<backtab>")) #'evil-jump-backward))
+    (evil-visual-state)
+    (should (eq (key-binding (kbd "SPC s")) #'consult-imenu))
+    (evil-insert-state)
+    (should (eq (key-binding (kbd "SPC")) #'self-insert-command))
+    (should-not (eq (key-binding (kbd "C-j")) #'windmove-down))))
+
+(ert-deftest keys-evil-split-movement-and-resize ()
+  (save-window-excursion
+    (delete-other-windows)
+    (with-temp-buffer
+      (switch-to-buffer (current-buffer))
+      (text-mode)
+      (let* ((left (selected-window))
+             (right (split-window-right))
+             (width (window-total-width left)))
+        (call-interactively (key-binding (kbd "C-l")))
+        (should (eq (selected-window) right))
+        ;; At the right edge, the left window supplies the boundary.
+        (let ((current-prefix-arg 2))
+          (call-interactively (key-binding (kbd "M-l"))))
+        (should (= (window-total-width left) (+ width 6)))
+        (call-interactively (key-binding (kbd "C-h")))
+        (should (eq (selected-window) left))
+        (call-interactively (key-binding (kbd "M-h")))
+        (should (= (window-total-width left) (+ width 3))))
+      (delete-other-windows)
+      (let* ((top (selected-window))
+             (bottom (split-window-below))
+             (height (window-total-height top)))
+        (call-interactively (key-binding (kbd "C-j")))
+        (should (eq (selected-window) bottom))
+        (call-interactively (key-binding (kbd "M-k")))
+        (should (= (window-total-height top) (- height 3)))
+        (call-interactively (key-binding (kbd "C-k")))
+        (should (eq (selected-window) top))
+        (call-interactively (key-binding (kbd "M-j")))
+        (should (= (window-total-height top) height))))))
+
+(ert-deftest keys-vertico-candidate-movement ()
+  (should (eq (keymap-lookup vertico-map "C-j") #'vertico-next))
+  (should (eq (keymap-lookup vertico-map "C-k") #'vertico-previous)))
+
+;;; keys-tests.el ends here
