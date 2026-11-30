@@ -23,6 +23,27 @@ uses the dim colour, not the prompt's accent.
 (+set vertico-count-format (cons (propertize "%-6s " 'face 'shadow) "%s/%s"))
 #+end_src
 
+Marginalia marks each buffer with =---=-style flags. Show the same marks
+as the mode line instead, so a clean buffer has none.
+
+#+begin_src emacs-lisp
+(use-package +ui :demand t
+  :functions (+ui-buffer-status))
+(defvar marginalia-separator)
+(defun +vertico-buffer-status (buffer)
+  "Return BUFFER's unusual-state marks, size and mode for Marginalia."
+  (format-mode-line
+   `((2 ,(string-trim-right (+ui-buffer-status buffer)))
+     marginalia-separator
+     (7 (:propertize "%I" face marginalia-size))
+     marginalia-separator
+     (20 (-20 (:propertize mode-name face marginalia-mode))))
+   nil nil buffer))
+
+(with-eval-after-load 'marginalia
+  (advice-add 'marginalia--buffer-status :override #'+vertico-buffer-status))
+#+end_src
+
 Use =M-DEL= to delete a directory component when completing a file name.
 
 #+begin_src emacs-lisp
