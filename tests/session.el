@@ -78,7 +78,9 @@
   (let ((start (float-time)))
     (prog1 (funcall handler timer)
       ;; The driver's own timers visit files and type keys.
-      (unless (get (timer--function timer) 'session-driver)
+      (unless (let ((function (timer--function timer)))
+                ;; jsonrpc schedules closures, which have no plist.
+                (and (symbolp function) (get function 'session-driver)))
         (setq session--timers
               (session--max session--timers
                             (session--name (timer--function timer))
@@ -141,18 +143,67 @@ A `|' in KEYS stands for a pause, as before reaching for a picker."
     (put symbol 'session-driver t)
     symbol))
 
+(defvar session-wait-timeout 120
+  "Seconds a script's :ready or :check condition may take to hold.")
+
+(defvar session--problems nil
+  "Failed :ready and :check conditions, and other failures, as strings.")
+
+(defvar session-before-report-hook nil
+  "Hook run before the report, for example to stop servers.
+Functions may push failures onto `session--problems'.")
+
+(defun session--await (label condition then)
+  "Poll CONDITION in the selected window's buffer until it holds, then call THEN.
+Record a problem named LABEL if it does not hold within
+`session-wait-timeout' seconds.  The polls are driver timers, so
+their time is not charged to the configuration."
+  (let* ((start (float-time))
+         (deadline (+ start session-wait-timeout))
+         last-error)
+    (cl-labels ((poll ()
+                  (cond ((with-current-buffer (window-buffer (selected-window))
+                           (condition-case err (funcall condition)
+                             (error (setq last-error err) nil)))
+                         (unless (eq condition #'always)
+                           (princ (format "session: %s %s held after %.1f s\n"
+                                          session--file label (- (float-time) start))
+                                  #'external-debugging-output))
+                         (funcall then))
+                        ((> (float-time) deadline)
+                         (push (format "%s: %s did not hold within %ss%s"
+                                       session--file label session-wait-timeout
+                                       (if last-error
+                                           (format "; last error: %S" last-error)
+                                         ""))
+                               session--problems)
+                         (funcall then))
+                        (t (run-with-timer 0.2 nil (session--driver #'poll))))))
+      (poll))))
+
 (defun session--run (scripts)
-  "Run SCRIPTS in turn, then report and exit."
+  "Run SCRIPTS in turn, then report and exit.
+Each script is (FILE KEYS [:ready CONDITION] [:check CONDITION]).
+Wait for :ready before typing and :check after it."
   (if (not scripts)
       (session--report)
-    (pcase-let ((`(,file ,keys) (car scripts)))
+    (pcase-let* ((`(,file ,keys . ,options) (car scripts))
+                 (ready (or (plist-get options :ready) #'always))
+                 (check (or (plist-get options :check) #'always)))
       (setq session--file (file-name-nondirectory file))
       (find-file file)
       (delete-other-windows)
-      (session--type keys (lambda () (session--run (cdr scripts)))))))
+      (session--await
+       "ready" ready
+       (lambda ()
+         (session--type
+          keys (lambda ()
+                 (session--await "check" check
+                                 (lambda () (session--run (cdr scripts)))))))))))
 
 (defun session--report ()
   "Print the slowest commands and exit with the result."
+  (run-hooks 'session-before-report-hook)
   (let* ((sorted (sort session--results (lambda (a b) (> (nth 2 a) (nth 2 b)))))
          (slow (seq-filter (lambda (r) (> (nth 2 r) latency-budget)) sorted))
          (long (seq-filter (lambda (e) (> (cdr e) session-chunk-budget)) session--timers))
@@ -175,12 +226,14 @@ A `|' in KEYS stands for a pause, as before reaching for a picker."
       (princ (format "session: defer %-12s %-22s %5.1f ms%s\n" owner name (* 1000 seconds)
                      (if atomic " (atomic)" ""))
              #'external-debugging-output))
+    (dolist (problem (reverse session--problems))
+      (princ (format "session: problem %s\n" problem) #'external-debugging-output))
     (princ (format "session: %d commands, %d over %.0f ms; %d timers over %.0f ms; %d deferred steps over %.0f ms\n"
                    (length sorted) (length slow) (* 1000 latency-budget)
                    (length long) (* 1000 session-chunk-budget)
                    (length steps) (* 2000 plus-chunk-limit))
            #'external-debugging-output)
-    (kill-emacs (if (or slow long steps) 1 0))))
+    (kill-emacs (if (or slow long steps session--problems) 1 0))))
 
 ;; Headless Weston has no clipboard; owning the selection crashes pgtk.
 (setq select-enable-clipboard nil select-enable-primary nil)
