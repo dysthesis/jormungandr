@@ -7,6 +7,10 @@
 
 ;;; Code:
 
+;; Startup allocates tens of megabytes of short-lived data. Defer garbage
+;; collection until init finishes; `+base' then sets the runtime policy.
+(setq gc-cons-threshold most-positive-fixnum)
+
 (require 'xdg)
 (setq user-emacs-directory
       (file-name-as-directory (expand-file-name "jormungandr" (xdg-state-home))))

@@ -1,7 +1,29 @@
 #+title: Built-in defaults
-#+needs:
+#+needs: gcmh
 
 Adapted from [[https://codeberg.org/ashton314/emacs-bedrock][Emacs Bedrock]].
+
+* Memory
+
+A garbage collection pause grows with the garbage collected and the
+live heap: here, about 12 ms for 4 MB of garbage, 25 ms for 16 MB and
+200 ms for 256 MB. Keep each pause well under the 100 ms that people
+perceive as instant. [[https://gitlab.com/koral/gcmh][GCMH]] collects while Emacs is idle, so most
+pauses fall between commands. A 16 MB threshold bounds pauses that
+still happen during a command.
+
+=early-init.el= defers collection during startup. Enable GCMH after
+init so that it does not resume collection while modules load.
+
+#+begin_src emacs-lisp
+(+set gcmh-high-cons-threshold (* 16 1024 1024)
+      gcmh-idle-delay 'auto)
+
+(defun +base-enable-gcmh ()
+  "Turn on GCMH and record `+base' as the owner of the mode setting."
+  (+set gcmh-mode t))
+(add-hook 'after-init-hook #'+base-enable-gcmh)
+#+end_src
 
 * Files
 
