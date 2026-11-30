@@ -18,17 +18,21 @@ takes the frame background, so it reads as space, not as a rule.
 Disable the corresponding modes so they agree with the frame defaults.
 
 #+begin_src emacs-lisp
-(+set menu-bar-mode nil
-      tool-bar-mode nil
-      scroll-bar-mode nil)
+(use-package emacs :ensure nil
+  :init
+  (+set menu-bar-mode nil
+        tool-bar-mode nil
+        scroll-bar-mode nil))
 #+end_src
 
 Resize in pixels so the frame can fill the space a tiling compositor
 assigns it.
 
 #+begin_src emacs-lisp
-(+set frame-resize-pixelwise t
-      frame-inhibit-implied-resize t)
+(use-package frame :ensure nil
+  :init
+  (+set frame-resize-pixelwise t
+        frame-inhibit-implied-resize t))
 #+end_src
 
 * Fonts
@@ -61,42 +65,49 @@ explicitly for prose; an unspecified weight inherits the editor's Medium.
 * Display
 
 #+begin_src emacs-lisp
-(+set inhibit-startup-screen t
-      initial-major-mode 'fundamental-mode
-      use-short-answers t
-      blink-cursor-mode nil
-      pixel-scroll-precision-mode t
-      column-number-mode t
-      global-hl-line-mode t
-      global-hl-line-sticky-flag 'window
-      ;; Window-sticky highlighting checks only this predicate, so honour
-      ;; a buffer that turns the mode off locally.
-      global-hl-line-buffers
-      '(not (or (lambda (b) (not (buffer-local-value 'global-hl-line-mode b)))
-                (lambda (b) (buffer-local-value 'cursor-face-highlight-mode b))
-                (lambda (b) (string-match-p "\\` " (buffer-name b)))
-                minibufferp))
-      show-paren-delay 0
-      show-paren-context-when-offscreen 'overlay
-      display-line-numbers-width 3
-      indicate-buffer-boundaries 'left)
-(add-hook 'prog-mode-hook #'display-line-numbers-mode)
+(use-package emacs :ensure nil
+  :init
+  (+set inhibit-startup-screen t
+        initial-major-mode 'fundamental-mode
+        use-short-answers t
+        blink-cursor-mode nil
+        column-number-mode t
+        indicate-buffer-boundaries 'left))
+(use-package pixel-scroll :ensure nil :defer t
+  :init (+set pixel-scroll-precision-mode t))
+(use-package hl-line :ensure nil :defer t
+  :init
+  (+set global-hl-line-mode t
+        global-hl-line-sticky-flag 'window
+        ;; Window-sticky highlighting checks only this predicate, so honour
+        ;; a buffer that turns the mode off locally.
+        global-hl-line-buffers
+        '(not (or (lambda (b) (not (buffer-local-value 'global-hl-line-mode b)))
+                  (lambda (b) (buffer-local-value 'cursor-face-highlight-mode b))
+                  (lambda (b) (string-match-p "\\` " (buffer-name b)))
+                  minibufferp))))
+(use-package paren :ensure nil :defer t
+  :init
+  (+set show-paren-delay 0
+        show-paren-context-when-offscreen 'overlay))
+(use-package display-line-numbers :ensure nil :defer t
+  :hook (prog-mode . display-line-numbers-mode)
+  :init (+set display-line-numbers-width 3))
 #+end_src
 
 Prose wraps at a centred 80-column measure, not at the window edge. Org
 has its own reading view.
 
 #+begin_src emacs-lisp
-(use-package olivetti :defer t)
-(+set olivetti-body-width 80)
-
 (defun +ui-measure ()
   "Wrap prose at a readable measure, except in Org."
   (visual-line-mode 1)
   (unless (derived-mode-p 'org-mode)
     (olivetti-mode 1)))
 
-(add-hook 'text-mode-hook #'+ui-measure)
+(use-package olivetti :defer t
+  :hook (text-mode . +ui-measure)
+  :init (+set olivetti-body-width 80))
 #+end_src
 
 The buffer name is primary, so it stays on the left; position and modes
@@ -134,24 +145,26 @@ BUFFER defaults to the current buffer."
                               "CRLF" "CR"))))))
     (if marks (concat (string-join marks " ") " ") ""))))
 
-(+set mode-line-format
-      (let* ((format (eval (car (get 'mode-line-format 'standard-value)) t))
-             (tail (memq 'mode-line-position format))
-             (head (seq-take format (- (length format) (length tail)))))
-        (append '(" ")
-                (mapcan (lambda (e)
-                          (pcase e
-                            ((or 'mode-line-mule-info 'mode-line-modified
-                                 'mode-line-remote 'mode-line-front-space
-                                 'mode-line-frame-identification)
-                             nil)
-                            ('mode-line-buffer-identification
-                             (list '(:eval (+ui-buffer-status)) e))
-                            (_ (list e))))
-                        head)
-                '(mode-line-format-right-align)
-                (remq 'mode-line-end-spaces tail)
-                '(" "))))
+(use-package emacs :ensure nil
+  :init
+  (+set mode-line-format
+        (let* ((format (eval (car (get 'mode-line-format 'standard-value)) t))
+               (tail (memq 'mode-line-position format))
+               (head (seq-take format (- (length format) (length tail)))))
+          (append '(" ")
+                  (mapcan (lambda (e)
+                            (pcase e
+                              ((or 'mode-line-mule-info 'mode-line-modified
+                                   'mode-line-remote 'mode-line-front-space
+                                   'mode-line-frame-identification)
+                               nil)
+                              ('mode-line-buffer-identification
+                               (list '(:eval (+ui-buffer-status)) e))
+                              (_ (list e))))
+                          head)
+                  '(mode-line-format-right-align)
+                  (remq 'mode-line-end-spaces tail)
+                  '(" ")))))
 #+end_src
 
 GCMH, which-key and ElDoc are on in every buffer, every prose buffer
@@ -159,10 +172,12 @@ wraps with Olivetti, and Dired always shows icons, so their lighters say
 nothing. Flymake's counts stay: they change.
 
 #+begin_src emacs-lisp
-(+set mode-line-collapse-minor-modes '(gcmh-mode which-key-mode eldoc-mode
-                                       olivetti-mode visual-line-mode
-                                       nerd-icons-dired-mode)
-      mode-line-collapse-minor-modes-to "")
+(use-package emacs :ensure nil
+  :init
+  (+set mode-line-collapse-minor-modes '(gcmh-mode which-key-mode eldoc-mode
+                                         olivetti-mode visual-line-mode
+                                         nerd-icons-dired-mode)
+        mode-line-collapse-minor-modes-to ""))
 #+end_src
 
 * Theme
@@ -297,33 +312,22 @@ use =bg-alt=, which currently matches the main background. The default
 remap changes only the surface. It must not inherit a font from =default=,
 which would override Mixed Pitch and text zoom in non-file Org buffers.
 
-** Faces
-
-#+begin_src emacs-lisp
-(require 'colour)
-(colour-add-faces
- '(solaire-default-face :background bg-alt :inherit unspecified)
- '(solaire-fringe-face :background bg-alt)
- '(solaire-line-number-face :background bg-alt :foreground fg-faint))
-#+end_src
-
-** Mode
-
 Solaire normally checks whether the theme supports it. These face
-colours come from the palette instead of the theme.
+colours come from the palette instead of the theme. Emacs 31's Modus
+themes also lack the =theme-feature= metadata Solaire checks, so mark
+the theme as supported before the global mode visits existing buffers.
 
 #+begin_src emacs-lisp
-(+set solaire-mode-supported-themes :all)
-(use-package solaire-mode :demand t)
-#+end_src
-
-Emacs 31's Modus themes lack the =theme-feature= metadata Solaire
-checks. Mark the theme as supported before the global mode visits
-existing buffers.
-
-#+begin_src emacs-lisp
-(setq solaire-mode--supported-p t)
-(+set solaire-global-mode t)
+(use-package solaire-mode :demand t
+  :init
+  (colour-add-faces
+   '(solaire-default-face :background bg-alt :inherit unspecified)
+   '(solaire-fringe-face :background bg-alt)
+   '(solaire-line-number-face :background bg-alt :foreground fg-faint))
+  (+set solaire-mode-supported-themes :all)
+  :config
+  (setq solaire-mode--supported-p t)
+  (+set solaire-global-mode t))
 #+end_src
 
 * Comment markers
@@ -337,9 +341,6 @@ with a meaning you can remember: red is broken, orange is a shortcut,
 the accent is work left, and grey is a note. Org has its own task states.
 
 #+begin_src emacs-lisp
-(require 'colour)
-(use-package hl-todo :demand t)
-
 (defface +ui-hl-todo-fixme '((t)) "Broken code." :group 'hl-todo)
 (defface +ui-hl-todo-hack '((t)) "A shortcut to revisit." :group 'hl-todo)
 (defface +ui-hl-todo-todo '((t)) "Work left to do." :group 'hl-todo)
@@ -354,8 +355,6 @@ the accent is work left, and grey is a note. Org has its own task states.
    :box (:line-width (4 . -1) :color info))
  '(+ui-hl-todo-note :foreground bg :background fg-dim :slant normal :weight normal
    :box (:line-width (4 . -1) :color fg-dim)))
-
-(+set global-hl-todo-mode t)
 #+end_src
 
 Modus sets its own keyword list whenever the theme loads, so set ours
@@ -369,8 +368,11 @@ after each reload.
                                 ("TODO" . +ui-hl-todo-todo)
                                 ("NOTE" . +ui-hl-todo-note))))
 
-(+ui-hl-todo-set-keywords)
-(add-hook 'colour-update-hook #'+ui-hl-todo-set-keywords 90)
+(use-package hl-todo :demand t
+  :config
+  (+set global-hl-todo-mode t)
+  (+ui-hl-todo-set-keywords)
+  (add-hook 'colour-update-hook #'+ui-hl-todo-set-keywords 90))
 #+end_src
 
 * Ligatures
@@ -386,15 +388,14 @@ plain characters, so file names and search input stay literal. The
 characters in the buffer do not change.
 
 #+begin_src emacs-lisp
-(use-package ligature :demand t)
-
-(ligature-set-ligatures
- 'prog-mode
- '("->" "->>" "<-" "<<-" "=>" "=>>" "<=>"
-   ">=" "<=" "==" "!=" "===" "!=="
-   "|>" "<|" "::" ">>=" "=<<"))
-
-(+set global-ligature-mode t)
+(use-package ligature :demand t
+  :config
+  (ligature-set-ligatures
+   'prog-mode
+   '("->" "->>" "<-" "<<-" "=>" "=>>" "<=>"
+     ">=" "<=" "==" "!=" "===" "!=="
+     "|>" "<|" "::" ">>=" "=<<"))
+  (+set global-ligature-mode t))
 #+end_src
 
 * Icons
@@ -416,14 +417,10 @@ family, whose glyphs fit one cell. Dired's default tab separator also
 collapses with pixel-wise layout, so use a plain space.
 
 #+begin_src emacs-lisp
-(use-package nerd-icons :defer t)
-(use-package nerd-icons-dired :defer t)
-
-(+set nerd-icons-font-family "Symbols Nerd Font Mono"
-      nerd-icons-color-icons nil
-      nerd-icons-dired-infix-string " ")
-
-(add-hook 'dired-mode-hook #'nerd-icons-dired-mode)
+(use-package nerd-icons :defer t
+  :init
+  (+set nerd-icons-font-family "Symbols Nerd Font Mono"
+        nerd-icons-color-icons nil))
 #+end_src
 
 A Dired icon sits next to a coloured directory name and takes its colour;
@@ -450,6 +447,10 @@ a completion icon takes the text colour. Dim both.
   "Return a dim icon for DIR, passing ARGS on."
   (+ui-icons-dim (apply #'nerd-icons-icon-for-dir dir args)))
 
-(+set nerd-icons-dired-file-icon-function #'+ui-icons-for-file
-      nerd-icons-dired-dir-icon-function #'+ui-icons-for-dir)
+(use-package nerd-icons-dired :defer t
+  :hook (dired-mode . nerd-icons-dired-mode)
+  :init
+  (+set nerd-icons-dired-infix-string " "
+        nerd-icons-dired-file-icon-function #'+ui-icons-for-file
+        nerd-icons-dired-dir-icon-function #'+ui-icons-for-dir))
 #+end_src
