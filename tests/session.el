@@ -57,6 +57,9 @@
 
 (defvar session--file nil)
 
+(defvar session--keys nil
+  "Keys of the script being run, for problem reports.")
+
 (defvar session--timers nil
   "Longest run of each timer function, as (FUNCTION . SECONDS).")
 
@@ -171,8 +174,9 @@ their time is not charged to the configuration."
                                   #'external-debugging-output))
                          (funcall then))
                         ((> (float-time) deadline)
-                         (push (format "%s: %s did not hold within %ss%s"
+                         (push (format "%s: %s did not hold within %ss (keys %S)%s"
                                        session--file label session-wait-timeout
+                                       session--keys
                                        (if last-error
                                            (format "; last error: %S" last-error)
                                          ""))
@@ -190,7 +194,8 @@ Wait for :ready before typing and :check after it."
     (pcase-let* ((`(,file ,keys . ,options) (car scripts))
                  (ready (or (plist-get options :ready) #'always))
                  (check (or (plist-get options :check) #'always)))
-      (setq session--file (file-name-nondirectory file))
+      (setq session--file (file-name-nondirectory file)
+            session--keys keys)
       (find-file file)
       (delete-other-windows)
       (session--await
