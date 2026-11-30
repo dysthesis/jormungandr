@@ -96,6 +96,35 @@
             touch $out
           '';
 
+          # Rust connection policy, with no language server on PATH.
+          rust = pkgs.runCommand "jormungandr-rust-check" {} ''
+            export HOME=$TMPDIR XDG_STATE_HOME=$TMPDIR/state
+            export RUST_FIXTURE=${./tests/fixtures/rust}
+            ${emacs} --fg-daemon=rust-check -l ${./tests/rust-tests.el} \
+              --eval "(let ((noninteractive t)) (ert-run-tests-batch-and-exit))"
+            touch $out
+          '';
+
+          # Type Rust sessions against a live rust-analyzer. The tools
+          # come from the check's PATH, as from a project devshell.
+          rust-session =
+            pkgs.runCommand "jormungandr-rust-session-check" {
+              # No C compiler: the fixture needs none, and ffap runs one
+              # while +complete loads it, which would time that step instead.
+              nativeBuildInputs = with pkgs; [cargo rustc rust-analyzer];
+              RUST_SRC_PATH = "${pkgs.rustPlatform.rustLibSrc}";
+            } ''
+              export HOME=$TMPDIR XDG_STATE_HOME=$TMPDIR/state
+              export CARGO_HOME=$TMPDIR/cargo CARGO_NET_OFFLINE=true
+              export RUST_FIXTURE=${./tests/fixtures/rust}
+              export XDG_RUNTIME_DIR=$TMPDIR/run WAYLAND_DISPLAY=wayland-check
+              mkdir -m 700 $XDG_RUNTIME_DIR
+              ${pkgs.weston}/bin/weston --backend=headless --socket=$WAYLAND_DISPLAY &
+              while [ ! -e $XDG_RUNTIME_DIR/$WAYLAND_DISPLAY ]; do sleep 0.1; done
+              ${emacs} -l ${./tests/rust-session.el} -l ${./tests/session.el}
+              touch $out
+            '';
+
           org = ert "org" ./tests/org-tests.el;
           keys = ert "keys" ./tests/keys-tests.el;
           colours = ert "colour" ./tests/colour-tests.el;

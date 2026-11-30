@@ -59,3 +59,117 @@ Only =let= declares; reassignment is a use.
    (scoped_type_identifier path: (scoped_identifier
                                   name: (identifier) @colour-base))))
 #+end_src
+
+* rust-analyzer
+
+Each Rust file in a local Cargo workspace connects to rust-analyzer
+through Eglot. The project supplies the server, Cargo and the compiler,
+usually in its devshell. The Emacs package does not include them. If
+either =rust-analyzer= or =cargo= is not on =PATH=, editing works
+without a server and a message says so once for each workspace.
+
+Definitions and references use Xref, completion uses
+=completion-at-point=, and diagnostics use Flymake, so =gd=, =SPC r=,
+=TAB= and =SPC d= work as before. Without a server, they use the other
+sources as before.
+
+** Workspace root
+
+A server must see the whole Cargo workspace. One server then serves
+every crate in it. The root is the nearest =Cargo.toml= with a
+=[workspace]= table. If there is none, the root is the crate's own
+=Cargo.toml=. Only Eglot uses this root. =SPC f= and other project
+commands still use the version-control root.
+
+The project keeps its version-control backend. Eglot then lists
+directories to watch with =git ls-files=, which skips =target/=.
+
+#+begin_src emacs-lisp
+(defun +rust--workspace-p (dir)
+  "Return non-nil if DIR has a Cargo.toml with a [workspace] table."
+  (let ((manifest (expand-file-name "Cargo.toml" dir)))
+    (and (file-readable-p manifest)
+         (with-temp-buffer
+           (insert-file-contents manifest)
+           (re-search-forward "^[ \t]*\\[workspace\\]" nil t)))))
+
+(defun +rust-workspace-root (dir)
+  "Return the root of the Cargo workspace that contains DIR, or nil."
+  (when-let* ((crate (locate-dominating-file dir "Cargo.toml")))
+    (file-name-as-directory
+     (expand-file-name (or (locate-dominating-file crate #'+rust--workspace-p)
+                           crate)))))
+
+(defvar eglot-lsp-context)
+(defun +rust-project (dir)
+  "Return the Cargo workspace containing DIR as a project, for Eglot only."
+  (when-let* (((bound-and-true-p eglot-lsp-context))
+              (root (+rust-workspace-root dir)))
+    (list 'vc (ignore-errors (vc-responsible-backend root t)) root)))
+
+(use-package project :ensure nil :defer t
+  :config (add-hook 'project-find-functions #'+rust-project))
+#+end_src
+
+** Connection
+
+The mode hook only does cheap checks. The connection waits for idle
+time, because loading Eglot takes 120 to 200 ms. That load cannot be
+split into steps, so it waits for an atomic pause.
+
+Each workspace gets one automatic attempt in each session. If the
+server cannot start, a message says why and the attempt closes the
+processes that it opened. After you
+stop a server with =M-x eglot-shutdown=, a new buffer does not start it
+again. Use =M-x eglot= to start it again. Files in =$CARGO_HOME= and
+other read-only roots, such as the Rust standard library, do not start
+a server. Xref often opens these files, and indexing each of them would
+cost more than the result is worth.
+
+#+begin_src emacs-lisp
+(use-package eglot :ensure nil :defer t
+  :functions (eglot eglot-current-server eglot-managed-p))
+
+(defvar +rust--attempted nil
+  "Workspace roots that have had an automatic connection attempt.")
+
+(defun +rust--excluded-p (root)
+  "Return non-nil if ROOT should never start a server automatically."
+  (or (not (file-writable-p root))
+      (file-in-directory-p
+       root (or (getenv "CARGO_HOME") (expand-file-name "~/.cargo")))))
+
+(defun +rust--connect (buffer)
+  "Connect BUFFER to rust-analyzer unless a server already manages it."
+  (when (buffer-live-p buffer)
+    ;; The atomic step pays for loading Eglot; its predicates are not autoloaded.
+    (require 'eglot)
+    (with-current-buffer buffer
+      (unless (or (eglot-managed-p) (eglot-current-server))
+        (let ((before (process-list)))
+          (condition-case err
+              (eglot '(rust-ts-mode rust-mode)
+                     (let ((eglot-lsp-context t)) (project-current))
+                     'eglot-lsp-server '("rust-analyzer") '("rust" "rust"))
+            (error
+             ;; A failed start leaves Eglot's stderr pipe open.
+             (mapc #'delete-process (seq-difference (process-list) before))
+             (message "rust: rust-analyzer did not start: %s"
+                      (error-message-string err)))))))))
+
+(defun +rust-maybe-connect ()
+  "Queue a rust-analyzer connection for this buffer's Cargo workspace."
+  (when-let* ((file buffer-file-name)
+              ((not (file-remote-p file)))
+              (root (+rust-workspace-root (file-name-directory file)))
+              ((not (member root +rust--attempted)))
+              ((not (+rust--excluded-p root))))
+    (push root +rust--attempted)
+    (if (not (and (executable-find "rust-analyzer") (executable-find "cargo")))
+        (message "rust: no rust-analyzer or cargo on PATH; %s has no language server"
+                 (abbreviate-file-name root))
+      (let ((buffer (current-buffer)))
+        (+defer connect-rust-analyzer :atomic (+rust--connect buffer))))))
+
+(add-hook 'rust-ts-mode-hook #'+rust-maybe-connect)
+#+end_src
