@@ -57,12 +57,7 @@ leave the existing font in place if a family is missing.
 
 * Display
 
-Add one pixel between lines on graphical displays to match the terminal's
-row spacing. Keep the existing monospace character width.
-
 #+begin_src emacs-lisp
-(setq-default line-spacing 1)
-
 (+set inhibit-startup-screen t
       initial-major-mode 'fundamental-mode
       use-short-answers t
