@@ -15,14 +15,15 @@ still happen during a command.
 init so that it does not resume collection while modules load.
 
 #+begin_src emacs-lisp
-(use-package gcmh :defer t)
-(+set gcmh-high-cons-threshold (* 16 1024 1024)
-      gcmh-idle-delay 'auto)
-
 (defun +base-enable-gcmh ()
   "Turn on GCMH and record `+base' as the owner of the mode setting."
   (+set gcmh-mode t))
-(add-hook 'after-init-hook #'+base-enable-gcmh)
+
+(use-package gcmh :defer t
+  :init
+  (+set gcmh-high-cons-threshold (* 16 1024 1024)
+        gcmh-idle-delay 'auto)
+  (add-hook 'after-init-hook #'+base-enable-gcmh))
 #+end_src
 
 * Latency
@@ -32,8 +33,10 @@ redisplay that follows it. =M-x latency-report= lists the slowest. The
 build's session check uses the same measurement.
 
 #+begin_src emacs-lisp
-(+set latency-warn t
-      latency-mode t)
+(use-package latency :ensure nil :defer t
+  :init
+  (+set latency-warn t
+        latency-mode t))
 #+end_src
 
 * Files
@@ -42,18 +45,24 @@ Revert unmodified buffers when their files change on disk. Prefer file
 notifications to polling.
 
 #+begin_src emacs-lisp
-(+set auto-revert-avoid-polling t
-      auto-revert-check-vc-info t
-      global-auto-revert-mode t)
+(use-package autorevert :ensure nil :defer t
+  :init
+  (+set auto-revert-avoid-polling t
+        auto-revert-check-vc-info t
+        global-auto-revert-mode t))
 #+end_src
 
 Keep backups, minibuffer history and saved point positions under the
 state directory.
 
 #+begin_src emacs-lisp
-(+set backup-directory-alist `(("." . ,(locate-user-emacs-file "backup/")))
-      savehist-mode t
-      save-place-mode t)
+(use-package files :ensure nil
+  :init
+  (+set backup-directory-alist `(("." . ,(locate-user-emacs-file "backup/")))))
+(use-package savehist :ensure nil :defer t
+  :init (+set savehist-mode t))
+(use-package saveplace :ensure nil :defer t
+  :init (+set save-place-mode t))
 #+end_src
 
 * Dired
@@ -68,23 +77,28 @@ on macOS lacks that flag; there Dired keeps the plain order unless GNU
 
 #+begin_src emacs-lisp
 (use-package dired :ensure nil :defer t
-  :functions (dired-hide-details-mode))
-(add-hook 'dired-mode-hook #'dired-hide-details-mode)
-(+set dired-listing-switches
-      (if (and (eq system-type 'darwin)
-               (not (equal insert-directory-program "gls")))
-          "-lAh"
-        "-lAh --group-directories-first"))
+  :functions (dired-hide-details-mode)
+  :hook (dired-mode . dired-hide-details-mode)
+  :init
+  (+set dired-listing-switches
+        (if (and (eq system-type 'darwin)
+                 (not (equal insert-directory-program "gls")))
+            "-lAh"
+          "-lAh --group-directories-first")))
 #+end_src
 
 * Editing
 
 #+begin_src emacs-lisp
-(+set save-interprogram-paste-before-kill t
-      kill-do-not-save-duplicates t
-      sentence-end-double-space nil
-      ffap-machine-p-known 'reject
-      repeat-mode t)
+(use-package emacs :ensure nil
+  :init
+  (+set save-interprogram-paste-before-kill t
+        kill-do-not-save-duplicates t
+        sentence-end-double-space nil))
+(use-package ffap :ensure nil :defer t
+  :init (+set ffap-machine-p-known 'reject))
+(use-package repeat :ensure nil :defer t
+  :init (+set repeat-mode t))
 #+end_src
 
 * Windows
@@ -92,9 +106,12 @@ on macOS lacks that flag; there Dired keeps the plain order unless GNU
 Use =C-<arrow>= to move between windows. Split along the longer dimension.
 
 #+begin_src emacs-lisp
-(+set window-combination-resize t
-      split-window-preferred-direction 'longest)
-(windmove-default-keybindings 'control)
+(use-package window :ensure nil
+  :init
+  (+set window-combination-resize t
+        split-window-preferred-direction 'longest))
+(use-package windmove :ensure nil :defer t
+  :init (windmove-default-keybindings 'control))
 #+end_src
 
 * Help
@@ -103,9 +120,11 @@ which-key separates keys from commands with an arrow, not ASCII
 punctuation; the font has every glyph it needs.
 
 #+begin_src emacs-lisp
-
-(+set view-lossage-auto-refresh t
-      which-key-separator " → "
-      which-key-ellipsis "…"
-      which-key-mode t)
+(use-package help :ensure nil
+  :init (+set view-lossage-auto-refresh t))
+(use-package which-key :ensure nil :defer t
+  :init
+  (+set which-key-separator " → "
+        which-key-ellipsis "…"
+        which-key-mode t))
 #+end_src
