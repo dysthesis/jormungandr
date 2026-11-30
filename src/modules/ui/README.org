@@ -76,12 +76,27 @@ explicitly for prose; an unspecified weight inherits the editor's Medium.
 (add-hook 'prog-mode-hook #'display-line-numbers-mode)
 #+end_src
 
+Prose wraps at a centred 80-column measure, not at the window edge. Org
+has its own reading view.
+
+#+begin_src emacs-lisp
+(use-package olivetti :defer t)
+(+set olivetti-body-width 80)
+
+(defun +ui-measure ()
+  "Wrap prose at a readable measure, except in Org."
+  (visual-line-mode 1)
+  (unless (derived-mode-p 'org-mode)
+    (olivetti-mode 1)))
+
+(add-hook 'text-mode-hook #'+ui-measure)
+#+end_src
+
 GCMH and which-key are on in every buffer, so their lighters say nothing.
 
 #+begin_src emacs-lisp
 (+set mode-line-collapse-minor-modes '(gcmh-mode which-key-mode)
       mode-line-collapse-minor-modes-to "")
-(add-hook 'text-mode-hook #'visual-line-mode)
 #+end_src
 
 * Theme

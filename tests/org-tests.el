@@ -120,8 +120,9 @@ Prose with *emphasis*, =code=, and [[*Details][a link]].
     (should (= olivetti-body-width 68))))
 
 (ert-deftest org-reading-major-mode-cleanup ()
+  ;; Not text-mode: it turns on Olivetti for its own measure.
   (org-test--with-buffer
-    (text-mode)
+    (fundamental-mode)
     (should-not (bound-and-true-p +org-reading-mode))
     (should-not olivetti-mode)
     (should-not (assq 'org-level-1 face-remapping-alist))
