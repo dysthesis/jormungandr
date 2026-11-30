@@ -103,7 +103,7 @@ The buffer name is primary, so it stays on the left; position and modes
 are secondary, so they move to the right edge.
 
 The default =-:---= group spells out four flags even when nothing is
-unusual. Show a single mark only when a flag needs attention: =●= for
+unusual, and terminal frames add dashes and a frame name around it. Show a single mark only when a flag needs attention: =●= for
 unsaved changes, a lock for a read-only file, a globe for a remote file,
 and the line-ending style when it is not Unix. Special buffers such as
 Help are always read-only, so they never show the lock.
@@ -136,17 +136,19 @@ Help are always read-only, so they never show the lock.
       (let* ((format (eval (car (get 'mode-line-format 'standard-value)) t))
              (tail (memq 'mode-line-position format))
              (head (seq-take format (- (length format) (length tail)))))
-        (append (mapcan (lambda (e)
+        (append '(" ")
+                (mapcan (lambda (e)
                           (pcase e
                             ((or 'mode-line-mule-info 'mode-line-modified
-                                 'mode-line-remote)
+                                 'mode-line-remote 'mode-line-front-space
+                                 'mode-line-frame-identification)
                              nil)
                             ('mode-line-buffer-identification
                              (list '(:eval (+ui-buffer-status)) e))
                             (_ (list e))))
                         head)
                 '(mode-line-format-right-align)
-                tail
+                (remq 'mode-line-end-spaces tail)
                 '(" "))))
 #+end_src
 
