@@ -64,6 +64,11 @@
     (pcase-let ((`(,_ ,_ ,table . ,_) (eglot-completion-at-point)))
       (all-completions "" table))))
 
+(defvar rust-session--prompts nil
+  "Minibuffer prompts seen during the session.")
+(add-hook 'minibuffer-setup-hook
+          (lambda () (push (minibuffer-prompt) rust-session--prompts)))
+
 (defvar session-scripts
   (list
    ;; Cold start: wait for the deferred connection and indexing, type an
@@ -76,6 +81,12 @@
          :check (lambda ()
                   (seq-find (lambda (text) (string-match-p "E0308" text))
                             (rust-session--codes))))
+   ;; Code actions on the error, then cancel the picker.
+   (list (rust-session--file "demo/src/main.rs")
+         "5 G f 1 SPC a | C-g"
+         :check (lambda ()
+                  (seq-find (lambda (p) (string-match-p "Pick an action" p))
+                            rust-session--prompts)))
    ;; Undo the error, then jump to the definition with Evil's gd.
    (list (rust-session--file "demo/src/main.rs")
          "g g j j j j d d : w <return> | g g f C g d"
