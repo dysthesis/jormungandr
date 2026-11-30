@@ -3,8 +3,8 @@
 ;;; Commentary:
 
 ;; Run after startup with `emacs --fg-daemon -l check.el'.
-;; Fail on startup errors or warnings, modules that did not load,
-;; invalid `+set' options or values, and shared option ownership.
+;; Fail on startup errors, unloaded modules, invalid options,
+;; shared ownership and option values changed outside `+set'.
 
 ;;; Code:
 
@@ -33,8 +33,10 @@
                                         :match (eval expr t))))
            (format "%s: `%s' is not of type %S" theme option type)))))
 
-(defun check--problems ()
-  "Collect startup and module configuration diagnostics."
+;;;; Startup
+
+(defun check--startup ()
+  "Report startup errors, warnings and modules that did not load."
   (let (problems)
     (when init-file-had-error
       (push "startup: init file signalled an error" problems))
@@ -48,6 +50,13 @@
     (when-let* ((warnings (get-buffer "*Warnings*")))
       (push (concat "startup: " (with-current-buffer warnings (buffer-string)))
             problems))
+    (nreverse problems)))
+
+;;;; Options
+
+(defun check--settings ()
+  "Report invalid `+set' options and options set by two modules."
+  (let (problems)
     (dolist (theme (check--modules))
       (pcase-dolist (`(,prop ,symbol ,_ ,expr) (get theme 'theme-settings))
         (let ((owners (seq-filter (lambda (owner) (memq owner (check--modules)))
@@ -58,10 +67,58 @@
                   problems)))
         (when (eq prop 'theme-value)
           (when-let* ((problem (check--option theme symbol expr)))
-            (push problem problems)))))
+            (push problem problems))
+          ;; Code other than `+set' changed an owned option.
+          (when (and (eq theme (caar (get symbol 'theme-value)))
+                     (default-boundp symbol)
+                     (not (equal (eval expr t) (default-value symbol))))
+            (push (format "`%s' differs from the value %s set" symbol theme)
+                  problems)))))
     (nreverse problems)))
 
-(let ((problems (check--problems)))
+(defconst check-unowned-options
+  '(;; Emacs sets these from the environment at startup.
+    charset-map-path keyboard-coding-system shell-file-name
+    ;; Startup and the Nix wrapper.
+    custom-enabled-themes custom-file gc-cons-threshold
+    package-quickstart-file treesit-extra-load-path user-lisp-directory
+    ;; Autoload forms run before `+set' is defined.
+    initial-frame-alist default-frame-alist
+    ;; Packages adjust these when their modes start.
+    echo-keystrokes make-cursor-line-fully-visible major-mode-remap-alist
+    savehist-additional-variables)
+  "Options that may differ from their standard value without an owner.
+Emacs, the wrapper or a package sets each one.")
+
+(defun check--unowned ()
+  "Report options whose value differs from the standard without an owner.
+Without this check, a `setq' on an option hides it from the
+ownership checks.  Hooks are exempt because modes add to them."
+  (let (problems)
+    (mapatoms
+     (lambda (symbol)
+       (when (and (custom-variable-p symbol)
+                  (default-boundp symbol)
+                  (eq (indirect-variable symbol) symbol)
+                  ;; Options autoloaded but not yet defined have no
+                  ;; standard value to compare with.
+                  (get symbol 'standard-value)
+                  (not (get symbol 'theme-value))
+                  (not (memq symbol check-unowned-options))
+                  (not (string-match-p "-\\(?:hook\\|functions\\)\\'"
+                                       (symbol-name symbol))))
+         (pcase (condition-case nil
+                    (list (eval (car (get symbol 'standard-value)) t))
+                  (error nil))
+           (`(,standard)
+            (unless (equal standard (default-value symbol))
+              (push (format "`%s' changed without `+set'" symbol)
+                    problems)))))))
+    (sort problems #'string<)))
+
+;;;; Report
+
+(let ((problems (append (check--startup) (check--settings) (check--unowned))))
   (dolist (problem problems)
     (message "check: %s" problem))
   (message "check: %d modules, %d problems"

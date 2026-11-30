@@ -171,11 +171,9 @@ attributes.
      (bg-term-white-bright fg) (fg-term-white-bright fg)))
   "Map Modus palette entries to colour roles and blends.")
 
-(defvar modus-vivendi-palette-overrides)
-
 (defun +ui-load-theme ()
   "Load `modus-vivendi' with the current colour roles."
-  (setq modus-vivendi-palette-overrides
+  (+set modus-vivendi-palette-overrides
         (and colour-roles
              (colour-resolve +ui-modus-roles (colour-resolved-roles))))
   (load-theme 'modus-vivendi t)
