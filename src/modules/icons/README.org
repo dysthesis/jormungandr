@@ -1,0 +1,58 @@
+#+title: File-type icons
+
+[[https://github.com/rainstormstudio/nerd-icons.el][nerd-icons]] puts a file-type glyph before names in Dired and in file and
+buffer completion. The eye finds the shape of a folder or a Rust file
+faster than it reads an extension. Iosevka Cadmus already carries the
+Nerd Font glyphs, so no second font is needed.
+
+The icons are monochrome. A colour per file type would add a dozen hues
+with no meaning to remember, which is the Christmas-tree effect the rest
+of this configuration avoids. They use the dim text colour, so the name
+stays primary.
+
+The Cadmus build has wide icon glyphs that spill into the next cell and
+cover the space after them. Draw icons from the matching Nerd Font Mono
+family, whose glyphs fit one cell. Dired's default tab separator also
+collapses with pixel-wise layout, so use a plain space.
+
+#+begin_src emacs-lisp
+(use-package +vertico :demand t)
+(use-package nerd-icons :defer t)
+(use-package nerd-icons-dired :defer t)
+(use-package nerd-icons-completion :defer t)
+
+(+set nerd-icons-font-family "Symbols Nerd Font Mono"
+      nerd-icons-color-icons nil
+      nerd-icons-dired-infix-string " "
+      nerd-icons-completion-mode t)
+
+(add-hook 'dired-mode-hook #'nerd-icons-dired-mode)
+#+end_src
+
+A Dired icon sits next to a coloured directory name and takes its colour.
+Wrap the icon functions so every icon has the dim colour.
+
+#+begin_src emacs-lisp
+(require 'colour)
+(defface +icons '((t :inherit shadow)) "Monochrome file-type icons."
+  :group 'nerd-icons)
+(colour-add-faces '(+icons :foreground fg-dim))
+
+(defun +icons-dim (icon)
+  "Return ICON drawn in the `+icons' face."
+  (when icon
+    (let ((icon (copy-sequence icon)))
+      (add-face-text-property 0 (length icon) '+icons nil icon)
+      icon)))
+
+(defun +icons-for-file (file &rest args)
+  "Return a dim icon for FILE, passing ARGS on."
+  (+icons-dim (apply #'nerd-icons-icon-for-file file args)))
+
+(defun +icons-for-dir (dir &rest args)
+  "Return a dim icon for DIR, passing ARGS on."
+  (+icons-dim (apply #'nerd-icons-icon-for-dir dir args)))
+
+(+set nerd-icons-dired-file-icon-function #'+icons-for-file
+      nerd-icons-dired-dir-icon-function #'+icons-for-dir)
+#+end_src

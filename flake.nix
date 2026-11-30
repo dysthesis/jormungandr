@@ -37,6 +37,8 @@
           fonts = [
             inputs.iosevka-cadmus.packages.${system}.iosevka-cadmus-emacs-nerd-font
             pkgs.atkinson-hyperlegible-next
+            # One-cell icon glyphs for nerd-icons.
+            pkgs.nerd-fonts.symbols-only
           ];
           inherit parsePackagesFromUsePackage;
         };
