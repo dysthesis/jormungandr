@@ -3,10 +3,11 @@
 ;;; Commentary:
 
 ;; Run after startup with `emacs --fg-daemon -l check.el'.
-;; Fail on startup errors, unloaded modules, invalid options,
-;; shared ownership and option values changed outside `+set'.
-;; Check module key ownership and bindings hidden by active maps.
-;; Review per-command work and reject short repeating timers.
+;; Fail on startup errors or warnings, modules that did not load,
+;; invalid `+set' options or values, shared option or key ownership,
+;; keys that another active keymap hides, options that modules change
+;; without `+set', work on every keystroke or redisplay that is not
+;; reviewed, and short repeating timers.
 
 ;;; Code:
 
@@ -242,10 +243,63 @@ read files.")
                 problems))))
     (nreverse problems)))
 
+;;;; Dependencies
+
+(defvar check-indirect-needs
+  '((+embark embark-consult))
+  "Dependencies a module needs only for their side effects, as
+\(MODULE PACKAGE).  `embark-consult' integrates Embark with Consult
+when both load; no symbol in `+embark' names it.")
+
+(defun check--symbols (file)
+  "Return a hash table of every symbol read from FILE."
+  (let ((symbols (make-hash-table :test 'eq)))
+    (with-temp-buffer
+      (insert-file-contents file)
+      (goto-char (point-min))
+      (cl-labels ((walk (form)
+                    (cond ((symbolp form) (puthash form t symbols))
+                          ((consp form) (walk (car form)) (walk (cdr form)))
+                          ((vectorp form) (seq-doseq (x form) (walk x))))))
+        (condition-case nil
+            (while t (walk (read (current-buffer))))
+          (end-of-file nil))))
+    symbols))
+
+(defun check--unused-needs ()
+  "Report packages in a module's `#+needs:' that its code never names.
+A package counts as used if the module mentions its feature or a
+symbol with its prefix.  This is a heuristic."
+  (require 'lisp-mnt)
+  (let (problems)
+    (dolist (module (seq-filter #'check--module-p package-activated-list))
+      (when-let* ((file (locate-library (format "%s.el" module))))
+        (let ((symbols (check--symbols file))
+              (needs (with-temp-buffer
+                       (insert-file-contents file)
+                       (mapcar #'car (car (read-from-string
+                                           (or (lm-header "Package-Requires") "nil")))))))
+          (dolist (package needs)
+            (unless (or (memq package '(plus emacs))
+                        (check--module-p package)
+                        (member (list module package) check-indirect-needs))
+              (let ((prefix (concat (symbol-name package) "-"))
+                    used)
+                (maphash (lambda (symbol _)
+                           (when (or (eq symbol package)
+                                     (string-prefix-p prefix (symbol-name symbol)))
+                             (setq used t)))
+                         symbols)
+                (unless used
+                  (push (format "%s: needs `%s' but never uses it" module package)
+                        problems))))))))
+    (nreverse problems)))
+
 ;;;; Report
 
 (let ((problems (append (check--startup) (check--settings) (check--unowned)
-                        (check--keys) (check--responsiveness))))
+                        (check--keys) (check--responsiveness)
+                        (check--unused-needs))))
   (dolist (problem problems)
     (message "check: %s" problem))
   (message "check: %d modules, %d problems"
