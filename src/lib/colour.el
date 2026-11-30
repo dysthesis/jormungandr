@@ -167,18 +167,24 @@ Leave a frame parameter unchanged if its role has no colour."
     (colour-control-structure :foreground control-structure :weight bold)
     (colour-control-transfer :foreground control-transfer))
   "Face specifications of the form (FACE ATTRIBUTE VALUE ...).
-Resolve foreground, background and distant foreground values as
-colours.  Pass other attributes through unchanged.
+Resolve foreground, background and distant foreground values, and a
+:box :color, as colours.  Pass other attributes through unchanged.
 Register specifications with `colour-add-faces'.")
 
 (defun colour--attributes (attributes roles)
-  "Resolve the colour values in ATTRIBUTES against ROLES."
+  "Resolve the colour values in ATTRIBUTES against ROLES.
+This includes the :color of a :box plist."
   (seq-mapcat (pcase-lambda (`(,attribute ,value))
                 (list attribute
-                      (if (memq attribute '(:foreground :background
-                                            :distant-foreground))
-                          (colour--value value roles)
-                        value)))
+                      (cond ((memq attribute '(:foreground :background
+                                               :distant-foreground))
+                             (colour--value value roles))
+                            ((and (eq attribute :box) (consp value)
+                                  (plist-member value :color))
+                             (plist-put (copy-sequence value) :color
+                                        (colour--value (plist-get value :color)
+                                                       roles)))
+                            (t value))))
               (seq-split attributes 2)))
 
 (defun colour--apply (specs roles)
