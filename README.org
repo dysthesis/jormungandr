@@ -7,7 +7,7 @@ change what is installed. The configuration requires Emacs 31.1 or later.
 
 - =src/early-init.el= redirects writable state to
   =$XDG_STATE_HOME/jormungandr/= (default: =~/.local/state/jormungandr/=).
-- =src/init.el= loads every activated =+NAME= package.
+- =src/init.el= loads every activated =+NAME= package in name order.
 - =src/lib/= provides =+set= and the colour API.
 - =src/modules/= holds the Org source for each module.
 - =nix/= turns modules into Emacs packages and wraps the executable.
@@ -41,10 +41,56 @@ sides. For example, =+embark= adds bindings to =+vertico= without making
 Vertico depend on Embark.
 
 Use =+set= to record which module sets a user option. Inspect the owner
-with =C-h v= or read =(get 'OPTION 'theme-value)=. Each module compiles
-against its dependencies with warnings treated as errors. =nix flake check=
-also checks startup, rejects invalid option names or values and reports
-options set by more than one module.
+with =C-h v= or read =(get 'OPTION 'theme-value)=. Use =+bind= the same
+way for keys; =plus-bindings= records each key's owner. Each module
+compiles against its dependencies with warnings treated as errors.
+
+* Checks
+
+=nix flake check= enforces these rules, so the configuration stays easy
+to reason about as it grows:
+
+- Startup :: no errors or warnings, and every installed module loads.
+- Ownership :: every changed user option has one owner that set it with
+  =+set=, and its value still matches. A =setq= on an option fails. List
+  options that Emacs or a package sets in =check-unowned-options=.
+- Keys :: no key has two owners, and no other keymap hides a =+bind=
+  key in the state where it should work. List intended exceptions in
+  =check-hidden-keys= and explain them in the module.
+- Load order :: =tests/behaviour.el= records what a user can observe
+  (options, faces, keys in each Evil state, highlighting of sample code)
+  after loading modules forwards and backwards. The two must match. If
+  a module depends on another, declare it in =#+needs:=.
+- Responsiveness :: every function on a per-command or per-redisplay
+  hook must be in =check-per-command-functions=, and no timer may repeat
+  more often than once a second.
+- Latency :: =tests/session.el= types scripted sessions in Rust, Python
+  and text files, in a real frame under a headless Wayland compositor.
+  It fails if any command keeps the user waiting over 100 ms, which
+  people perceive as instant. The time runs from the key press to the
+  end of the redisplay that follows, without time spent waiting for the
+  next key. =tests/latency-tests.el= also keeps opening files, editing,
+  completion and the longest garbage-collection pause under 50 ms.
+
+=latency-mode= (from =src/lib/latency.el=, on in =+base=) does the same
+measurement during normal use and reports each slow command. Run
+=M-x latency-report= to see the slowest.
+
+If a command is too slow, in order of preference: make it faster,
+remove work that is not needed, or move the work out of the command
+with =+defer= (one short step), =+defer-steps= (work split into short
+steps) or =+defer :atomic= (work that cannot be split). See
+[[file:MODEL.org][MODEL.org]] for the reasoning behind these rules and their limits. All
+of the budgets are targets, not guarantees.
+
+* Performance
+
+Startup defers garbage collection, and Nix precomputes package
+activation, so Emacs does not load =package.el=. =+base= then runs GCMH,
+which collects when Emacs is idle. Its 16 MB threshold bounds a pause
+during a command to about 25 ms; the GCMH default of 1 GB allows pauses
+near 800 ms. Load libraries when a command first needs them, not at
+startup: autoloaded commands do not need =require=.
 
 * Editing keys
 
