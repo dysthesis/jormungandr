@@ -22,31 +22,23 @@ server for workspace symbols. No pinned-buffer or local-leader
 bindings are installed.
 
 #+begin_src emacs-lisp
-(require 'consult)
-(require 'consult-flymake)
-(require 'consult-imenu)
-(require 'project)
-
 (defun +evil-pickers-find-file ()
   "Find a project file, or any file when outside a project."
   (interactive)
   (call-interactively (if (project-current) #'project-find-file #'find-file)))
 
-(general-define-key
- :states '(normal visual)
- :prefix "SPC"
- "f" #'+evil-pickers-find-file
- "/" #'consult-ripgrep
- "e" #'dired
- "b" #'consult-buffer
- "d" #'consult-flymake
- "g" #'vc-diff
- "s" #'consult-imenu
- "S" #'consult-imenu-multi
- "r" #'xref-find-references)
+(+bind (evil-normal-state-map evil-visual-state-map)
+ "SPC f" #'+evil-pickers-find-file
+ "SPC /" #'consult-ripgrep
+ "SPC e" #'dired
+ "SPC b" #'consult-buffer
+ "SPC d" #'consult-flymake
+ "SPC g" #'vc-diff
+ "SPC s" #'consult-imenu
+ "SPC S" #'consult-imenu-multi
+ "SPC r" #'xref-find-references)
 
-(general-define-key
- :keymaps 'vertico-map
+(+bind vertico-map
  "C-j" #'vertico-next
  "C-k" #'vertico-previous)
 #+end_src

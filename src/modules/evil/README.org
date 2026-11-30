@@ -1,5 +1,5 @@
 #+title: Vim editing and split keys
-#+needs: evil general
+#+needs: evil
 
 Enable Evil in editing buffers. Keep Emacs undo and redo, and use Evil's
 Ex search with smart case (an uppercase letter makes a pattern case-sensitive).
@@ -17,7 +17,6 @@ every load order.
 
 #+begin_src emacs-lisp
 (require 'evil)
-(require 'general)
 (+set which-key-allow-evil-operators t)
 (with-eval-after-load 'savehist
   (when savehist-mode
@@ -50,8 +49,7 @@ left or top edge instead.
       (adjust-window-trailing-edge
        edge (* count (if (memq direction '(left above)) -3 3)) horizontal))))
 
-(general-define-key
- :states 'normal
+(+bind evil-normal-state-map
  "C-h" #'windmove-left
  "C-j" #'windmove-down
  "C-k" #'windmove-up
