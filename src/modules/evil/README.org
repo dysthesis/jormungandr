@@ -21,11 +21,13 @@ Evil saves its jump list with savehist. It registers when savehist turns on, or 
 #+end_src
 
 The cursor already shows the state: a box in Normal, a bar in Insert.
-Normal is the resting state, so its mode-line tag says nothing new; show
-a tag only for the other states.
+Normal and Motion (Normal for read-only buffers such as Help) are the
+resting states, so their tags say nothing new; show a tag only for the
+other states.
 
 #+begin_src emacs-lisp
-(setq evil-normal-state-tag "")         ; a variable, not an option
+(setq evil-normal-state-tag ""          ; variables, not options
+      evil-motion-state-tag "")
 #+end_src
 
 * Splits
