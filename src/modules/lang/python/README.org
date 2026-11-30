@@ -2,6 +2,17 @@
 #+grammars: python
 #+needs: +lang
 
+* Indentation
+
+Python mode scans the buffer to guess the indentation step. In a
+20,000-line file the scan takes about 70 ms on every visit. Use
+PEP 8's four spaces instead; set =python-indent-offset= as a file or
+directory variable for other projects.
+
+#+begin_src emacs-lisp
+(+set python-indent-guess-indent-offset nil)
+#+end_src
+
 * Syntax highlighting
 
 Adapted from [[https://github.com/dysthesis/minimal.nvim][minimal.nvim]]. Branches and loops use a different face from
