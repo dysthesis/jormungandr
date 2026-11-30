@@ -18,6 +18,30 @@
         "type": "github"
       }
     },
+    "iosevka-cadmus": {
+      "inputs": {
+        "flake-parts": [
+          "flake-parts"
+        ],
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1788241464,
+        "narHash": "sha256-Zs2nMBM2iCZ3c2e6e5v+e7nPQLwwhex0FA+/YYRjgdw=",
+        "owner": "dysthesis",
+        "repo": "iosevka-cadmus",
+        "rev": "6a1a3212cb5dce2ab0c48c8192ac3e3e2a5cd2b8",
+        "type": "github"
+      },
+      "original": {
+        "owner": "dysthesis",
+        "repo": "iosevka-cadmus",
+        "rev": "6a1a3212cb5dce2ab0c48c8192ac3e3e2a5cd2b8",
+        "type": "github"
+      }
+    },
     "nixpkgs": {
       "locked": {
         "lastModified": 1795942633,
@@ -51,6 +75,7 @@
     "root": {
       "inputs": {
         "flake-parts": "flake-parts",
+        "iosevka-cadmus": "iosevka-cadmus",
         "nixpkgs": "nixpkgs"
       }
     }

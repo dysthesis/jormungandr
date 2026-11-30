@@ -4,6 +4,12 @@
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs";
     flake-parts.url = "github:hercules-ci/flake-parts";
+    iosevka-cadmus = {
+      # Match Laplace's Cadmus source revision.
+      url = "github:dysthesis/iosevka-cadmus/6a1a3212cb5dce2ab0c48c8192ac3e3e2a5cd2b8";
+      inputs.flake-parts.follows = "flake-parts";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs = inputs @ {flake-parts, ...}:
@@ -17,10 +23,15 @@
       perSystem = {
         pkgs,
         self',
+        system,
         ...
       }: {
         packages.default = pkgs.callPackage ./nix {
           emacs = pkgs.emacs-pgtk;
+          fonts = [
+            inputs.iosevka-cadmus.packages.${system}.iosevka-cadmus-emacs-nerd-font
+            pkgs.atkinson-hyperlegible-next
+          ];
           modules = [
             "base"
             "palette"

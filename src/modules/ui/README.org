@@ -29,6 +29,32 @@ assigns it.
       frame-inhibit-implied-resize t)
 #+end_src
 
+* Fonts
+Use the Emacs build of Iosevka Cadmus for the default and fixed-pitch
+faces, and Atkinson Hyperlegible Next for the variable-pitch face.
+On Linux, the Nix wrapper makes both bundled families available without
+Laplace's system font installation. Keep the font size unchanged and
+leave the existing font in place if a family is missing.
+
+#+begin_src emacs-lisp
+(defun +ui-set-fonts (&optional frame)
+  "Set the font families available on graphical FRAME."
+  (setq frame (or frame (selected-frame)))
+  (when (display-graphic-p frame)
+    (let ((families (font-family-list frame))
+          (fixed "IosevkaCadmusEmacs Nerd Font")
+          (variable "Atkinson Hyperlegible Next"))
+      (when (member fixed families)
+        (let ((font (font-spec :family fixed)))
+          (set-face-attribute 'default frame :font font)
+          (set-face-attribute 'fixed-pitch frame :font font)))
+      (when (member variable families)
+        (set-face-attribute 'variable-pitch frame :family variable)))))
+
+(add-hook 'window-setup-hook #'+ui-set-fonts)
+(add-hook 'after-make-frame-functions #'+ui-set-fonts)
+#+end_src
+
 * Display
 
 #+begin_src emacs-lisp
@@ -55,7 +81,8 @@ refer to a mapping such as =keyword=. Override both. Types, calls and
 built-ins use the default foreground.
 
 Reload =modus-vivendi= when roles change. With no roles set, use the
-theme's own palette.
+theme's own palette. Reapply the fonts because the reload resets face
+attributes.
 
 #+begin_src emacs-lisp
 (require 'colour)
@@ -145,7 +172,9 @@ theme's own palette.
   (setq modus-vivendi-palette-overrides
         (and colour-roles
              (colour-resolve +ui-modus-roles (colour-resolved-roles))))
-  (load-theme 'modus-vivendi t))
+  (load-theme 'modus-vivendi t)
+  (dolist (frame (frame-list))
+    (+ui-set-fonts frame)))
 
 (add-hook 'colour-update-hook #'+ui-load-theme)
 (+ui-load-theme)
