@@ -3,13 +3,16 @@
 
 Use =C-.= to act on a candidate and =C-c C-o= to export the candidate
 list. This module owns the Vertico bindings so Vertico can run without
-Embark.
+Embark. In Normal state, Evil's =C-.= (=evil-repeat-pop=) takes
+precedence, so =C-.= acts on candidates in Insert state and the
+minibuffer.
 
 #+begin_src emacs-lisp
-(keymap-global-set "C-." #'embark-act)
-(keymap-global-set "C-x b" #'consult-buffer)
-(keymap-global-set "M-y" #'consult-yank-pop)
-(keymap-global-set "M-s l" #'consult-line)
-(keymap-global-set "M-s r" #'consult-ripgrep)
-(keymap-set vertico-map "C-c C-o" #'embark-export)
+(+bind global-map
+  "C-." #'embark-act
+  "C-x b" #'consult-buffer
+  "M-y" #'consult-yank-pop
+  "M-s l" #'consult-line
+  "M-s r" #'consult-ripgrep)
+(+bind vertico-map "C-c C-o" #'embark-export)
 #+end_src

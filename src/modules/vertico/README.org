@@ -17,5 +17,5 @@ partial completion instead.
 Use =M-DEL= to delete a directory component when completing a file name.
 
 #+begin_src emacs-lisp
-(keymap-set vertico-map "M-DEL" #'vertico-directory-delete-word)
+(+bind vertico-map "M-DEL" #'vertico-directory-delete-word)
 #+end_src

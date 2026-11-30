@@ -5,6 +5,7 @@
 ;; Run after startup with `emacs --fg-daemon -l check.el'.
 ;; Fail on startup errors, unloaded modules, invalid options,
 ;; shared ownership and option values changed outside `+set'.
+;; Check module key ownership and bindings hidden by active maps.
 
 ;;; Code:
 
@@ -116,9 +117,95 @@ ownership checks.  Hooks are exempt because modes add to them."
                     problems)))))))
     (sort problems #'string<)))
 
+;;;; Keys
+
+(defconst check-key-contexts
+  '((global-map)
+    (evil-normal-state-map evil-normal-state)
+    (evil-visual-state-map evil-visual-state)
+    (evil-insert-state-map evil-insert-state)
+    (vertico-map minibuffer))
+  "Where to look up a key bound in a keymap, as (KEYMAP ENTER).
+ENTER is a function that makes KEYMAP active in a text buffer, or
+`minibuffer' for maps active during completion.  A global key is
+checked in each Evil state.")
+
+(defun check--lookup (key enter)
+  "Return the effective binding of KEY after calling ENTER.
+Start in a fresh `text-mode' buffer.  For `minibuffer', use
+Vertico's local map in a buffer with the minibuffer's minor modes,
+because a daemon without a frame cannot read from the minibuffer."
+  (with-temp-buffer
+    (switch-to-buffer (current-buffer))
+    (if (eq enter 'minibuffer)
+        ;; Evil is off in the minibuffer unless `evil-want-minibuffer'.
+        (progn (when (and (fboundp 'evil-local-mode)
+                          (not (bound-and-true-p evil-want-minibuffer)))
+                 (evil-local-mode -1))
+               (use-local-map vertico-map))
+      (text-mode)
+      (when enter (funcall enter)))
+    (key-binding (key-parse key))))
+
+(defconst check-hidden-keys
+  '((global-map "C-." evil-normal-state))
+  "Module keys that another keymap hides on purpose, as (KEYMAP KEY ENTER).
+Document each one in the module that binds the key.")
+
+(defun check--contexts (keymap)
+  "Return the (KEYMAP ENTER) contexts in which to check KEYMAP.
+Check a global key in each Evil state, where state maps can hide it."
+  (if (eq keymap 'global-map)
+      (seq-filter (lambda (context) (memq (cadr context)
+                                          '(evil-normal-state evil-insert-state)))
+                  check-key-contexts)
+    (seq-filter (lambda (context) (eq (car context) keymap))
+                check-key-contexts)))
+
+(defun check--same-prefix-p (expected actual)
+  "Return non-nil if prefix keymap ACTUAL binds each key in EXPECTED alike."
+  (catch 'differ
+    (map-keymap (lambda (event def)
+                  (let ((found (lookup-key actual (vector event))))
+                    (unless (or (equal found def)
+                                (and (keymapp def) (keymapp found)
+                                     (check--same-prefix-p def found)))
+                      (throw 'differ nil))))
+                expected)
+    t))
+
+(defun check--keys ()
+  "Report keys that two modules bind and keys that another map hides."
+  (let (problems seen)
+    (pcase-dolist (`(,owner ,keymap ,key ,def) (reverse plus-bindings))
+      (let ((other (alist-get (cons keymap key) seen nil nil #'equal)))
+        (when (and other (not (eq other owner)))
+          (push (format "`%s' in `%s' is bound by %s and %s"
+                        key keymap other owner)
+                problems)))
+      (push (cons (cons keymap key) owner) seen)
+      (let ((contexts (check--contexts keymap)))
+        (unless contexts
+          (push (format "%s: add `%s' to `check-key-contexts'" owner keymap)
+                problems))
+        (pcase-dolist (`(,_ ,enter) contexts)
+          (let ((actual (check--lookup key enter)))
+            (unless (or (equal actual def)
+                        (member (list keymap key enter) check-hidden-keys)
+                        ;; Emacs merges prefix maps from several keymaps.
+                        (and (keymapp def) (keymapp actual)
+                             (check--same-prefix-p def actual)))
+              (push (format "%s: `%s' in `%s' is hidden by `%s'%s"
+                            owner key keymap
+                            (if (symbolp actual) actual "a keymap or lambda")
+                            (if enter (format " in %s" enter) ""))
+                    problems))))))
+    (nreverse problems)))
+
 ;;;; Report
 
-(let ((problems (append (check--startup) (check--settings) (check--unowned))))
+(let ((problems (append (check--startup) (check--settings) (check--unowned)
+                        (check--keys))))
   (dolist (problem problems)
     (message "check: %s" problem))
   (message "check: %d modules, %d problems"
