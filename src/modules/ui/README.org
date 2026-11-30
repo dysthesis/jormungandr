@@ -3,13 +3,16 @@
 * Frame
 
 Set frame defaults in the autoload file so the first frame opens
-without bars.
+without bars. A 24-pixel internal border gives every window a margin, as
+a printed page has, instead of text against the frame edge. The border
+takes the frame background, so it reads as space, not as a rule.
 
 #+begin_src emacs-lisp
 ;;;###autoload
 (setf (alist-get 'tool-bar-lines default-frame-alist) 0
       (alist-get 'menu-bar-lines default-frame-alist) 0
-      (alist-get 'vertical-scroll-bars default-frame-alist) nil)
+      (alist-get 'vertical-scroll-bars default-frame-alist) nil
+      (alist-get 'internal-border-width default-frame-alist) 24)
 #+end_src
 
 Disable the corresponding modes so they agree with the frame defaults.
