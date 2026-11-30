@@ -16,3 +16,12 @@ minibuffer.
   "M-s r" #'consult-ripgrep)
 (+bind vertico-map "C-c C-o" #'embark-export)
 #+end_src
+
+Loading Embark takes 20 to 60 ms, mostly in =ffap=, which runs the C
+compiler to find include directories when one is on =PATH=. Load both
+in idle time after startup so the first =C-.= does not wait for them.
+
+#+begin_src emacs-lisp
+(+defer load-ffap (require 'ffap))
+(+defer load-embark (require 'embark))
+#+end_src
