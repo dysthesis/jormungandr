@@ -122,8 +122,9 @@ deadline due now is red; an upcoming one is orange. Scheduled items
 are plain text, not the comment colour.
 
 Set comment italics explicitly: Modus can skip them if the startup
-font lacks italics, before Emacs selects Iosevka. Docstrings explain,
-so they look like comments, not strings.
+font lacks italics, before Emacs selects Iosevka. Docstrings in code
+explain, so they look like comments. Modus also uses its docstring
+colour for annotations and descriptions; those stay secondary.
 
 Reload =modus-vivendi= when roles change. With no roles set, use the
 theme's own palette. Reapply the fonts because the reload resets face
@@ -136,6 +137,7 @@ so the theme loads once.
 (dolist (face '(font-lock-comment-face font-lock-comment-delimiter-face
                 font-lock-doc-face))
   (face-spec-set face '((t :slant italic))))
+(colour-add-faces '(font-lock-doc-face :foreground comment :slant italic))
 
 (defconst +ui-modus-roles
   (append
@@ -178,7 +180,7 @@ so the theme loads once.
      (keyword fg) (builtin fg) (type fg) (fnname definition) (fnname-call fg)
      (variable binding) (variable-use fg) (property fg) (preprocessor fg)
      (constant constant) (number constant) (string string)
-     (docstring comment) (comment comment)
+     (docstring fg-dim) (comment comment)
      (rx-construct constant) (rx-backslash constant)
      (punctuation punctuation) (operator punctuation)
      (bracket punctuation) (delimiter punctuation))
