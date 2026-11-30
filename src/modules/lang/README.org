@@ -22,6 +22,22 @@ applies those queries only in buffers with a matching parser.
 (add-hook 'after-change-major-mode-hook #'colour-treesit-setup)
 #+end_src
 
+* Diagnostics
+
+Show the message of the most severe diagnostic at the end of the line
+that point is on, with a count of the others. Other lines show only the
+underline and the fringe mark, so the buffer does not fill with text.
+This needs Flymake 1.4.5 or later; the built-in 1.4.6 in Emacs 31.1
+names the option differently, so declare the ELPA package.
+
+Flymake checks the line on every command. That is one overlay lookup at
+the end of the line, about 1 µs.
+
+#+begin_src emacs-lisp
+(use-package flymake :defer t
+  :init (+set flymake-inline-diagnostics '((current-line . short) (t))))
+#+end_src
+
 * Language servers
 
 Eglot connects buffers to language servers. Language modules decide
