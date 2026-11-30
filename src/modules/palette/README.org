@@ -107,14 +107,11 @@ the corresponding =minimal.nvim= highlight groups.
 
 * First frame
 
-Set the initial colours in the autoload file to avoid a white flash
-before the theme loads.
+Set =bg= and =fg= during package activation to avoid a white flash
+before the theme loads. The first frame and the theme use the same
+role resolver, so a swatch name, literal colour or blend works in both.
 
 #+begin_src emacs-lisp
 ;;;###autoload
-(let ((colour (lambda (role)
-                (cadr (assq (cadr (assq role +palette-roles))
-                            +palette-colours)))))
-  (setf (alist-get 'background-color initial-frame-alist) (funcall colour 'bg)
-        (alist-get 'foreground-color initial-frame-alist) (funcall colour 'fg)))
+(colour-set-initial-frame +palette-colours +palette-roles)
 #+end_src
