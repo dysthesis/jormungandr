@@ -92,6 +92,19 @@ has its own reading view.
 (add-hook 'text-mode-hook #'+ui-measure)
 #+end_src
 
+The buffer name is primary, so it stays on the left; position and modes
+are secondary, so they move to the right edge.
+
+#+begin_src emacs-lisp
+(+set mode-line-format
+      (let* ((format (eval (car (get 'mode-line-format 'standard-value)) t))
+             (tail (memq 'mode-line-position format)))
+        (append (seq-take format (- (length format) (length tail)))
+                '(mode-line-format-right-align)
+                tail
+                '(" "))))
+#+end_src
+
 GCMH and which-key are on in every buffer, so their lighters say nothing.
 
 #+begin_src emacs-lisp
