@@ -61,10 +61,20 @@ state directory.
 Names are what you look for in a directory; permissions, owners, sizes
 and dates are secondary. Hide them by default; =(= shows them again.
 
+Omit =.= and =..=: =^= goes up and the header names the directory. List
+directories first, so the structure reads before the leaves. BSD =ls=
+on macOS lacks that flag; there Dired keeps the plain order unless GNU
+=ls= (=gls=) is on PATH.
+
 #+begin_src emacs-lisp
 (use-package dired :ensure nil :defer t
   :functions (dired-hide-details-mode))
 (add-hook 'dired-mode-hook #'dired-hide-details-mode)
+(+set dired-listing-switches
+      (if (and (eq system-type 'darwin)
+               (not (equal insert-directory-program "gls")))
+          "-lAh"
+        "-lAh --group-directories-first"))
 #+end_src
 
 * Editing
