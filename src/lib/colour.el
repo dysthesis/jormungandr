@@ -26,7 +26,8 @@
 ;; Semantic roles:
 ;;   error, warning, info            Diagnostics
 ;;   added, changed, removed         Diffs
-;;   definition, binding             Names introduced by definitions or bindings
+;;   definition                     Names that identify a definition or implementation
+;;   binding                        Local bindings and parameters
 ;;   constant, string                Literals
 ;;   comment, comment-dim            Comments and the hashbang line
 ;;   punctuation                     Operators and delimiters
@@ -126,7 +127,7 @@ Leave a frame parameter unchanged if its role has no colour."
   "Code without a more specific face."
   :group 'colour)
 (defface colour-definition '((t :inherit font-lock-function-name-face))
-  "Names introduced by global definitions."
+  "Emphasise names that identify a definition or implementation."
   :group 'colour)
 (defface colour-binding '((t :inherit font-lock-variable-name-face))
   "Names introduced by local bindings, including parameters."
