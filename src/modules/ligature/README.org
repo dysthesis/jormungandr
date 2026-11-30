@@ -1,0 +1,23 @@
+#+title: Code ligatures
+
+Iosevka Cadmus draws arrows, comparisons and pipes as single shapes,
+which makes operators easier to tell apart from names. Emacs only uses
+these shapes when told which character runs to shape together.
+[[https://github.com/mickeynp/ligature.el][ligature.el]] does that per mode.
+
+Ligate only in code, and only operators whose meaning the shape keeps:
+=a >= b= still reads as "greater or equal". Prose and the minibuffer keep
+plain characters, so file names and search input stay literal. The
+characters in the buffer do not change.
+
+#+begin_src emacs-lisp
+(use-package ligature :demand t)
+
+(ligature-set-ligatures
+ 'prog-mode
+ '("->" "->>" "<-" "<<-" "=>" "=>>" "<=>"
+   ">=" "<=" "==" "!=" "===" "!=="
+   "|>" "<|" "::" ">>=" "=<<"))
+
+(+set global-ligature-mode t)
+#+end_src
