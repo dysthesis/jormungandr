@@ -113,9 +113,11 @@ Help are always read-only, so they never show the lock.
   "Return STRING drawn from the one-cell icon font."
   (propertize string 'face '(:family "Symbols Nerd Font Mono")))
 
-(defun +ui-buffer-status ()
-  "Return marks for unusual buffer states, or an empty string."
-  (let ((marks
+(defun +ui-buffer-status (&optional buffer)
+  "Return marks for unusual states of BUFFER, or an empty string.
+BUFFER defaults to the current buffer."
+  (with-current-buffer (or buffer (current-buffer))
+   (let ((marks
          (delq nil
                (list (and (buffer-modified-p) buffer-file-name
                           (propertize "●" 'face 'warning))
@@ -130,7 +132,7 @@ Help are always read-only, so they never show the lock.
                                    buffer-file-coding-system)
                                   1)
                               "CRLF" "CR"))))))
-    (if marks (concat (string-join marks " ") " ") "")))
+    (if marks (concat (string-join marks " ") " ") ""))))
 
 (+set mode-line-format
       (let* ((format (eval (car (get 'mode-line-format 'standard-value)) t))
