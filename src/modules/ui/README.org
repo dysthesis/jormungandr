@@ -102,11 +102,47 @@ has its own reading view.
 The buffer name is primary, so it stays on the left; position and modes
 are secondary, so they move to the right edge.
 
+The default =-:---= group spells out four flags even when nothing is
+unusual. Show a single mark only when a flag needs attention: =●= for
+unsaved changes, a lock for read-only, a globe for a remote file, and
+the line-ending style when it is not Unix.
+
 #+begin_src emacs-lisp
+(defun +ui-glyph (string)
+  "Return STRING drawn from the one-cell icon font."
+  (propertize string 'face '(:family "Symbols Nerd Font Mono")))
+
+(defun +ui-buffer-status ()
+  "Return marks for unusual buffer states, or an empty string."
+  (let ((marks
+         (delq nil
+               (list (and (buffer-modified-p) buffer-file-name
+                          (propertize "●" 'face 'warning))
+                     (and buffer-read-only (+ui-glyph "\uf023"))
+                     (and (file-remote-p default-directory) (+ui-glyph "\uf0ac"))
+                     (and buffer-file-name
+                          (memq (coding-system-eol-type
+                                 buffer-file-coding-system)
+                                '(1 2))
+                          (if (eq (coding-system-eol-type
+                                   buffer-file-coding-system)
+                                  1)
+                              "CRLF" "CR"))))))
+    (if marks (concat (string-join marks " ") " ") "")))
+
 (+set mode-line-format
       (let* ((format (eval (car (get 'mode-line-format 'standard-value)) t))
-             (tail (memq 'mode-line-position format)))
-        (append (seq-take format (- (length format) (length tail)))
+             (tail (memq 'mode-line-position format))
+             (head (seq-take format (- (length format) (length tail)))))
+        (append (mapcan (lambda (e)
+                          (pcase e
+                            ((or 'mode-line-mule-info 'mode-line-modified
+                                 'mode-line-remote)
+                             nil)
+                            ('mode-line-buffer-identification
+                             (list '(:eval (+ui-buffer-status)) e))
+                            (_ (list e))))
+                        head)
                 '(mode-line-format-right-align)
                 tail
                 '(" "))))
