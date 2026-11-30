@@ -43,4 +43,19 @@
     (should (equal (lang-tests--eol-text)
                    '((2 . nil) (3 . "other line"))))))
 
+(ert-deftest lang-xref-sorted-by-file-and-line ()
+  "References sort by file, then line, then column."
+  (require 'xref)
+  (let* ((mk (lambda (file line col)
+               (xref-make "x" (xref-make-file-location file line col))))
+         (items (list (funcall mk "b.rs" 1 0) (funcall mk "a.rs" 30 0)
+                      (funcall mk "a.rs" 4 9) (funcall mk "a.rs" 4 2))))
+    (should (equal (mapcar (lambda (x) (let ((l (xref-item-location x)))
+                                         (list (xref-location-group l) (xref-location-line l)
+                                               (xref-file-location-column l))))
+                           (sort (copy-sequence items) #'+lang-xref-lessp))
+                   '(("a.rs" 4 2) ("a.rs" 4 9) ("a.rs" 30 0) ("b.rs" 1 0))))
+    (require 'eglot)
+    (should (eq eglot-xref-lessp-function #'+lang-xref-lessp))))
+
 ;;; lang-tests.el ends here
