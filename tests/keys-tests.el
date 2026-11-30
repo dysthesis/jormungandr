@@ -55,6 +55,11 @@
         (call-interactively (key-binding (kbd "M-j")))
         (should (= (window-total-height top) height))))))
 
+(ert-deftest keys-evil-jumps-persist ()
+  "Savehist saves Evil's jump list, even before a history file exists."
+  (should savehist-mode)
+  (should (memq 'evil-jumps-history savehist-additional-variables)))
+
 (ert-deftest keys-vertico-candidate-movement ()
   (should (eq (keymap-lookup vertico-map "C-j") #'vertico-next))
   (should (eq (keymap-lookup vertico-map "C-k") #'vertico-previous)))
