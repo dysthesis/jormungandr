@@ -139,6 +139,46 @@
                              (mapcar #'substring-no-properties
                                      (seq-take corfu--candidates 4))))))))
 
+;; Inlay hints show the inferred type and the parameter name.
+(defun rust-session--hints ()
+  "Return the inlay hint texts in the buffer, in buffer order.
+Eglot paints a hint made of several label parts as several overlays at
+one position; join them as they appear."
+  (let ((groups nil))
+    (dolist (o (seq-filter (lambda (o) (overlay-get o 'eglot--inlay-hint))
+                           (overlays-in (point-min) (point-max))))
+      (push o (alist-get (overlay-start o) groups)))
+    (mapcar (lambda (group)
+              (string-trim
+               (mapconcat (lambda (o) (substring-no-properties
+                                       (or (overlay-get o 'before-string)
+                                           (overlay-get o 'after-string))))
+                          ;; Eglot numbers the parts I = 0, 1, ... and sets the
+                          ;; priority to I for `before-string' overlays and to
+                          ;; N - I for `after-string' ones; restore order I.
+                          (sort (cdr group)
+                                (lambda (a b)
+                                  (if (overlay-get a 'before-string)
+                                      (< (overlay-get a 'priority) (overlay-get b 'priority))
+                                    (> (overlay-get a 'priority) (overlay-get b 'priority)))))
+                          "")))
+            (sort groups (lambda (a b) (< (car a) (car b)))))))
+(setq session-scripts
+      (append session-scripts
+              (list (list (rust-session--file "demo/src/main.rs")
+                          "g g j j j |"
+                          :check (lambda ()
+                                   (let ((hints (rust-session--hints)))
+                                     (setq rust-session--hint-state
+                                           (list hints (bound-and-true-p eglot-inlay-hints-mode)
+                                                 (ignore-errors (eglot-server-capable :inlayHintProvider))
+                                                 (and (memq 'eglot--update-hints jit-lock-functions) t)))
+                                     (and (member ": Counter" hints)
+                                          (member "amount:" hints))))))))
+(defvar rust-session--hint-state nil
+  "Last hint state seen by the inlay hint check.")
+
+
 ;; SPC r lists references in the picker, sorted, and RET jumps.
 (setq session-scripts
       (append session-scripts
@@ -212,6 +252,9 @@
                          (buffer-substring-no-properties
                           (max (point-min) (- (point-max) 4000)) (point-max))))
                #'external-debugging-output))))
+  (when-let* ((buf (find-buffer-visiting (rust-session--file "demo/src/main.rs"))))
+    (princ (format "session: hints %S\n" (car rust-session--hint-state))
+           #'external-debugging-output))
   (princ (format "session: popup %S visible=%S line=%S\n" rust-session--popup
                  (and (boundp 'corfu--frame) (frame-live-p corfu--frame) (frame-visible-p corfu--frame))
                  (with-current-buffer (find-buffer-visiting (rust-session--file "demo/src/main.rs"))
