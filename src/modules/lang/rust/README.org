@@ -1,6 +1,6 @@
 #+title: Rust
 #+grammars: rust
-#+needs:
+#+needs: +lang
 
 * Syntax highlighting
 

@@ -28,17 +28,23 @@
       else [])
     (lib.splitString "\n" text);
 
-  find = dir: parent:
+  find = dir:
     lib.concatLists (lib.mapAttrsToList
       (name: type: let
         sub = dir + "/${name}";
       in
         lib.optionals (type == "directory" && builtins.pathExists (sub + "/README.org"))
-        ([{inherit name parent; dir = sub;}] ++ find sub name))
+        ([
+            {
+              inherit name;
+              dir = sub;
+            }
+          ]
+          ++ find sub))
       (builtins.readDir dir));
 
   found = let
-    all = find ../src/modules null;
+    all = find ../src/modules;
     names = map (m: m.name) all;
     twice = lib.filter (n: lib.count (x: x == n) names > 1) (lib.unique names);
   in
@@ -49,11 +55,9 @@
   module = {
     name,
     dir,
-    parent,
   }: let
     text = builtins.readFile (dir + "/README.org");
     needs = keyword "needs" text;
-    implicit = lib.optional (parent != null) "+${parent}";
     grammars = keyword "grammars" text;
     dep = n:
       if lib.hasPrefix "+" n
@@ -72,12 +76,12 @@
           if [ -e "$sub/README.org" ]; then rm -r "$sub"; fi
         done
         HOME=$TMPDIR emacs -Q --batch -l ${./tangle.el} \
-          ${lib.escapeShellArgs [name (toString needs) (toString implicit)]}
+          ${lib.escapeShellArgs [name (toString needs)]}
       '';
       files = ''(:defaults "README.org")'';
       packageRequires =
         [plus]
-        ++ map dep (implicit ++ needs)
+        ++ map dep needs
         ++ lib.optional (grammars != [])
         (epkgs.treesit-grammars.with-grammars (g: map (n: g."tree-sitter-${n}") grammars));
       turnCompilationWarningToError = true;
