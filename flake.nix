@@ -32,19 +32,6 @@
             inputs.iosevka-cadmus.packages.${system}.iosevka-cadmus-emacs-nerd-font
             pkgs.atkinson-hyperlegible-next
           ];
-          modules = [
-            "base"
-            "evil"
-            "evil-pickers"
-            "palette"
-            "ui"
-            "solaire"
-            "complete"
-            "vertico"
-            "embark"
-            "python"
-            "rust"
-          ];
         };
 
         checks = let
@@ -57,6 +44,8 @@
               touch $out
             '';
         in {
+          modules = assert import ./tests/modules.nix {inherit (pkgs) lib;};
+            pkgs.runCommand "jormungandr-modules-check" {} "touch $out";
           default = pkgs.runCommand "jormungandr-check" {} ''
             export HOME=$TMPDIR XDG_STATE_HOME=$TMPDIR/state
             ${emacs} --fg-daemon=check -l ${./tests/check.el}

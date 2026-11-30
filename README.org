@@ -1,40 +1,39 @@
 #+title: Personal Emacs configuration
 
-Run =nix run= to start Emacs. Edit the module list in =flake.nix= to
-change what is installed. The configuration requires Emacs 31.1 or later.
+Run =nix run= to start Emacs. The configuration requires Emacs 31.1 or
+later. Modules are discovered automatically under =src/modules/=.
 
 * Layout
 
 - =src/early-init.el= redirects writable state to
   =$XDG_STATE_HOME/jormungandr/= (default: =~/.local/state/jormungandr/=).
-- =src/init.el= loads every activated =+NAME= package in name order.
+- =src/init.el= loads every enabled =+NAME= package in name order.
 - =src/lib/= provides =+set= and the colour API.
 - =src/modules/= holds the Org source for each module.
 - =nix/= turns modules into Emacs packages and wraps the executable.
 
 * Modules
 
-A directory with a =README.org= under =src/modules/= becomes a package
-named =+NAME=. Names must be unique across the tree. Nesting groups
-related modules but does not add dependencies. For example,
-=lang/rust/= becomes =+rust= and declares =+lang= in its =#+needs:=.
+Every directory with a =README.org= under =src/modules/= becomes a
+package named =+NAME=. Names must be unique across the tree. Discovery
+also searches grouping directories without a =README.org=.
 
 - =#+title:= supplies the package summary.
-- =#+needs:= lists Emacs packages and modules (with the =+= prefix).
-  The generated package lists them in =Package-Requires= and requires
-  each listed module before running its own configuration.
+- =#+enable: false= disables a module. Modules are enabled by default.
+  Keywords and boolean values are case-insensitive. Disabling a parent
+  does not disable its children. An enabled module that requires a
+  disabled module fails evaluation; dependencies cannot re-enable it.
 - =#+grammars:= lists grammars from nixpkgs. For example, =rust= selects
   =tree-sitter-rust=.
 - Emacs Lisp blocks tangle to =+NAME.el= by default. Use =:tangle no= for
-  examples. Other Lisp files in the module directory can ship with the
-  package.
-- Forms marked with =;;;###autoload= can set frame parameters before the
+  examples. Other Lisp files in the module directory ship in the package.
+- Forms marked with =;;;###autoload= set frame parameters before the
   first frame opens.
 
-The module list in =flake.nix= selects packages to install directly, not
-their load order. Nix also installs their dependencies. For example,
-removing =vertico= from the list still installs =+vertico= if you select
-=embark=, which depends on it.
+Declare packages and module dependencies in =#+needs:=. Prefix module
+names with =+=. For example, =lang/rust/= declares =+lang= in =#+needs:=.
+The generated package records these dependencies in =Package-Requires=
+and loads module dependencies before its own configuration.
 
 Put optional integrations in a separate module that depends on both
 sides. For example, =+embark= adds bindings to =+vertico= without making
@@ -50,6 +49,8 @@ compiles against its dependencies with warnings treated as errors.
 =nix flake check= enforces these rules, so the configuration stays easy
 to reason about as it grows:
 
+- Discovery :: Nix fixtures check recursive discovery, hard disables, unique
+  names and dependency extraction.
 - Startup :: no errors or warnings, and every installed module loads.
 - Ownership :: every changed user option has one owner that set it with
   =+set=, and its value still matches. A =setq= on an option fails. List
