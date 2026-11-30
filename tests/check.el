@@ -6,6 +6,7 @@
 ;; Fail on startup errors, unloaded modules, invalid options,
 ;; shared ownership and option values changed outside `+set'.
 ;; Check module key ownership and bindings hidden by active maps.
+;; Review per-command work and reject short repeating timers.
 
 ;;; Code:
 
@@ -202,10 +203,49 @@ Check a global key in each Evil state, where state maps can hide it."
                     problems))))))
     (nreverse problems)))
 
+;;;; Responsiveness
+
+(defconst check-per-command-functions
+  '(;; Emacs
+    tooltip-hide global-hl-line-window-redisplay
+    redisplay--update-region-highlight window--adjust-process-windows
+    ;; Packages
+    evil-repeat-pre-hook evil-repeat-post-hook evil-refresh-cursor
+    evil-insert-repeat-hook evil-maybe-remove-spaces
+    which-key--hide-popup repeat-post-hook
+    gcmh-set-high-threshold gcmh-register-idle-gc
+    ;; Framework
+    latency--pre-command latency--post-command)
+  "Functions reviewed to run on every command or redisplay.
+Each must take far less than 1 ms.  A function added here runs on
+every key press, so it must not scan buffers, call processes or
+read files.")
+
+(defconst check-per-command-hooks
+  '(pre-command-hook post-command-hook pre-redisplay-functions
+    window-configuration-change-hook)
+  "Hooks that run on every command, redisplay or window change.")
+
+(defun check--responsiveness ()
+  "Report unreviewed per-command functions and short repeating timers."
+  (let (problems)
+    (dolist (hook check-per-command-hooks)
+      (dolist (fn (default-value hook))
+        (unless (or (eq fn t) (memq fn check-per-command-functions))
+          (push (format "`%s' runs on `%s'; defer the work with an idle timer, or review it and add it to `check-per-command-functions'"
+                        fn hook)
+                problems))))
+    (dolist (timer timer-list)
+      (let ((repeat (timer--repeat-delay timer)))
+        (when (and (numberp repeat) (< repeat 1))
+          (push (format "`%s' repeats every %ss" (timer--function timer) repeat)
+                problems))))
+    (nreverse problems)))
+
 ;;;; Report
 
 (let ((problems (append (check--startup) (check--settings) (check--unowned)
-                        (check--keys))))
+                        (check--keys) (check--responsiveness))))
   (dolist (problem problems)
     (message "check: %s" problem))
   (message "check: %d modules, %d problems"
