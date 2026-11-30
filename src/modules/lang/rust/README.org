@@ -6,8 +6,7 @@
 Adapted from [[https://github.com/dysthesis/minimal.nvim][minimal.nvim]]. Branches and loops use a different face from
 control transfers such as =return=. The =colour-definition= face
 highlights the type in =impl Foo= as well as the name in =struct Foo=.
-Doc comments are comments, not strings. Only =let= declares; reassignment
-is a use.
+Only =let= declares; reassignment is a use.
 
 #+begin_src emacs-lisp
 (use-package +lang :demand t)
@@ -41,7 +40,6 @@ is a use.
    (field_pattern pattern: (identifier) @colour-binding)
    (match_pattern (identifier) @colour-binding)
    (tuple_struct_pattern type: (identifier) (identifier) @colour-binding)
-   [(line_comment) (block_comment)] @colour-comment
    (assignment_expression left: (identifier) @colour-base)
    (compound_assignment_expr left: (identifier) @colour-base)
    (for_expression "in" @colour-punctuation)

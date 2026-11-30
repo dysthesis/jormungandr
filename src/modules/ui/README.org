@@ -107,7 +107,8 @@ built-ins use the default foreground. Red is for errors, so open tasks
 stand out by lightness; finished ones fade.
 
 Set comment italics explicitly: Modus can skip them if the startup
-font lacks italics, before Emacs selects Iosevka.
+font lacks italics, before Emacs selects Iosevka. Docstrings explain,
+so they look like comments, not strings.
 
 Reload =modus-vivendi= when roles change. With no roles set, use the
 theme's own palette. Reapply the fonts because the reload resets face
@@ -117,7 +118,8 @@ so the theme loads once.
 #+begin_src emacs-lisp
 (require 'colour)
 
-(dolist (face '(font-lock-comment-face font-lock-comment-delimiter-face))
+(dolist (face '(font-lock-comment-face font-lock-comment-delimiter-face
+                font-lock-doc-face))
   (face-spec-set face '((t :slant italic))))
 
 (defconst +ui-modus-roles
@@ -159,7 +161,7 @@ so the theme loads once.
      (keyword fg) (builtin fg) (type fg) (fnname definition) (fnname-call fg)
      (variable binding) (variable-use fg) (property fg) (preprocessor fg)
      (constant constant) (number constant) (string string)
-     (docstring string) (comment comment)
+     (docstring comment) (comment comment)
      (rx-construct constant) (rx-backslash constant)
      (punctuation punctuation) (operator punctuation)
      (bracket punctuation) (delimiter punctuation))
