@@ -125,6 +125,7 @@
               touch $out
             '';
 
+          lang = ert "lang" ./tests/lang-tests.el;
           org = ert "org" ./tests/org-tests.el;
           keys = ert "keys" ./tests/keys-tests.el;
           colours = ert "colour" ./tests/colour-tests.el;
