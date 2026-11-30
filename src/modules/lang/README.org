@@ -21,3 +21,33 @@ applies those queries only in buffers with a matching parser.
 (require 'colour)
 (add-hook 'after-change-major-mode-hook #'colour-treesit-setup)
 #+end_src
+
+* Language servers
+
+Eglot connects buffers to language servers. Language modules decide
+when to connect. These settings are the same for every language.
+
+- Do not block while a server starts. Eglot waits up to three seconds
+  by default.
+- Ignore three server features. Semantic tokens repaint the
+  Tree-sitter faces. On-type formatting sends a blocking request when
+  you type =.=, ~=~ or =(=. Inlay hints are not reviewed yet.
+- Keep the Tree-sitter symbol index for =SPC s=. Eglot's index sends a
+  blocking request, and the idle index refresh would wait for the
+  server.
+- Keep a server running when its last buffer closes. A polite
+  shutdown blocks =kill-buffer= for 0.3 to 0.6 s. Use
+  =M-x eglot-shutdown= to stop a server. Emacs stops all of them when
+  it exits.
+
+#+begin_src emacs-lisp
+(use-package eglot :ensure nil :defer t
+  :init
+  (+set eglot-sync-connect nil
+        eglot-ignored-server-capabilities '(:semanticTokensProvider
+                                            :documentOnTypeFormattingProvider
+                                            :inlayHintProvider))
+  :defines eglot-stay-out-of
+  :config
+  (add-to-list 'eglot-stay-out-of 'imenu))
+#+end_src
