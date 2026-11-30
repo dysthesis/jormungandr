@@ -79,6 +79,7 @@
 
           keys = ert "keys" ./tests/keys-tests.el;
           colours = ert "colour" ./tests/colour-tests.el;
+          defer = ert "defer" ./tests/defer-tests.el;
         };
 
         devShells.default = pkgs.mkShell {
