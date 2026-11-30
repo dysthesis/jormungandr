@@ -6,6 +6,7 @@
 Adapted from [[https://github.com/dysthesis/minimal.nvim][minimal.nvim]]. Branches and loops use a different face from
 control transfers such as =return=. The =colour-definition= face
 highlights the type in =impl Foo= as well as the name in =struct Foo=.
+Doc comments are comments, not strings.
 
 #+begin_src emacs-lisp
 (use-package +lang :demand t)
@@ -39,6 +40,7 @@ highlights the type in =impl Foo= as well as the name in =struct Foo=.
    (field_pattern pattern: (identifier) @colour-binding)
    (match_pattern (identifier) @colour-binding)
    (tuple_struct_pattern type: (identifier) (identifier) @colour-binding)
+   [(line_comment) (block_comment)] @colour-comment
    (for_expression "in" @colour-punctuation)
    (type_arguments ["<" ">"] @colour-punctuation)
    (type_parameters ["<" ">"] @colour-punctuation)
