@@ -289,3 +289,167 @@ so the theme loads once.
 (add-hook 'colour-update-hook #'+ui-load-theme)
 (colour-refresh)
 #+end_src
+
+* Non-file buffers
+
+[[https://github.com/hlissner/emacs-solaire-mode][Solaire]] remaps faces in buffers that do not visit files. Those faces
+use =bg-alt=, which currently matches the main background. The default
+remap changes only the surface. It must not inherit a font from =default=,
+which would override Mixed Pitch and text zoom in non-file Org buffers.
+
+** Faces
+
+#+begin_src emacs-lisp
+(require 'colour)
+(colour-add-faces
+ '(solaire-default-face :background bg-alt :inherit unspecified)
+ '(solaire-fringe-face :background bg-alt)
+ '(solaire-line-number-face :background bg-alt :foreground fg-faint))
+#+end_src
+
+** Mode
+
+Solaire normally checks whether the theme supports it. These face
+colours come from the palette instead of the theme.
+
+#+begin_src emacs-lisp
+(+set solaire-mode-supported-themes :all)
+(use-package solaire-mode :demand t)
+#+end_src
+
+Emacs 31's Modus themes lack the =theme-feature= metadata Solaire
+checks. Mark the theme as supported before the global mode visits
+existing buffers.
+
+#+begin_src emacs-lisp
+(setq solaire-mode--supported-p t)
+(+set solaire-global-mode t)
+#+end_src
+
+* Comment markers
+
+[[https://github.com/tarsius/hl-todo][hl-todo]] marks words such as =TODO= and =FIXME= in comments and prose.
+They are rare and ask for action, so they pop out as small badges
+instead of sinking into the comment colour. The badge is the emphasis,
+so it drops the comment's italics. A box in the badge colour pads the
+word at the sides. Use only four markers, each
+with a meaning you can remember: red is broken, orange is a shortcut,
+the accent is work left, and grey is a note. Org has its own task states.
+
+#+begin_src emacs-lisp
+(require 'colour)
+(use-package hl-todo :demand t)
+
+(defface +ui-hl-todo-fixme '((t)) "Broken code." :group 'hl-todo)
+(defface +ui-hl-todo-hack '((t)) "A shortcut to revisit." :group 'hl-todo)
+(defface +ui-hl-todo-todo '((t)) "Work left to do." :group 'hl-todo)
+(defface +ui-hl-todo-note '((t)) "Context for the reader." :group 'hl-todo)
+
+(colour-add-faces
+ '(+ui-hl-todo-fixme :foreground bg :background error :slant normal :weight normal
+   :box (:line-width (4 . -1) :color error))
+ '(+ui-hl-todo-hack :foreground bg :background warning :slant normal :weight normal
+   :box (:line-width (4 . -1) :color warning))
+ '(+ui-hl-todo-todo :foreground bg :background info :slant normal :weight normal
+   :box (:line-width (4 . -1) :color info))
+ '(+ui-hl-todo-note :foreground bg :background fg-dim :slant normal :weight normal
+   :box (:line-width (4 . -1) :color fg-dim)))
+
+(+set global-hl-todo-mode t)
+#+end_src
+
+Modus sets its own keyword list whenever the theme loads, so set ours
+after each reload.
+
+#+begin_src emacs-lisp
+(defun +ui-hl-todo-set-keywords ()
+  "Map the four markers to their faces."
+  (+set hl-todo-keyword-faces '(("FIXME" . +ui-hl-todo-fixme)
+                                ("HACK" . +ui-hl-todo-hack)
+                                ("TODO" . +ui-hl-todo-todo)
+                                ("NOTE" . +ui-hl-todo-note))))
+
+(+ui-hl-todo-set-keywords)
+(add-hook 'colour-update-hook #'+ui-hl-todo-set-keywords 90)
+#+end_src
+
+* Ligatures
+
+Iosevka Cadmus draws arrows, comparisons and pipes as single shapes,
+which makes operators easier to tell apart from names. Emacs only uses
+these shapes when told which character runs to shape together.
+[[https://github.com/mickeynp/ligature.el][ligature.el]] does that per mode.
+
+Ligate only in code, and only operators whose meaning the shape keeps:
+=a >= b= still reads as "greater or equal". Prose and the minibuffer keep
+plain characters, so file names and search input stay literal. The
+characters in the buffer do not change.
+
+#+begin_src emacs-lisp
+(use-package ligature :demand t)
+
+(ligature-set-ligatures
+ 'prog-mode
+ '("->" "->>" "<-" "<<-" "=>" "=>>" "<=>"
+   ">=" "<=" "==" "!=" "===" "!=="
+   "|>" "<|" "::" ">>=" "=<<"))
+
+(+set global-ligature-mode t)
+#+end_src
+
+* Icons
+
+[[https://github.com/rainstormstudio/nerd-icons.el][nerd-icons]] puts a file-type glyph before names in Dired. =+complete=
+adds the same glyphs to file and buffer completion. The eye finds the
+shape of a folder or a Rust file faster than it reads an extension.
+Iosevka Cadmus already carries the Nerd Font glyphs, so no second font
+is needed.
+
+The icons are monochrome. A colour per file type would add a dozen hues
+with no meaning to remember, which is the Christmas-tree effect the rest
+of this configuration avoids. They use the dim text colour, so the name
+stays primary.
+
+The Cadmus build has wide icon glyphs that spill into the next cell and
+cover the space after them. Draw icons from the matching Nerd Font Mono
+family, whose glyphs fit one cell. Dired's default tab separator also
+collapses with pixel-wise layout, so use a plain space.
+
+#+begin_src emacs-lisp
+(use-package nerd-icons :defer t)
+(use-package nerd-icons-dired :defer t)
+
+(+set nerd-icons-font-family "Symbols Nerd Font Mono"
+      nerd-icons-color-icons nil
+      nerd-icons-dired-infix-string " ")
+
+(add-hook 'dired-mode-hook #'nerd-icons-dired-mode)
+#+end_src
+
+A Dired icon sits next to a coloured directory name and takes its colour;
+a completion icon takes the text colour. Dim both.
+
+#+begin_src emacs-lisp
+(require 'colour)
+(defface +ui-icons '((t :inherit shadow)) "Monochrome file-type icons."
+  :group 'nerd-icons)
+(colour-add-faces '(+ui-icons :foreground fg-dim))
+
+(defun +ui-icons-dim (icon)
+  "Return ICON drawn in the `+ui-icons' face."
+  (when icon
+    (let ((icon (copy-sequence icon)))
+      (add-face-text-property 0 (length icon) '+ui-icons nil icon)
+      icon)))
+
+(defun +ui-icons-for-file (file &rest args)
+  "Return a dim icon for FILE, passing ARGS on."
+  (+ui-icons-dim (apply #'nerd-icons-icon-for-file file args)))
+
+(defun +ui-icons-for-dir (dir &rest args)
+  "Return a dim icon for DIR, passing ARGS on."
+  (+ui-icons-dim (apply #'nerd-icons-icon-for-dir dir args)))
+
+(+set nerd-icons-dired-file-icon-function #'+ui-icons-for-file
+      nerd-icons-dired-dir-icon-function #'+ui-icons-for-dir)
+#+end_src
