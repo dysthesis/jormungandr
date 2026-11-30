@@ -88,7 +88,8 @@ GCMH and which-key are on in every buffer, so their lighters say nothing.
 
 Modus faces can use a named colour such as =red-warmer= directly, or
 refer to a mapping such as =keyword=. Override both. Types, calls and
-built-ins use the default foreground.
+built-ins use the default foreground. Red is for errors, so open tasks
+stand out by lightness; finished ones fade.
 
 Set comment italics explicitly: Modus can skip them if the startup
 font lacks italics, before Emacs selects Iosevka.
@@ -137,7 +138,7 @@ so the theme loads once.
      (fg-completion-match-0 match) (fg-completion-match-1 match)
      (fg-completion-match-2 match) (fg-completion-match-3 match)
      (accent-0 accent) (accent-1 accent) (accent-2 accent) (accent-3 accent)
-     (prose-done added) (prose-todo error) (prose-metadata fg-dim)
+     (prose-done fg-dim) (prose-todo fg) (prose-metadata fg-dim)
      (prose-metadata-value fg-dim) (prose-table fg-dim) (prose-tag fg-dim)
      (fg-prose-code string) (fg-prose-verbatim string) (fg-prose-macro constant)
      (keyword fg) (builtin fg) (type fg) (fnname definition) (fnname-call fg)
