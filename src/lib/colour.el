@@ -101,8 +101,9 @@ Signal an error for duplicate names or invalid values."
 (defvar colour-roles)
 
 (defvar colour-update-hook nil
-  "Hook run after applying face roles.
-Use it to refresh theme entries when the palette or roles change.")
+  "Hook run by `colour-refresh' after applying face roles.
+Use it to refresh theme entries when the palette or roles change.
+Functions must handle nil `colour-roles'.")
 
 ;;;###autoload
 (defun colour-resolved-roles ()
@@ -185,10 +186,15 @@ Register specifications with `colour-add-faces'.")
   (pcase-dolist (`(,face . ,attributes) specs)
     (face-spec-set face `((t ,@(colour--attributes attributes roles))))))
 
-(defun colour--update ()
-  "Apply the current roles to faces, then run `colour-update-hook'."
-  (when colour-roles
-    (colour--apply colour-faces (colour-resolved-roles))
+;;;###autoload
+(defun colour-refresh ()
+  "Apply the current roles to faces, then run `colour-update-hook'.
+During startup, defer to `after-init-hook' so that theme bridges
+reload their theme once, however many modules change colours."
+  (if (not after-init-time)
+      (add-hook 'after-init-hook #'colour-refresh)
+    (when (bound-and-true-p colour-roles)
+      (colour--apply colour-faces (colour-resolved-roles)))
     (run-hooks 'colour-update-hook)))
 
 ;;;###autoload
@@ -211,7 +217,7 @@ Prevent a theme reload from triggering another update.")
   (when (and (boundp 'colour-palette) (boundp 'colour-roles)
              (not colour--updating))
     (let ((colour--updating t))
-      (colour--update))))
+      (colour-refresh))))
 
 (defcustom colour-palette nil
   "Named colours used by `colour-roles'.
