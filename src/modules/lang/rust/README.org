@@ -297,3 +297,95 @@ ARGS are passed on."
 
 (add-hook 'eglot-managed-mode-hook #'+rust--use-flymake-backend)
 #+end_src
+
+* Typing
+
+Close generic argument lists and continue comments.
+Typing =Vec<= gives =Vec<|>=, and typing =>= there steps over the
+closing bracket instead of adding another. =<= also means "less than",
+so close it only where a type or generic list is likely: after =::=, after
+=impl=, after the name in =fn=, =struct=, =enum=, =trait= or =type=, or
+after a name that looks like a type (a capital letter, then a lower-case
+letter, or a single capital). Do not close it in strings and comments,
+or when the statement already has a closing bracket for it.
+
+=RET= at the end of a =//=, =///= or =//!= line comment continues the
+comment on the new line. An empty
+comment line does not continue, so a second =RET= ends the comment.
+
+Both run after each inserted character in Rust buffers. They return at
+once for every character except =<=, =>= and newline.
+
+#+begin_src emacs-lisp
+(defvar-local +rust--closing nil
+  "Marker before a `>' that `+rust--after-insert' added, or nil.")
+
+(defun +rust--angle-wanted-p ()
+  "Return non-nil if the `<' just typed opens a generic list."
+  (save-excursion
+   (let ((open (1- (point))))
+    (and (not (nth 8 (syntax-ppss open)))
+         (save-excursion
+           (goto-char open)
+           (or (looking-back "::" (- open 2))
+               (looking-back "\\_<impl" (- open 4))
+               (and (looking-back "\\_<\\(?:\\sw\\|\\s_\\)+" (line-beginning-position) t)
+                    (let ((name (match-string 0)))
+                      (goto-char (match-beginning 0))
+                      (or (looking-back "\\_<\\(?:fn\\|struct\\|enum\\|trait\\|type\\) "
+                                        (line-beginning-position))
+                          (let ((case-fold-search nil))
+                            (string-match-p "\\`[[:upper:]]\\(?:\\'\\|.*[[:lower:]]\\)"
+                                            name)))))))
+         ;; Count brackets in the statement.
+         (let ((beg (save-excursion
+                      (if (re-search-backward "[{};]" (line-beginning-position -20) t)
+                          (1+ (point))
+                        (line-beginning-position))))
+               (end (save-excursion
+                      (if (re-search-forward "[{};]" (line-end-position 20) t)
+                          (1- (point))
+                        (line-end-position))))
+               (balance 0))
+           (save-excursion
+             (goto-char beg)
+             (while (re-search-forward "[<>]" end t)
+               (unless (memq (char-before (1- (point))) '(?- ?=))
+                 (setq balance (+ balance (if (eq (char-before) ?<) 1 -1))))))
+           (> balance 0))))))
+
+(defun +rust--comment-prefix ()
+  "Return the line-comment prefix to continue onto the new line, or nil."
+  (save-excursion
+    (forward-line -1)
+    (when (and (looking-at "[ \t]*\\(//[/!]?\\)\\( *\\)[^/! \t\n]")
+               (nth 4 (syntax-ppss (match-end 1))))
+      (concat (match-string 1)
+              (if (string-empty-p (match-string 2)) " " (match-string 2))))))
+
+(defun +rust--after-insert ()
+  "Close generic brackets, step over them and continue line comments."
+  (pcase last-command-event
+    (?<
+     (when (+rust--angle-wanted-p)
+       (insert ">")
+       (backward-char)
+       (setq +rust--closing (copy-marker (point) t))))
+    (?>
+     (when (and +rust--closing (eql (point) (marker-position +rust--closing))
+                (eq (char-after) ?>))
+       (delete-char 1)
+       (set-marker +rust--closing nil)
+       (setq +rust--closing nil)))
+    (?\n
+     (when-let* (((looking-back "^[ \t]*" (line-beginning-position)))
+                 (prefix (+rust--comment-prefix)))
+       (insert prefix)))))
+
+(defun +rust--typing-setup ()
+  "Install the Rust typing helpers in this buffer.
+Run after the global functions, so a new line is already indented."
+  (add-hook 'post-self-insert-hook #'+rust--after-insert 90 t))
+
+(add-hook 'rust-ts-mode-hook #'+rust--typing-setup)
+#+end_src
