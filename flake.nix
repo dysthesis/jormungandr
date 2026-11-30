@@ -89,10 +89,12 @@
             mkdir -m 700 $XDG_RUNTIME_DIR
             ${pkgs.weston}/bin/weston --backend=headless --socket=$WAYLAND_DISPLAY &
             while [ ! -e $XDG_RUNTIME_DIR/$WAYLAND_DISPLAY ]; do sleep 0.1; done
+            ${emacs} -l ${./tests/org-tests.el} --eval "(add-hook 'window-setup-hook (lambda () (let ((noninteractive t)) (ert-run-tests-batch-and-exit))) 90)"
             ${emacs} -l ${./tests/session.el}
             touch $out
           '';
 
+          org = ert "org" ./tests/org-tests.el;
           keys = ert "keys" ./tests/keys-tests.el;
           colours = ert "colour" ./tests/colour-tests.el;
           latency = ert "latency" ./tests/latency-tests.el;

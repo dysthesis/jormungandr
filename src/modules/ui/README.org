@@ -33,7 +33,8 @@ Use the Emacs build of Iosevka Cadmus for the default and fixed-pitch
 faces, and Atkinson Hyperlegible Next for the variable-pitch face.
 On Linux, the Nix wrapper makes both bundled families available without
 Laplace's system font installation. Keep the font size unchanged and
-leave the existing font in place if a family is missing.
+leave the existing font in place if a family is missing. Select Regular
+explicitly for prose; an unspecified weight inherits the editor's Medium.
 
 #+begin_src emacs-lisp
 (defun +ui-set-fonts (&optional frame)
@@ -48,7 +49,7 @@ leave the existing font in place if a family is missing.
           (set-face-attribute 'default frame :font font)
           (set-face-attribute 'fixed-pitch frame :font font)))
       (when (member variable families)
-        (set-face-attribute 'variable-pitch frame :family variable)))))
+        (set-face-attribute 'variable-pitch frame :family variable :weight 'normal)))))
 
 (add-hook 'window-setup-hook #'+ui-set-fonts)
 (add-hook 'after-make-frame-functions #'+ui-set-fonts)

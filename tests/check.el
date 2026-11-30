@@ -89,6 +89,8 @@
     initial-frame-alist default-frame-alist
     ;; Packages adjust these when their modes start.
     echo-keystrokes make-cursor-line-fully-visible major-mode-remap-alist
+    ;; Org registers built-in link handlers as their libraries load.
+    org-link-parameters
     savehist-additional-variables)
   "Options that may differ from their standard value without an owner.
 Emacs, the wrapper or a package sets each one.")
@@ -126,12 +128,35 @@ ownership checks.  Hooks are exempt because modes add to them."
     (evil-normal-state-map evil-normal-state)
     (evil-visual-state-map evil-visual-state)
     (evil-insert-state-map evil-insert-state)
-    (vertico-map minibuffer))
+    (vertico-map minibuffer)
+    (org-mode-map check--org-normal)
+    (org-mode-map check--org-visual)
+    (org-mode-map check--org-insert)
+    (+org-evil-normal-map check--org-normal)
+    (+org-evil-visual-map check--org-visual)
+    (+org-evil-insert-map check--org-insert)
+    (+org-evil-agenda-map check--org-agenda))
   "Where to look up a key bound in a keymap, as (KEYMAP ENTER).
 ENTER is a function that makes KEYMAP active in a text buffer, or
 `minibuffer' for maps active during completion.  A global key is
 checked in each Evil state.")
 
+(defun check--org-normal ()
+  "Enter Org's Normal state for binding checks."
+  (org-mode)
+  (evil-normal-state))
+(defun check--org-visual ()
+  "Enter Org's Visual state for binding checks."
+  (org-mode)
+  (evil-visual-state))
+(defun check--org-insert ()
+  "Enter Org's Insert state for binding checks."
+  (org-mode)
+  (evil-insert-state))
+(defun check--org-agenda ()
+  "Enter Agenda's Motion state for binding checks."
+  (org-agenda-mode)
+  (evil-motion-state))
 (defun check--lookup (key enter)
   "Return the effective binding of KEY after calling ENTER.
 Start in a fresh `text-mode' buffer.  For `minibuffer', use

@@ -116,6 +116,15 @@ Evil provides Vim editing. See [[file:src/modules/evil/README.org][split navigat
 [[file:src/modules/evil-pickers/README.org][Space leader and picker keys]] for the Poincare and Daedalus mappings
 and their differences inside tmux.
 
+* Org reading
+
+Org opens in a quiet, centred reading view. Prose uses variable-width
+type; code and tables stay fixed-width. Editing is never locked.
+=C-c v= toggles the view. Org-aware Evil folding, motions, and text
+objects keep the split keys intact.
+See [[file:src/modules/org/README.org][reading design and controls]] and
+[[file:src/modules/org-evil/README.org][Evil integration]].
+
 * Colours
 
 Edit =src/modules/palette/README.org= to change colours without changing

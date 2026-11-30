@@ -4,11 +4,31 @@
   emacsPackagesFor,
   makeWrapper,
   runCommand,
+  fetchFromGitHub,
   symlinkJoin,
   parsePackagesFromUsePackage,
   fonts ? [],
 }: let
-  epkgs = emacsPackagesFor emacs;
+  epkgs = (emacsPackagesFor emacs).overrideScope (final: _: {
+    # Not present in the pinned ELPA/MELPA set. Keep this available to
+    # use-package dependency extraction, like any other package.
+    org-modern-indent = final.melpaBuild {
+      pname = "org-modern-indent";
+      version = "0.5.3";
+      src = fetchFromGitHub {
+        owner = "jdtsmith";
+        repo = "org-modern-indent";
+        rev = "86bd83ee1ad95f123810eb3b116beb543db1960a";
+        hash = "sha256-vQzYk5qejCBehpbxkMceOMsmeLyjnAstpezZw/ZR1jQ=";
+      };
+      # Keep shared advice while another Org buffer still uses it.
+      patches = [
+        ./org-modern-indent-multibuffer.patch
+        ./org-modern-indent-display.patch
+      ];
+      packageRequires = [final.compat];
+    };
+  });
 
   plus = epkgs.melpaBuild {
     pname = "plus";

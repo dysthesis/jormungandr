@@ -35,9 +35,15 @@
   (let ((rust (session--file "main.rs" "fn f%d(x: i32) -> i32 {\n    if x > %d { return x; }\n    x\n}\n"))
         (python (session--file "main.py" "def f%d(x):\n    if x > %d:\n        return x\n    return x\n"))
         (text (session--file "notes.txt" "Paragraph %d of prose for the session test, line %d.\n")))
-    (mapcar (lambda (file)
-              (list file "j j 4000 G d d u x u o a <escape> u w w b C-d C-u G g g | SPC s C-g | SPC b C-. C-g C-g"))
-            (list rust python text)))
+    (append
+     (mapcar (lambda (file)
+               (list file "j j 4000 G d d u x u o a <escape> u w w b C-d C-u G g g | SPC s C-g | SPC b C-. C-g C-g"))
+             (list rust python text))
+     (let* ((session-lines 1250)
+            (org (session--file
+                  "reading.org"
+                  "* TODO Section %d :notes:\nProse %d with *emphasis* and a [[https://orgmode.org][link]].\n- [ ] An item\n\n#+begin_src emacs-lisp\n(+ 1 2)\n#+end_src\n\n")))
+       (list (list org "j j o More prose <escape> u | g g <tab> <tab> <backtab> <backtab> | G g g C-d C-u | C-c v C-c v")))))
   "Files and the keys to type in each.")
 
 (defvar session-chunk-budget 0.05
