@@ -77,8 +77,21 @@
             touch $out
           '';
 
+          # Type sessions in a real frame under a headless compositor and
+          # fail if any command keeps the user waiting over 100 ms.
+          session = pkgs.runCommand "jormungandr-session-check" {} ''
+            export HOME=$TMPDIR XDG_STATE_HOME=$TMPDIR/state
+            export XDG_RUNTIME_DIR=$TMPDIR/run WAYLAND_DISPLAY=wayland-check
+            mkdir -m 700 $XDG_RUNTIME_DIR
+            ${pkgs.weston}/bin/weston --backend=headless --socket=$WAYLAND_DISPLAY &
+            while [ ! -e $XDG_RUNTIME_DIR/$WAYLAND_DISPLAY ]; do sleep 0.1; done
+            ${emacs} -l ${./tests/session.el}
+            touch $out
+          '';
+
           keys = ert "keys" ./tests/keys-tests.el;
           colours = ert "colour" ./tests/colour-tests.el;
+          latency = ert "latency" ./tests/latency-tests.el;
           defer = ert "defer" ./tests/defer-tests.el;
         };
 

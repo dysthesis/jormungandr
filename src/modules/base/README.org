@@ -28,7 +28,8 @@ init so that it does not resume collection while modules load.
 * Latency
 
 Report each command that keeps you waiting over 100 ms, including the
-redisplay that follows it. =M-x latency-report= lists the slowest.
+redisplay that follows it. =M-x latency-report= lists the slowest. The
+build's session check uses the same measurement.
 
 #+begin_src emacs-lisp
 (+set latency-warn t
