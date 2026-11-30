@@ -109,6 +109,15 @@ Prose with *emphasis*, =code=, and [[*Details][a link]].
         (should (equal before (buffer-substring-no-properties
                                (point-min) (point-max))))))))
 
+(ert-deftest org-reading-hides-sticky-line-highlight ()
+  "Window-sticky highlighting must honour the view's local mode value."
+  (org-test--with-buffer
+    ;; Space-prefixed names are excluded anyway; test a file-like name.
+    (rename-buffer "org-hl-line-test" t)
+    (should-not (buffer-match-p global-hl-line-buffers (current-buffer)))
+    (+org-reading-mode -1)
+    (should (buffer-match-p global-hl-line-buffers (current-buffer)))))
+
 (ert-deftest org-reading-restores-pre-existing-modes ()
   (org-test--with-buffer
     (+org-reading-mode -1)

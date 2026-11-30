@@ -69,6 +69,13 @@ explicitly for prose; an unspecified weight inherits the editor's Medium.
       column-number-mode t
       global-hl-line-mode t
       global-hl-line-sticky-flag 'window
+      ;; Window-sticky highlighting checks only this predicate, so honour
+      ;; a buffer that turns the mode off locally.
+      global-hl-line-buffers
+      '(not (or (lambda (b) (not (buffer-local-value 'global-hl-line-mode b)))
+                (lambda (b) (buffer-local-value 'cursor-face-highlight-mode b))
+                (lambda (b) (string-match-p "\\` " (buffer-name b)))
+                minibufferp))
       show-paren-delay 0
       show-paren-context-when-offscreen 'overlay
       display-line-numbers-width 3
