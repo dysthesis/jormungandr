@@ -21,6 +21,13 @@
     (should (equal (alist-get 'background-color initial-frame-alist) "#121212"))
     (should (equal (alist-get 'foreground-color initial-frame-alist) "#808080"))))
 
+(ert-deftest colour-box-colour-resolves ()
+  "Resolve a role in a :box :color, and leave the other box keys alone."
+  (should (equal (colour--attributes '(:box (:line-width 2 :color red))
+                                     '((red "#ff0000")))
+                 '(:box (:line-width 2 :color "#ff0000"))))
+  (should (equal (colour--attributes '(:box t) nil) '(:box t))))
+
 (ert-deftest colour-surface-policy ()
   "Keep file and non-file buffers black and the mode line lighter."
   (let* ((roles (colour-resolved-roles))
