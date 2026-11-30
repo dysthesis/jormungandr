@@ -56,7 +56,7 @@ as the mode line instead, so a clean buffer has none.
 
 #+begin_src emacs-lisp
 (use-package +ui :demand t
-  :functions (+ui-buffer-status))
+  :functions (+ui-buffer-status +ui-icons-dim))
 (defvar marginalia-separator)
 (defun +complete-buffer-status (buffer)
   "Return BUFFER's unusual-state marks, size and mode for Marginalia."
@@ -70,6 +70,19 @@ as the mode line instead, so a clean buffer has none.
 
 (with-eval-after-load 'marginalia
   (advice-add 'marginalia--buffer-status :override #'+complete-buffer-status))
+#+end_src
+
+Show =+ui='s dim file-type icons before file and buffer candidates. An
+icon helps only when it differs from row to row; in a list of commands,
+faces or themes every row has the same icon. Turn the mode on after
+Marginalia: its advice must wrap Marginalia's, or no icons appear.
+
+#+begin_src emacs-lisp
+(use-package nerd-icons-completion :defer t)
+(+set nerd-icons-completion-category-icons nil
+      nerd-icons-completion-mode t)
+(with-eval-after-load 'nerd-icons-completion
+  (advice-add 'nerd-icons-completion-get-icon :filter-return #'+ui-icons-dim))
 #+end_src
 
 Use =M-DEL= to delete a directory component when completing a file name.
