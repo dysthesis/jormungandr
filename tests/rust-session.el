@@ -139,6 +139,15 @@
                              (mapcar #'substring-no-properties
                                      (seq-take corfu--candidates 4))))))))
 
+;; SPC S asks the server for workspace symbols across crates.
+(setq session-scripts
+      (append session-scripts
+              (list (list (rust-session--file "demo/src/main.rs")
+                          "g g SPC S | d e s c r i b | <return> |"
+                          :check (lambda ()
+                                   (and (equal (file-name-nondirectory buffer-file-name) "lib.rs")
+                                        (looking-at "describe")))))))
+
 ;; Typing helpers: `<' closes in a type, `>' steps over it, and RET
 ;; continues a line comment.
 (setq session-scripts
