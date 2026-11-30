@@ -16,6 +16,13 @@ partial completion instead.
       completion-category-overrides '((file (styles basic partial-completion))))
 #+end_src
 
+The candidate count is secondary to the prompt and the input, so it
+uses the dim colour, not the prompt's accent.
+
+#+begin_src emacs-lisp
+(+set vertico-count-format (cons (propertize "%-6s " 'face 'shadow) "%s/%s"))
+#+end_src
+
 Use =M-DEL= to delete a directory component when completing a file name.
 
 #+begin_src emacs-lisp
