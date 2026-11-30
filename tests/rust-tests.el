@@ -138,6 +138,21 @@ The check has no rust-analyzer, so the real start fails."
       (kill-buffer (rust-tests--visit (expand-file-name "src/lib.rs" crate)))
       (should-not queued))))
 
+(ert-deftest rust-hover-echo ()
+  "The echo area gets the signature block, not the module path."
+  (should (equal (+rust-hover-echo
+                  "ide_model::counter::Counter\n\npub fn add(&mut self, amount: u32)")
+                 "pub fn add(&mut self, amount: u32)"))
+  (should (equal (+rust-hover-echo
+                  "ide_model::counter::Counter\n\nimpl Default for Counter\npub fn default() -> Self\n\n---\n\nDocs.")
+                 "impl Default for Counter\npub fn default() -> Self"))
+  (should (equal (+rust-hover-echo "let mut counter: Counter\n\n\nsize = 4, align = 0x4")
+                 "let mut counter: Counter"))
+  (should (equal (+rust-hover-echo "ide_model") "ide_model"))
+  (let ((hidden (concat (propertize "```rust\n" 'invisible t)
+                        "ide_model\n\nfn f()")))
+    (should (equal (+rust-hover-echo hidden) "fn f()"))))
+
 (ert-deftest rust-eglot-policy ()
   "Shared Eglot settings keep Tree-sitter faces, the index and fast keys."
   (require 'eglot)
