@@ -77,13 +77,13 @@ Use =C-j= and =C-k= to move down and up in Vertico, not to switch splits. The ar
 | =SPC d= | Pick a Flymake diagnostic in the buffer      |
 | =SPC g= | Show version-control changes                 |
 | =SPC s= | Pick a symbol in the buffer                  |
-| =SPC S= | Pick a symbol from open buffers in the project |
+| =SPC S= | Pick a symbol in the workspace (language server), else in open buffers |
 | =SPC r= | Find references with the active Xref backend |
 | =SPC a= | Pick a language-server code action (quick fix) at point or in the region |
 
 These use Emacs commands, not Neovim plugins. For example, =SPC g= opens
 a diff rather than a hunk picker, and =SPC S= does not query a language
-server for workspace symbols. =SPC a= offers the server's fixes and
+server for workspace symbols unless the buffer has one. =SPC a= offers the server's fixes and
 refactorings in the completion picker, preferred fix first. Outside an Eglot buffer it reports that there
 is no connection. No pinned-buffer or local-leader
 bindings are installed.
@@ -92,6 +92,21 @@ bindings are installed.
 (use-package +complete :demand t)
 (use-package consult :defer t)
 (use-package eglot :ensure nil :defer t :commands eglot-code-actions)
+(defvar eglot--managed-mode)
+(declare-function eglot-server-capable "eglot")
+
+(defun +evil-find-symbol ()
+  "Pick a symbol in the workspace.
+In a buffer that a language server manages, ask the server: each
+input queries =workspace/symbol=, and the result jumps through Xref.
+Elsewhere, pick from the symbols of open project buffers."
+  (interactive)
+  (if (and (bound-and-true-p eglot--managed-mode)
+           (eglot-server-capable :workspaceSymbolProvider))
+      (let ((xref-prompt-for-identifier t))
+        (call-interactively #'xref-find-definitions))
+    (call-interactively #'consult-imenu-multi)))
+
 (defun +evil-find-file ()
   "Find a project file, or any file when outside a project."
   (interactive)
@@ -105,7 +120,7 @@ bindings are installed.
  "SPC d" #'consult-flymake
  "SPC g" #'vc-diff
  "SPC s" #'consult-imenu
- "SPC S" #'consult-imenu-multi
+ "SPC S" #'+evil-find-symbol
  "SPC r" #'xref-find-references
  "SPC a" #'eglot-code-actions)
 

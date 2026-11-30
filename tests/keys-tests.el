@@ -18,6 +18,7 @@
     (should (eq (key-binding (kbd "<tab>")) #'evil-jump-forward))
     (should (eq (key-binding (kbd "<backtab>")) #'evil-jump-backward))
     (should (eq (key-binding (kbd "SPC a")) #'eglot-code-actions))
+    (should (eq (key-binding (kbd "SPC S")) #'+evil-find-symbol))
     (evil-visual-state)
     (should (eq (key-binding (kbd "SPC s")) #'consult-imenu))
     (should (eq (key-binding (kbd "SPC a")) #'eglot-code-actions))
@@ -56,6 +57,16 @@
         (should (eq (selected-window) top))
         (call-interactively (key-binding (kbd "M-j")))
         (should (= (window-total-height top) height))))))
+
+(ert-deftest keys-find-symbol-without-server ()
+  "Without a language server, SPC S picks from open buffers."
+  (with-temp-buffer
+    (emacs-lisp-mode)
+    (let (called)
+      (cl-letf (((symbol-function 'consult-imenu-multi)
+                 (lambda () (interactive) (setq called 'imenu))))
+        (+evil-find-symbol))
+      (should (eq called 'imenu)))))
 
 (ert-deftest keys-evil-jumps-persist ()
   "Savehist saves Evil's jump list, even before a history file exists."
