@@ -25,6 +25,16 @@ init so that it does not resume collection while modules load.
 (add-hook 'after-init-hook #'+base-enable-gcmh)
 #+end_src
 
+* Latency
+
+Report each command that keeps you waiting over 100 ms, including the
+redisplay that follows it. =M-x latency-report= lists the slowest.
+
+#+begin_src emacs-lisp
+(+set latency-warn t
+      latency-mode t)
+#+end_src
+
 * Files
 
 Revert unmodified buffers when their files change on disk. Prefer file
