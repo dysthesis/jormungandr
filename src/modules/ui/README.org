@@ -57,7 +57,12 @@ leave the existing font in place if a family is missing.
 
 * Display
 
+Add one pixel between lines on graphical displays to match the terminal's
+row spacing. Keep the existing monospace character width.
+
 #+begin_src emacs-lisp
+(setq-default line-spacing 1)
+
 (+set inhibit-startup-screen t
       initial-major-mode 'fundamental-mode
       use-short-answers t
@@ -80,12 +85,18 @@ Modus faces can use a named colour such as =red-warmer= directly, or
 refer to a mapping such as =keyword=. Override both. Types, calls and
 built-ins use the default foreground.
 
+Set comment italics explicitly: Modus can skip them if the startup
+font lacks italics, before Emacs selects Iosevka.
+
 Reload =modus-vivendi= when roles change. With no roles set, use the
 theme's own palette. Reapply the fonts because the reload resets face
 attributes.
 
 #+begin_src emacs-lisp
 (require 'colour)
+
+(dolist (face '(font-lock-comment-face font-lock-comment-delimiter-face))
+  (face-spec-set face '((t :slant italic))))
 
 (defconst +ui-modus-roles
   (append
