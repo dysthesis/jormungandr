@@ -139,12 +139,25 @@
                              (mapcar #'substring-no-properties
                                      (seq-take corfu--candidates 4))))))))
 
+;; Typing helpers: `<' closes in a type, `>' steps over it, and RET
+;; continues a line comment.
+(setq session-scripts
+      (append session-scripts
+              (list (list (rust-session--file "model/src/lib.rs")
+                          "G o / / SPC n o t e <return> x <escape> o l e t SPC v : SPC V e c < u 3 2 > SPC = SPC V e c : : n e w ( ) ; <escape>"
+                          :check (lambda ()
+                                   (save-excursion
+                                     (goto-char (point-max))
+                                     (and (re-search-backward "^// note\n// x$" nil t)
+                                          (re-search-forward "^let v: Vec<u32> = Vec::new();$" nil t))))))))
+
 ;; Typing `counter.' opens the popup by itself.  rust-analyzer ranks the
 ;; inherent methods first, and RET inserts the selected candidate.
 (setq session-scripts
       (append session-scripts
               (list (list (rust-session--file "demo/src/main.rs")
                           "g g / a d d ( <return> o c o u n t e r . | <return> <escape>"
+                          :ready (lambda () (setq rust-session--popup nil) t)
                           :check (lambda ()
                                    (and (equal (sort (seq-take rust-session--popup 2) #'string<)
                                                '("add" "value"))

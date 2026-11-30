@@ -182,6 +182,60 @@ The check has no rust-analyzer, so the real start fails."
       (should (equal (plist-get (cdr (nth 1 reports)) :region)
                      (cons (point-min) (point-min)))))))
 
+(defun rust-tests--type (text)
+  "Insert TEXT one character at a time, as typing does."
+  (dolist (char (string-to-list text))
+    (if (eq char ?\n)
+        (newline nil t)
+      (let ((last-command-event char))
+        (self-insert-command 1)))))
+
+(defmacro rust-tests--typing (before keys after)
+  "Check that typing KEYS at the end of BEFORE gives AFTER, with | at point.
+A closing brace follows BEFORE when it opens a block, so Tree-sitter
+indents as in real code."
+  `(with-temp-buffer
+     (rust-ts-mode)
+     (insert ,before)
+     (save-excursion (when (string-suffix-p "{\n    " ,before) (insert "\n}\n")))
+     (rust-tests--type ,keys)
+     (insert "|")
+     (should (equal (buffer-substring-no-properties
+                     (line-beginning-position (- 1 (cl-count ?\n ,keys)))
+                     (line-end-position))
+                    ,after))))
+
+(ert-deftest rust-typing-angle-brackets ()
+  "`<' closes where a generic list is likely, and `>' steps over it."
+  (rust-tests--typing "fn f() {\n    let v: " "Vec<" "    let v: Vec<|>")
+  (rust-tests--typing "fn f() {\n    let v: " "Vec<u32>" "    let v: Vec<u32>|")
+  (rust-tests--typing "fn f() {\n    " "iter.collect::<" "    iter.collect::<|>")
+  (rust-tests--typing "" "impl<" "impl<|>")
+  (rust-tests--typing "" "fn map<" "fn map<|>")
+  (rust-tests--typing "" "struct Wrap<" "struct Wrap<|>")
+  (rust-tests--typing "fn f() {\n    " "T<" "    T<|>")
+  ;; Comparisons, constants and strings stay as typed.
+  (rust-tests--typing "fn f() {\n    " "if a <" "    if a <|")
+  (rust-tests--typing "fn f() {\n    " "if count<" "    if count<|")
+  (rust-tests--typing "fn f() {\n    " "x < MAX<" "    x < MAX<|")
+  (rust-tests--typing "fn f() {\n    " "\"Vec<" "    \"Vec<|")
+  ;; An existing closing bracket is not doubled.
+  (with-temp-buffer
+    (rust-ts-mode)
+    (insert "fn f(v: Vec>) {}")
+    (goto-char 12)
+    (rust-tests--type "<")
+    (should (equal (buffer-string) "fn f(v: Vec<>) {}"))))
+
+(ert-deftest rust-typing-comment-continuation ()
+  "RET at the end of a line comment continues it; an empty one ends it."
+  (rust-tests--typing "fn f() {\n    " "// note\nmore" "    // note\n    // more|")
+  (rust-tests--typing "" "/// Docs\n" "/// Docs\n/// |")
+  (rust-tests--typing "" "//! Crate\n" "//! Crate\n//! |")
+  (rust-tests--typing "" "//\n" "//\n|")
+  (rust-tests--typing "fn f() {\n    " "let x = 1; // note\n" "    let x = 1; // note\n    |")
+  (rust-tests--typing "" "let s = \"// no\n" "let s = \"// no\n|"))
+
 (ert-deftest rust-eglot-policy ()
   "Shared Eglot settings keep Tree-sitter faces, the index and fast keys."
   (require 'eglot)
