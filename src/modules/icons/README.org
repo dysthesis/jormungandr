@@ -21,6 +21,10 @@ collapses with pixel-wise layout, so use a plain space.
 (use-package nerd-icons-dired :defer t)
 (use-package nerd-icons-completion :defer t)
 
+;; An icon helps only when it differs from row to row. In a list of
+;; commands, faces or themes every row has the same icon.
+(+set nerd-icons-completion-category-icons nil)
+
 (+set nerd-icons-font-family "Symbols Nerd Font Mono"
       nerd-icons-color-icons nil
       nerd-icons-dired-infix-string " "
