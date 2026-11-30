@@ -2,58 +2,43 @@
 
 ;;; Commentary:
 
-;; Policy and mechanism are kept apart.
+;; `+palette' supplies named colours and assigns them to roles.
+;; Register package faces with `colour-add-faces', and attach language
+;; queries with `colour-treesit-add'.  A theme bridge such as `+ui' maps
+;; roles to theme entries and reloads the theme on `colour-update-hook'.
 ;;
-;; Policy says which colours to use.  `colour-palette' names the
-;; colours, and `colour-roles' says which colour each role is.  A
-;; module such as `+palette' sets both, and nothing else.
+;; Surface and text roles:
+;;   bg, fg                         Main background and text
+;;   bg-alt                         Non-file buffers
+;;   bg-dim, fg-dim                  Subdued surfaces and secondary text
+;;   fg-faint, fg-active             Inactive and active line numbers
+;;   bg-active, bg-inactive          Active controls and inactive surfaces
+;;   bg-hl, bg-selection             Current line and selected candidate
+;;   bg-region, fg-region            Region
+;;   border, cursor, accent          Borders, cursor, prompts and links
+;;   match, heading                  Completion matches and headings
+;;   bg-mode-line, fg-mode-line      Selected window's mode line
+;;   bg-mode-line-inactive, fg-mode-line-inactive
+;;                                   Other windows' mode lines
+;;   bg-search, fg-search            Current search match
+;;   bg-search-lazy                   Other search matches
 ;;
-;; Mechanism says where each role goes.  It does not name colours:
+;; Semantic roles:
+;;   error, warning, info            Diagnostics
+;;   added, changed, removed         Diffs
+;;   definition, binding             Names introduced by definitions or bindings
+;;   constant, string                Literals
+;;   comment, comment-dim            Comments and the hashbang line
+;;   punctuation                     Operators and delimiters
+;;   control-structure               Branches, loops and handlers
+;;   control-transfer                Return, break and raise
 ;;
-;; - `colour-faces' puts roles into faces.  It starts with one face for
-;;   each class of code (definitions, bindings, control flow ...); a
-;;   module adds the faces of a package with `colour-add-faces'.
-;; - `colour-treesit-add' puts tree-sitter nodes into those faces, for
-;;   one language at a time.
-;; - A theme bridge puts roles into a theme; `+ui' does this for Modus.
-;;   A bridge runs from `colour-update-hook', so it sees each change.
+;; The hue roles (red, orange, yellow, green, blue, magenta, cyan)
+;; are for uses without a semantic role, such as terminal colours.
 ;;
-;; The roles, which mechanism uses and policy must give:
-;;
-;;   bg fg                      main background and text
-;;   bg-alt                     buffers that do not visit a file
-;;   bg-dim fg-dim              popups and headers; secondary text
-;;   fg-faint fg-active         line numbers; text that is active
-;;   bg-active bg-inactive      buttons, hover; inactive areas
-;;   bg-hl bg-selection         current line; selected candidate
-;;   bg-region fg-region        the region
-;;   border cursor accent       borders; the cursor; prompts, links
-;;   match heading              completion matches; headings
-;;   bg-mode-line fg-mode-line  the mode line, and the same with
-;;   bg-mode-line-inactive      -inactive for other windows
-;;   fg-mode-line-inactive
-;;   bg-search fg-search        the current search match
-;;   bg-search-lazy             the other search matches
-;;   error warning info         diagnostics
-;;   added changed removed      diffs
-;;   red orange yellow green    hues, for what has no role of its
-;;   blue magenta cyan          own (terminals, calendars ...)
-;;
-;;   definition binding         global definitions; local names
-;;   constant string            literals
-;;   comment comment-dim        comments; the hashbang line
-;;   punctuation                operators and delimiters
-;;   control-structure          if, loops, exception handlers
-;;   control-transfer           return, break, raise
-;;
-;; A colour table is a list of (NAME VALUE).  A VALUE is one of:
-;;
-;;   "#7788aa"           a colour
-;;   unspecified         no colour; faces accept this symbol
-;;   NAME                the colour of NAME in the table below
-;;   (blend A B AMOUNT)  A mixed into B; AMOUNT 1 is A, 0 is B
-;;
-;; `colour-resolve' turns a table into one whose values are colours.
+;; A colour table contains (NAME VALUE) entries.  A value can be a
+;; colour string, the symbol `unspecified', a name in the base table,
+;; or (blend A B AMOUNT).  In a blend, 1 gives A and 0 gives B.
 
 ;;; Code:
 
@@ -67,9 +52,9 @@
 
 ;;;###autoload
 (defun colour-blend (a b amount)
-  "Return colour A mixed into colour B by AMOUNT, from 0 to 1.
-Each 8-bit channel is rounded to the nearest integer, as Neovim colour
-schemes usually do."
+  "Mix colours A and B.  AMOUNT is the fraction of A, from 0 to 1.
+Return a hex colour with each 8-bit RGB channel rounded to the
+nearest integer."
   (apply #'format "#%02x%02x%02x"
          (seq-mapn (lambda (x y)
                      (floor (+ (* (/ x 257.0) amount)
@@ -79,12 +64,12 @@ schemes usually do."
                    (colour--values b))))
 
 (defun colour--values (colour)
-  "Return the RGB values of COLOUR, or signal an error."
+  "Return 16-bit RGB values for COLOUR, or signal an error."
   (or (and (stringp colour) (color-values-from-color-spec colour))
       (error "Not a colour: %S" colour)))
 
 (defun colour--value (value base)
-  "Return VALUE as a colour, with names from the resolved table BASE."
+  "Resolve VALUE using the already resolved table BASE."
   (pcase value
     ((pred stringp) (colour--values value) value)
     ('unspecified value)
@@ -98,11 +83,9 @@ schemes usually do."
 
 ;;;###autoload
 (defun colour-resolve (table &optional base)
-  "Return TABLE with each value resolved to a colour.
-TABLE is a list of (NAME VALUE); see the commentary for VALUE.  A name
-in a VALUE is an entry of BASE, a table that is already resolved.
-Signal an error for a name that is not in BASE, a name that TABLE
-has twice, or a value that is not a colour."
+  "Resolve the values in TABLE using the optional resolved table BASE.
+Each entry is (NAME VALUE).  References are looked up only in BASE.
+Signal an error for duplicate names or invalid values."
   (let (seen)
     (mapcar (pcase-lambda (`(,name ,value))
               (when (memq name seen)
@@ -117,24 +100,24 @@ has twice, or a value that is not a colour."
 (defvar colour-roles)
 
 (defvar colour-update-hook nil
-  "Hook run after `colour-palette' or `colour-roles' changes.
-A theme bridge adds itself here; see `colour-resolved-roles'.")
+  "Hook run after applying face roles.
+Use it to refresh theme entries when the palette or roles change.")
 
 ;;;###autoload
 (defun colour-resolved-roles ()
-  "Return `colour-roles' with each role resolved to a colour."
+  "Resolve `colour-roles' against the resolved palette."
   (colour-resolve colour-roles (colour-resolve colour-palette)))
 
-;;;; Faces for classes of code
+;;;; Code faces
 
 (defface colour-base '((t))
-  "Code that has no class of its own."
+  "Code without a more specific face."
   :group 'colour)
 (defface colour-definition '((t :inherit font-lock-function-name-face))
-  "Names that a global definition introduces."
+  "Names introduced by global definitions."
   :group 'colour)
 (defface colour-binding '((t :inherit font-lock-variable-name-face))
-  "Names that a local binding introduces, such as parameters."
+  "Names introduced by local bindings, including parameters."
   :group 'colour)
 (defface colour-constant '((t :inherit font-lock-constant-face))
   "Constants: numbers, symbols, keywords and booleans."
@@ -152,10 +135,10 @@ A theme bridge adds itself here; see `colour-resolved-roles'.")
   "Operators and delimiters."
   :group 'colour)
 (defface colour-control-structure '((t :inherit font-lock-keyword-face))
-  "Keywords that shape control flow: branches, loops, handlers."
+  "Keywords that shape control flow, such as branches and loops."
   :group 'colour)
 (defface colour-control-transfer '((t :inherit font-lock-keyword-face))
-  "Keywords that transfer control: return, break, raise."
+  "Keywords that transfer control, such as return and break."
   :group 'colour)
 
 (defvar colour-faces
@@ -169,13 +152,13 @@ A theme bridge adds itself here; see `colour-resolved-roles'.")
     (colour-punctuation :foreground punctuation)
     (colour-control-structure :foreground control-structure :weight bold)
     (colour-control-transfer :foreground control-transfer))
-  "Where roles go, as a list of (FACE ATTRIBUTE VALUE...).
-The value of a colour attribute is a colour value whose names are
-roles; other values are as for `set-face-attribute'.  Add to this
-with `colour-add-faces'.")
+  "Face specifications of the form (FACE ATTRIBUTE VALUE ...).
+Resolve foreground, background and distant foreground values as
+colours.  Pass other attributes through unchanged.
+Register specifications with `colour-add-faces'.")
 
 (defun colour--attributes (attributes roles)
-  "Return ATTRIBUTES with the colours resolved from ROLES."
+  "Resolve the colour values in ATTRIBUTES against ROLES."
   (seq-mapcat (pcase-lambda (`(,attribute ,value))
                 (list attribute
                       (if (memq attribute '(:foreground :background
@@ -185,32 +168,32 @@ with `colour-add-faces'.")
               (seq-split attributes 2)))
 
 (defun colour--apply (specs roles)
-  "Put each of SPECS, entries as in `colour-faces', in place with ROLES."
+  "Apply face SPECS using resolved ROLES."
   (pcase-dolist (`(,face . ,attributes) specs)
     (face-spec-set face `((t ,@(colour--attributes attributes roles))))))
 
 (defun colour--update ()
-  "Put the roles in place, if there are roles."
+  "Apply the current roles to faces, then run `colour-update-hook'."
   (when colour-roles
     (colour--apply colour-faces (colour-resolved-roles))
     (run-hooks 'colour-update-hook)))
 
 ;;;###autoload
 (defun colour-add-faces (&rest specs)
-  "Add SPECS to `colour-faces', and put them in place if there are roles.
-Each of SPECS is (FACE ATTRIBUTE VALUE...), as in `colour-faces'."
+  "Register SPECS and apply them if roles are available.
+Each spec has the form (FACE ATTRIBUTE VALUE ...).
+A new spec replaces the existing spec for that face."
   (dolist (spec specs)
     (setf (alist-get (car spec) colour-faces) (cdr spec)))
   (when (bound-and-true-p colour-roles)
     (colour--apply specs (colour-resolved-roles))))
 
 (defvar colour--updating nil
-  "Non-nil while `colour--update' runs.
-A theme bridge loads a theme, and loading a theme sets the options
-again; this stops that from recurring.")
+  "Non-nil while the colour setter applies roles.
+Prevent a theme reload from triggering another update.")
 
 (defun colour--set (symbol value)
-  "Set SYMBOL to VALUE, then put the roles in place."
+  "Set the default value of SYMBOL to VALUE and refresh faces."
   (set-default-toplevel-value symbol value)
   (when (and (boundp 'colour-palette) (boundp 'colour-roles)
              (not colour--updating))
@@ -218,17 +201,16 @@ again; this stops that from recurring.")
       (colour--update))))
 
 (defcustom colour-palette nil
-  "The colours, as a colour table; see `colour-resolve'.
-A value can name only colours that come before it."
+  "Named colours used by `colour-roles'.
+This table has no base, so its values cannot refer to other names."
   :type '(repeat (list symbol sexp))
   :set #'colour--set
   :group 'colour)
 
 (defcustom colour-roles nil
-  "The colour of each role, as a colour table; see `colour-resolve'.
-Names in a value are entries of `colour-palette'.  The commentary of
-colour.el lists the roles.  When nil, mechanism leaves colours as
-they are."
+  "Colour values for roles, resolved against `colour-palette'.
+When nil, do not apply role colours.  See the commentary in
+colour.el for the role list."
   :type '(repeat (list symbol sexp))
   :set #'colour--set
   :set-after '(colour-palette)
@@ -237,21 +219,20 @@ they are."
 ;;;; Tree-sitter
 
 (defvar colour-treesit-queries nil
-  "Where code goes, for each language: a list of (LANGUAGE QUERY...).
-Each QUERY is a tree-sitter query for LANGUAGE, whose capture names
-are faces from `colour-faces'.")
+  "Tree-sitter queries grouped as (LANGUAGE QUERY ...).
+Use face names from `colour-faces' as capture names.")
 
 ;;;###autoload
 (defun colour-treesit-add (language &rest queries)
-  "Add QUERIES for LANGUAGE to `colour-treesit-queries'."
+  "Append QUERIES to the rules registered for LANGUAGE."
   (setf (alist-get language colour-treesit-queries)
         (append (alist-get language colour-treesit-queries) queries)))
 
 ;;;###autoload
 (defun colour-treesit-setup ()
-  "Add `colour-treesit-queries' to the font-lock rules of this buffer.
-The rules come after those of the major mode, and override them.
-For `after-change-major-mode-hook'."
+  "Add registered rules for the buffer's active Tree-sitter parsers.
+The rules can override the major mode's highlighting.
+For use in `after-change-major-mode-hook'."
   (when-let* (((bound-and-true-p treesit-font-lock-settings))
               (rules (mapcan
                       (pcase-lambda (`(,language . ,queries))
@@ -264,7 +245,7 @@ For `after-change-major-mode-hook'."
                                   queries)))
                       colour-treesit-queries)))
     (treesit-add-font-lock-rules (apply #'treesit-font-lock-rules rules))
-    ;; Level 1, so that every `treesit-font-lock-level' has it.
+    ;; Enable role faces at the lowest font-lock level.
     (let ((features treesit-font-lock-feature-list))
       (unless (memq 'colour (car features))
         (setq-local treesit-font-lock-feature-list

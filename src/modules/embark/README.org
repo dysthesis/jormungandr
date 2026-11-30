@@ -1,8 +1,9 @@
 #+title: Actions on minibuffer candidates
 #+needs: embark consult embark-consult +vertico
 
-An integration module: it needs both sides instead of one side asking
-whether the other is enabled.  Without it, =+vertico= is unchanged.
+Use =C-.= to act on a candidate and =C-c C-o= to export the candidate
+list. This module owns the Vertico bindings so Vertico can run without
+Embark.
 
 #+begin_src emacs-lisp
 (keymap-global-set "C-." #'embark-act)

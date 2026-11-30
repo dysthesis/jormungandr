@@ -5,38 +5,30 @@
 
 ;;; Commentary:
 
-;; `+set' is `setopt' plus provenance.  Each file owns a hidden Custom
-;; theme named after it (`+base.el' owns `+base'), so the core's own
-;; theme bookkeeping records which module set which option:
-;;
-;;   (get 'fill-column 'theme-value)  ;=> ((+base 80))
-;;
-;; The themes are never in `custom-enabled-themes', so theme switchers
-;; that disable every enabled theme leave them alone.
+;; `+set' records option ownership in a Custom theme named after the
+;; source file. For example, (get 'fill-column 'theme-value) can return
+;; ((+base 80)). The themes are not enabled, so switching display themes
+;; does not disable module settings.
 
 ;;; Code:
 
 ;;;###autoload
 (defmacro +set (&rest pairs)
-  "Set each OPTION to VALUE in PAIRS, like `setopt', owned by this file.
-PAIRS is OPTION VALUE...; each VALUE is evaluated in place.  The
-settings go to the Custom theme named after the file being compiled
-or loaded, or to the `user' theme when there is none (e.g. when
-evaluating interactively).  An option that is not yet defined is
-set when its `defcustom' runs.
+  "Set each OPTION to VALUE and record which file set it.
+Evaluate VALUE where the call runs.  Use the `user' theme if there
+is no source file.  If OPTION is not defined yet, Custom applies
+the setting when `defcustom' runs.
 
 \(fn [OPTION VALUE]...)"
   (unless (zerop (% (length pairs) 2))
     (signal 'wrong-number-of-arguments (list '+set (length pairs))))
   (let* ((file (macroexp-file-name))
          (theme (if file
-                    ;; An ;;;###autoload'ed call is copied into
-                    ;; FILE-autoloads.el; it still belongs to FILE.
+                    ;; Map copied autoload forms back to the source theme.
                     (intern (replace-regexp-in-string
                              "-autoloads\\'" "" (file-name-base file)))
                   'user)))
-    ;; Binding `custom--inhibit-theme-enable' applies the settings now,
-    ;; without enabling the theme; `use-package' :custom does the same.
+    ;; Apply settings now without enabling the theme.
     `(let ((custom--inhibit-theme-enable nil))
        (unless (custom-theme-p ',theme)
          (custom-declare-theme ',theme nil))

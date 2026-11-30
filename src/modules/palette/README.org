@@ -1,18 +1,12 @@
 #+title: Colour palette
 #+needs:
 
-This module is policy: which colours to use, and which colour each
-role is.  It says nothing about where a role goes; that is mechanism,
-in =colour.el= and the modules that use it.  To recolour Emacs, change
-this file and nothing else.
-
-The colours are those of [[https://github.com/dysthesis/minimal.nvim][minimal.nvim]]
-(dark), so Emacs looks like Neovim, on a pure black background.
-Surfaces are lighter greys, a step for each level: buffers that do not
-visit a file, then the current line and popups, then the mode line.
+Edit this file to recolour Emacs. The palette starts with
+[[https://github.com/dysthesis/minimal.nvim][minimal.nvim]]'s dark theme: black for the main background, with grey
+surfaces for highlights, popups and the mode line.
 
 * Colours
-The names of =minimal.nvim=, with its values.
+
 #+begin_src emacs-lisp
 ;;;###autoload
 (defconst +palette-colours
@@ -35,7 +29,7 @@ The names of =minimal.nvim=, with its values.
     (gray7   "#aaaaaa")
     (gray8   "#cccccc")
     (gray9   "#dddddd")
-    ;; The "special" colours of minimal.nvim that this palette uses.
+    ;; Additional colours from minimal.nvim.
     (dim     "#3a3a3a")
     (keyword "#666666")
     (param   "#8e8e8e")
@@ -44,13 +38,14 @@ The names of =minimal.nvim=, with its values.
     (surface1 "#0c0c0c")
     (surface2 "#151515")
     (surface3 "#222222"))
-  "The colours, as a colour table; see `colour-resolve'.")
+  "Named colours for `+palette-roles'.  See `colour-resolve'.")
 #+end_src
 
 * Roles
-Each role is one of the colours, or a blend of two.  =colour.el= lists
-the roles.  The comments give the =minimal.nvim= highlight group that
-the value comes from.
+
+See =src/lib/colour.el= for the role definitions. Inline comments name
+the corresponding =minimal.nvim= highlight groups.
+
 #+begin_src emacs-lisp
 ;;;###autoload
 (defconst +palette-roles
@@ -92,7 +87,6 @@ the value comes from.
     (blue                  blue)
     (magenta               blue)         ; ansi.magenta
     (cyan                  lack)         ; ansi.cyan
-    ;; Code: the seven classes of minimal.nvim, and plain text.
     (definition            lack)         ; @MinimalDefinition
     (binding               lack)         ; @MinimalBinding
     (constant              gray6)        ; Constant
@@ -102,7 +96,7 @@ the value comes from.
     (punctuation           gray6)        ; Delimiter
     (control-structure     keyword)      ; @MinimalControlStructure
     (control-transfer      orange))      ; @MinimalControlTransfer
-  "The colour of each role, as a colour table; see `colour-resolve'.")
+  "Role assignments resolved against `+palette-colours'.")
 #+end_src
 
 #+begin_src emacs-lisp
@@ -111,9 +105,11 @@ the value comes from.
       colour-roles +palette-roles)
 #+end_src
 
-* Frame
-The first frame exists before this module loads, so give it the
-colours of =bg= and =fg= now, or it flashes white.
+* First frame
+
+Set the initial colours in the autoload file to avoid a white flash
+before the theme loads.
+
 #+begin_src emacs-lisp
 ;;;###autoload
 (let ((colour (lambda (role)

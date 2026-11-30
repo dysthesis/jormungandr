@@ -1,10 +1,9 @@
 #+title: Vertical minibuffer completion
 #+needs: vertico orderless marginalia +complete
 
-[[https://github.com/minad/vertico][Vertico]] shows candidates in a
-vertical list, [[https://github.com/oantolin/orderless][Orderless]]
-matches space-separated parts in any order, and
-[[https://github.com/minad/marginalia][Marginalia]] annotates them.
+[[https://github.com/minad/vertico][Vertico]] displays candidates; [[https://github.com/minad/marginalia][Marginalia]] annotates them. [[https://github.com/oantolin/orderless][Orderless]]
+matches space-separated terms in any order. File names use basic and
+partial completion instead.
 
 #+begin_src emacs-lisp
 (require 'vertico)
@@ -15,7 +14,8 @@ matches space-separated parts in any order, and
       completion-category-overrides '((file (styles basic partial-completion))))
 #+end_src
 
-=M-DEL= deletes a whole directory of a file name.
+Use =M-DEL= to delete a directory component when completing a file name.
+
 #+begin_src emacs-lisp
 (keymap-set vertico-map "M-DEL" #'vertico-directory-delete-word)
 #+end_src
