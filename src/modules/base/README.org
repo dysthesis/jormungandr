@@ -78,8 +78,13 @@ Use =C-<arrow>= to move between windows. Split along the longer dimension.
 
 * Help
 
+which-key separates keys from commands with an arrow, not ASCII
+punctuation; the font has every glyph it needs.
+
 #+begin_src emacs-lisp
 
 (+set view-lossage-auto-refresh t
+      which-key-separator " → "
+      which-key-ellipsis "…"
       which-key-mode t)
 #+end_src
