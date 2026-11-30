@@ -5,6 +5,7 @@
   makeWrapper,
   runCommand,
   symlinkJoin,
+  parsePackagesFromUsePackage,
   fonts ? [],
 }: let
   epkgs = emacsPackagesFor emacs;
@@ -16,7 +17,7 @@
     turnCompilationWarningToError = true;
   };
 
-  discovered = import ./modules.nix {inherit lib;} ../src/modules;
+  discovered = import ./modules.nix {inherit lib parsePackagesFromUsePackage;} ../src/modules;
 
   module = {
     name,

@@ -1,5 +1,8 @@
 # Discover modules and derive dependencies without building Emacs.
-{lib}: root: let
+{
+  lib,
+  parsePackagesFromUsePackage,
+}: root: let
   keyword = key: text:
     lib.concatMap
     (line: let
@@ -32,7 +35,12 @@
   }: let
     text = builtins.readFile (dir + "/README.org");
     enable = map lib.toLower (keyword "enable" text);
-    needs = keyword "needs" text;
+    needs = lib.unique (lib.filter (package: package != "use-package") (parsePackagesFromUsePackage {
+      configText = text;
+      isOrgModeFile = true;
+      alwaysTangle = true;
+      alwaysEnsure = true;
+    }));
   in {
     inherit name dir needs;
     enabled =

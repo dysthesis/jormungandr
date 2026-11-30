@@ -1,2 +1,4 @@
 #+title: Consumer
-#+needs: +missing
+#+begin_src emacs-lisp
+(use-package +missing :demand t)
+#+end_src

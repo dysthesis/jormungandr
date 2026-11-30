@@ -1,5 +1,4 @@
 #+title: Faces for non-file buffers
-#+needs: solaire-mode
 
 [[https://github.com/hlissner/emacs-solaire-mode][Solaire]] remaps faces in buffers that do not visit files. Those faces
 use =bg-alt=, which currently matches the main background.
@@ -21,7 +20,7 @@ colours come from the palette instead of the theme.
 
 #+begin_src emacs-lisp
 (+set solaire-mode-supported-themes :all)
-(require 'solaire-mode)
+(use-package solaire-mode :demand t)
 #+end_src
 
 Emacs 31's Modus themes lack the =theme-feature= metadata Solaire

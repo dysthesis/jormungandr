@@ -1,12 +1,14 @@
 #+title: Vertical minibuffer completion
-#+needs: vertico orderless marginalia +complete
 
 [[https://github.com/minad/vertico][Vertico]] displays candidates; [[https://github.com/minad/marginalia][Marginalia]] annotates them. [[https://github.com/oantolin/orderless][Orderless]]
 matches space-separated terms in any order. File names use basic and
 partial completion instead.
 
 #+begin_src emacs-lisp
-(require 'vertico)
+(use-package +complete :demand t)
+(use-package vertico :demand t)
+(use-package orderless :defer t)
+(use-package marginalia :defer t)
 (+set vertico-mode t
       vertico-cycle t
       marginalia-mode t

@@ -30,10 +30,27 @@ also searches grouping directories without a =README.org=.
 - Forms marked with =;;;###autoload= set frame parameters before the
   first frame opens.
 
-Declare packages and module dependencies in =#+needs:=. Prefix module
-names with =+=. For example, =lang/rust/= declares =+lang= in =#+needs:=.
-The generated package records these dependencies in =Package-Requires=
-and loads module dependencies before its own configuration.
+Declare packages in =use-package= forms in the module's Org source,
+not in Nix or =#+needs:=. Nix uses emacs-overlay's Lisp and Org parser
+with =alwaysEnsure= and =alwaysTangle= enabled to derive dependencies.
+Comments, strings and blocks with =:tangle no= do not add packages.
+Use =:ensure nil= for built-in libraries, =:ensure PACKAGE= when the
+library and package names differ, and =:disabled t= to omit a declaration.
+Nix installs the dependencies; Emacs does not download packages.
+Use =:defer t= to keep an autoloaded package off the startup path.
+
+Declare module dependencies with the =+= prefix and =:demand t= to load
+them before their caller. For example, =lang/rust/= contains:
+
+#+begin_src emacs-lisp :tangle no
+(use-package +lang :demand t)
+#+end_src
+
+Only packages we provide ourselves, such as =plus= and the generated
+modules, have Nix build definitions as well as =use-package= declarations.
+Packages available in nixpkgs, emacs-overlay or MELPA/ELPA must not have
+duplicate package lists in Nix. Fonts and Tree-sitter grammar builds are
+separate from Lisp package declarations.
 
 Put optional integrations in a separate module that depends on both
 sides. For example, =+embark= adds bindings to =+vertico= without making
@@ -50,7 +67,7 @@ compiles against its dependencies with warnings treated as errors.
 to reason about as it grows:
 
 - Discovery :: Nix fixtures check recursive discovery, hard disables, unique
-  names and dependency extraction.
+  names and dependency extraction. ERT checks tangling and package metadata.
 - Startup :: no errors or warnings, and every installed module loads.
 - Ownership :: every changed user option has one owner that set it with
   =+set=, and its value still matches. A =setq= on an option fails. List
@@ -61,7 +78,7 @@ to reason about as it grows:
 - Load order :: =tests/behaviour.el= records what a user can observe
   (options, faces, keys in each Evil state, highlighting of sample code)
   after loading modules forwards and backwards. The two must match. If
-  a module depends on another, declare it in =#+needs:=.
+  a module depends on another, declare it with =(use-package +NAME :demand t)=.
 - Responsiveness :: every function on a per-command or per-redisplay
   hook must be in =check-per-command-functions=, and no timer may repeat
   more often than once a second.

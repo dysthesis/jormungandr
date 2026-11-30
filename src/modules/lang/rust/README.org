@@ -1,6 +1,5 @@
 #+title: Rust
 #+grammars: rust
-#+needs: +lang
 
 * Syntax highlighting
 
@@ -9,6 +8,7 @@ control transfers such as =return=. The =colour-definition= face
 highlights the type in =impl Foo= as well as the name in =struct Foo=.
 
 #+begin_src emacs-lisp
+(use-package +lang :demand t)
 (colour-treesit-add
  'rust
  '((struct_item name: (type_identifier) @colour-definition)

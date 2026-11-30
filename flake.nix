@@ -4,6 +4,10 @@
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs";
     flake-parts.url = "github:hercules-ci/flake-parts";
+    emacs-overlay = {
+      url = "github:nix-community/emacs-overlay";
+      flake = false;
+    };
     iosevka-cadmus = {
       # Match Laplace's Cadmus source revision.
       url = "github:dysthesis/iosevka-cadmus/6a1a3212cb5dce2ab0c48c8192ac3e3e2a5cd2b8";
@@ -25,13 +29,16 @@
         self',
         system,
         ...
-      }: {
+      }: let
+        inherit (pkgs.callPackage (inputs.emacs-overlay + "/parse.nix") {}) parsePackagesFromUsePackage;
+      in {
         packages.default = pkgs.callPackage ./nix {
           emacs = pkgs.emacs-pgtk;
           fonts = [
             inputs.iosevka-cadmus.packages.${system}.iosevka-cadmus-emacs-nerd-font
             pkgs.atkinson-hyperlegible-next
           ];
+          inherit parsePackagesFromUsePackage;
         };
 
         checks = let
@@ -44,8 +51,16 @@
               touch $out
             '';
         in {
-          modules = assert import ./tests/modules.nix {inherit (pkgs) lib;};
+          modules = assert import ./tests/modules.nix {
+            inherit (pkgs) lib;
+            inherit parsePackagesFromUsePackage;
+          };
             pkgs.runCommand "jormungandr-modules-check" {} "touch $out";
+          tangle = pkgs.runCommand "jormungandr-tangle-check" {nativeBuildInputs = [pkgs.emacs-pgtk];} ''
+            export HOME=$TMPDIR TANGLE_SCRIPT=${./nix/tangle.el}
+            emacs -Q --batch -l ${./tests/tangle-tests.el} -f ert-run-tests-batch-and-exit
+            touch $out
+          '';
           default = pkgs.runCommand "jormungandr-check" {} ''
             export HOME=$TMPDIR XDG_STATE_HOME=$TMPDIR/state
             ${emacs} --fg-daemon=check -l ${./tests/check.el}

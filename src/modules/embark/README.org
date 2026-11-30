@@ -1,5 +1,4 @@
 #+title: Actions on minibuffer candidates
-#+needs: embark consult embark-consult +vertico
 
 Use =C-.= to act on a candidate and =C-c C-o= to export the candidate
 list. This module owns the Vertico bindings so Vertico can run without
@@ -8,6 +7,10 @@ precedence, so =C-.= acts on candidates in Insert state and the
 minibuffer.
 
 #+begin_src emacs-lisp
+(use-package +vertico :demand t)
+(use-package embark :defer t)
+(use-package consult :defer t)
+(use-package embark-consult :after (embark consult) :demand t)
 (+bind global-map
   "C-." #'embark-act
   "C-x b" #'consult-buffer

@@ -1,5 +1,4 @@
 #+title: Space leader and picker keys
-#+needs: +evil +vertico consult
 
 Use =SPC= as the Normal and Visual state leader, as in Poincare.
 Use =C-j= and =C-k= to move down and up in Vertico, not to switch splits. The arrow keys still work in tmux.
@@ -22,6 +21,9 @@ server for workspace symbols. No pinned-buffer or local-leader
 bindings are installed.
 
 #+begin_src emacs-lisp
+(use-package +evil :demand t)
+(use-package +vertico :demand t)
+(use-package consult :defer t)
 (defun +evil-pickers-find-file ()
   "Find a project file, or any file when outside a project."
   (interactive)

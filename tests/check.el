@@ -259,7 +259,10 @@ when both load; no symbol in `+embark' names it.")
       (goto-char (point-min))
       (cl-labels ((walk (form)
                     (cond ((symbolp form) (puthash form t symbols))
-                          ((consp form) (walk (car form)) (walk (cdr form)))
+                          ((eq (car-safe form) 'use-package)
+                       ;; A declaration alone is not evidence of use.
+                       (walk (cddr form)))
+                      ((consp form) (walk (car form)) (walk (cdr form)))
                           ((vectorp form) (seq-doseq (x form) (walk x))))))
         (condition-case nil
             (while t (walk (read (current-buffer))))
@@ -267,7 +270,7 @@ when both load; no symbol in `+embark' names it.")
     symbols))
 
 (defun check--unused-needs ()
-  "Report packages in a module's `#+needs:' that its code never names.
+  "Report packages in a module's package requirements that its code never names.
 A package counts as used if the module mentions its feature or a
 symbol with its prefix.  This is a heuristic."
   (require 'lisp-mnt)

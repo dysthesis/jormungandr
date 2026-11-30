@@ -1,5 +1,4 @@
 #+title: Built-in completion
-#+needs:
 
 These settings apply to minibuffer and in-buffer completion, regardless
 of which interface displays the candidates.

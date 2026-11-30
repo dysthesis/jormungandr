@@ -1,5 +1,4 @@
 #+title: Colour palette
-#+needs:
 
 Edit this file to recolour Emacs. The palette starts with
 [[https://github.com/dysthesis/minimal.nvim][minimal.nvim]]'s dark theme: black for the main background, with grey

@@ -1,5 +1,4 @@
 #+title: Vim editing and split keys
-#+needs: evil
 
 Enable Evil in editing buffers. Keep Emacs undo and redo, and use Evil's
 Ex search with smart case (an uppercase letter makes a pattern case-sensitive).
@@ -16,7 +15,9 @@ neither happens. Run savehist's hook again so that Evil registers in
 every load order.
 
 #+begin_src emacs-lisp
-(require 'evil)
+(use-package evil
+  :demand t
+  :functions (evil-jump-forward evil-jump-backward))
 (+set which-key-allow-evil-operators t)
 (with-eval-after-load 'savehist
   (when savehist-mode

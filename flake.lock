@@ -1,5 +1,21 @@
 {
   "nodes": {
+    "emacs-overlay": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1795973570,
+        "narHash": "sha256-ZtAEYU7FvmLqgo9MVKX5rh5I24gU4lzq2y4GNyuQEYE=",
+        "owner": "nix-community",
+        "repo": "emacs-overlay",
+        "rev": "5e865238c0cea07664f89d573ac5ee0ca9a1a898",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nix-community",
+        "repo": "emacs-overlay",
+        "type": "github"
+      }
+    },
     "flake-parts": {
       "inputs": {
         "nixpkgs-lib": "nixpkgs-lib"
@@ -74,6 +90,7 @@
     },
     "root": {
       "inputs": {
+        "emacs-overlay": "emacs-overlay",
         "flake-parts": "flake-parts",
         "iosevka-cadmus": "iosevka-cadmus",
         "nixpkgs": "nixpkgs"
