@@ -126,7 +126,8 @@ font lacks italics, before Emacs selects Iosevka. Docstrings in code
 explain, so they look like comments. Modus also uses its docstring
 colour for annotations and descriptions; those stay secondary.
 Fringe marks such as buffer boundaries and wrap arrows are secondary
-too, so they use the line-number colour, not the text colour.
+too, so they use the line-number colour, not the text colour. An Org
+checkbox is not a warning; its glyph shows its state.
 
 Reload =modus-vivendi= when roles change. With no roles set, use the
 theme's own palette. Reapply the fonts because the reload resets face
@@ -140,7 +141,8 @@ so the theme loads once.
                 font-lock-doc-face))
   (face-spec-set face '((t :slant italic))))
 (colour-add-faces '(font-lock-doc-face :foreground comment :slant italic)
-                  '(fringe :foreground fg-faint))
+                  '(fringe :foreground fg-faint)
+                  '(org-checkbox :foreground fg-dim))
 
 (defconst +ui-modus-roles
   (append
