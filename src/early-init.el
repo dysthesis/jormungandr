@@ -20,8 +20,10 @@
       '(abbrev-file-name
         auto-save-list-file-prefix
         custom-theme-directory
-        package-quickstart-file
         package-user-dir))
+;; Nix generates the quickstart file next to this one.
+(setq package-quickstart-file
+      (expand-file-name "package-quickstart.el" (file-name-directory load-file-name)))
 (when (native-comp-available-p)
   (startup-redirect-eln-cache "eln-cache"))
 

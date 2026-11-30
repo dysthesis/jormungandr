@@ -89,13 +89,19 @@
 
   mods = lib.listToAttrs (map (m: lib.nameValuePair m.name (module m)) found);
 
+  # The Emacs wrapper adds package fonts to its Fontconfig search path.
+  withModules = epkgs.withPackages (_: map (m: mods.${m}) modules ++ fonts);
+
+  # Precompute package activation. Without this file, activating the ELPA
+  # Flymake that replaces the built-in one loads package.el and its
+  # dependencies on every start.
   init = runCommand "jormungandr-init" {} ''
     install -Dm444 ${../src/early-init.el} $out/early-init.el
     install -Dm444 ${../src/init.el} $out/init.el
+    HOME=$TMPDIR ${withModules}/bin/emacs -Q --batch \
+      --eval "(setq package-quickstart-file \"$out/package-quickstart.el\")" \
+      -l package -f package-quickstart-refresh
   '';
-
-  # The Emacs wrapper adds package fonts to its Fontconfig search path.
-  withModules = epkgs.withPackages (_: map (m: mods.${m}) modules ++ fonts);
 in
   symlinkJoin {
     name = "jormungandr-${emacs.version}";
