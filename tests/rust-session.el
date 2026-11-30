@@ -124,7 +124,39 @@
          :check (lambda ()
                   (let ((names (rust-session--completions)))
                     (and (member "add" names) (member "value" names))))))
+
   "Rust scripts that need a live server.")
+
+(defvar rust-session--popup nil
+  "Candidates of the first completion popup shown, in display order.")
+(with-eval-after-load 'corfu
+  (advice-add 'corfu--exhibit :after
+              (lambda (&rest _)
+                (unless rust-session--popup
+                  (setq rust-session--popup
+                        (and (bound-and-true-p corfu--frame)
+                             (frame-visible-p corfu--frame)
+                             (mapcar #'substring-no-properties
+                                     (seq-take corfu--candidates 4))))))))
+
+;; Typing `counter.' opens the popup by itself.  rust-analyzer ranks the
+;; inherent methods first, and RET inserts the selected candidate.
+(setq session-scripts
+      (append session-scripts
+              (list (list (rust-session--file "demo/src/main.rs")
+                          "g g / a d d ( <return> o c o u n t e r . | <return> <escape>"
+                          :check (lambda ()
+                                   (and (equal (sort (seq-take rust-session--popup 2) #'string<)
+                                               '("add" "value"))
+                                        (not (frame-visible-p corfu--frame))
+                                        (save-excursion
+                                          (goto-char (point-min))
+                                          ;; The new line, not the existing call.
+                                          (forward-line 5)
+                                          (looking-at-p
+                                           (concat "[ \t]*counter\\."
+                                                   (regexp-quote (car rust-session--popup))
+                                                   "$")))))))))
 
 (defvar session--problems)
 (defun rust-session--cleanup ()
@@ -144,7 +176,11 @@
                          (buffer-substring-no-properties
                           (max (point-min) (- (point-max) 4000)) (point-max))))
                #'external-debugging-output))))
-  (princ (format "session: last echoes %S\n" (seq-take rust-session--echoes 12))
+  (princ (format "session: popup %S visible=%S line=%S\n" rust-session--popup
+                 (and (boundp 'corfu--frame) (frame-live-p corfu--frame) (frame-visible-p corfu--frame))
+                 (with-current-buffer (find-buffer-visiting (rust-session--file "demo/src/main.rs"))
+                   (save-excursion (goto-char (point-min)) (forward-line 5)
+                                   (buffer-substring-no-properties (line-beginning-position) (line-end-position)))))
          #'external-debugging-output)
   (let ((live (seq-filter #'process-live-p (process-list))))
     (princ (format "session: %d live processes after shutdown\n" (length live))
