@@ -125,6 +125,8 @@ Set comment italics explicitly: Modus can skip them if the startup
 font lacks italics, before Emacs selects Iosevka. Docstrings in code
 explain, so they look like comments. Modus also uses its docstring
 colour for annotations and descriptions; those stay secondary.
+Fringe marks such as buffer boundaries and wrap arrows are secondary
+too, so they use the line-number colour, not the text colour.
 
 Reload =modus-vivendi= when roles change. With no roles set, use the
 theme's own palette. Reapply the fonts because the reload resets face
@@ -137,7 +139,8 @@ so the theme loads once.
 (dolist (face '(font-lock-comment-face font-lock-comment-delimiter-face
                 font-lock-doc-face))
   (face-spec-set face '((t :slant italic))))
-(colour-add-faces '(font-lock-doc-face :foreground comment :slant italic))
+(colour-add-faces '(font-lock-doc-face :foreground comment :slant italic)
+                  '(fringe :foreground fg-faint))
 
 (defconst +ui-modus-roles
   (append
