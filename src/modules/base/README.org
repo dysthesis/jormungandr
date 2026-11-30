@@ -56,6 +56,17 @@ state directory.
       save-place-mode t)
 #+end_src
 
+* Dired
+
+Names are what you look for in a directory; permissions, owners, sizes
+and dates are secondary. Hide them by default; =(= shows them again.
+
+#+begin_src emacs-lisp
+(use-package dired :ensure nil :defer t
+  :functions (dired-hide-details-mode))
+(add-hook 'dired-mode-hook #'dired-hide-details-mode)
+#+end_src
+
 * Editing
 
 #+begin_src emacs-lisp
