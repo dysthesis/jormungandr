@@ -150,10 +150,12 @@ Help are always read-only, so they never show the lock.
                 '(" "))))
 #+end_src
 
-GCMH and which-key are on in every buffer, so their lighters say nothing.
+GCMH and which-key are on in every buffer, and every prose buffer wraps
+with Olivetti, so their lighters say nothing.
 
 #+begin_src emacs-lisp
-(+set mode-line-collapse-minor-modes '(gcmh-mode which-key-mode)
+(+set mode-line-collapse-minor-modes '(gcmh-mode which-key-mode
+                                       olivetti-mode visual-line-mode)
       mode-line-collapse-minor-modes-to "")
 #+end_src
 
