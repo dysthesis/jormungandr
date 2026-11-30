@@ -20,6 +20,14 @@ Evil saves its jump list with savehist. It registers when savehist turns on, or 
       evil-mode t)
 #+end_src
 
+The cursor already shows the state: a box in Normal, a bar in Insert.
+Normal is the resting state, so its mode-line tag says nothing new; show
+a tag only for the other states.
+
+#+begin_src emacs-lisp
+(setq evil-normal-state-tag "")         ; a variable, not an option
+#+end_src
+
 * Splits
 
 In Normal state, =C-h/j/k/l= select the split to the left, below, above or right. =M-h/j/k/l= move an internal split boundary in the same directions, three columns or lines at a time. A count multiplies the step. Prefer the right or bottom edge of the selected window; at the frame edge, move its left or top edge instead.
