@@ -1,0 +1,125 @@
+;;; rust-session.el --- Type Rust sessions with a live rust-analyzer  -*- lexical-binding: t -*-
+
+;;; Commentary:
+
+;; Load before session.el, in a graphical frame, with rust-analyzer,
+;; Cargo and rustc on PATH and $RUST_FIXTURE naming the fixture:
+;;
+;;   emacs -l rust-session.el -l session.el
+;;
+;; Each script waits for a real server result, types keys under the
+;; same latency budgets as session.el, then checks what the server gave
+;; Flymake, Xref and completion.  The cold connection, including
+;; loading Eglot, is the deferred step `connect-rust-analyzer'.  At the
+;; end, stop the servers and fail if a process is still alive.
+
+;;; Code:
+
+(defvar rust-session--root
+  (let ((dir (expand-file-name "ws/" (make-temp-file "rust-session" t))))
+    (unless (and (zerop (call-process "cp" nil nil nil "-RT" (getenv "RUST_FIXTURE") dir))
+                 (zerop (call-process "chmod" nil nil nil "-R" "u+w" dir)))
+      (error "Cannot copy the fixture"))
+    dir)
+  "Writable copy of the fixture workspace.")
+
+(defun rust-session--file (name)
+  "Return NAME in the fixture copy."
+  (expand-file-name name rust-session--root))
+
+(defun rust-session--at (text)
+  "Move point to the start of the first TEXT in the buffer."
+  (goto-char (point-min))
+  (search-forward text)
+  (goto-char (match-beginning 0)))
+
+(defun rust-session--definition-file ()
+  "Return the file that the server gives as `Counter''s definition."
+  (and (eglot-managed-p)
+       (save-excursion
+         (rust-session--at "Counter::default")
+         (when-let* ((items (xref-backend-definitions
+                             'eglot (xref-backend-identifier-at-point 'eglot))))
+           (xref-location-group (xref-item-location (car items)))))))
+
+(defun rust-session--codes ()
+  "Return the diagnostic codes Flymake shows in the buffer."
+  (mapcar (lambda (d) (flymake-diagnostic-text d)) (flymake-diagnostics)))
+
+(defun rust-session--references ()
+  "Return the files that refer to `Counter' from its definition."
+  (save-excursion
+    (rust-session--at "Counter {")
+    (delete-dups
+     (mapcar (lambda (item) (file-name-nondirectory
+                             (xref-location-group (xref-item-location item))))
+             (xref-backend-references 'eglot (xref-backend-identifier-at-point 'eglot))))))
+
+(defun rust-session--completions ()
+  "Return the server's completions after `counter.'."
+  (save-excursion
+    (goto-char (point-min))
+    (search-forward "counter.add")
+    (goto-char (- (point) 3))
+    (pcase-let ((`(,_ ,_ ,table . ,_) (eglot-completion-at-point)))
+      (all-completions "" table))))
+
+(defvar session-scripts
+  (list
+   ;; Cold start: wait for the deferred connection and indexing, type an
+   ;; error, save, and wait for the compiler's diagnostic.
+   (list (rust-session--file "demo/src/main.rs")
+         "j j j o let SPC _bad: SPC u32 SPC = SPC 1.5; <escape> | : w <return> | j j"
+         :ready (lambda ()
+                  (equal (rust-session--definition-file)
+                         (rust-session--file "model/src/counter.rs")))
+         :check (lambda ()
+                  (seq-find (lambda (text) (string-match-p "E0308" text))
+                            (rust-session--codes))))
+   ;; Undo the error, then jump to the definition with Evil's gd.
+   (list (rust-session--file "demo/src/main.rs")
+         "g g j j j j d d : w <return> | g g f C g d"
+         :check (lambda ()
+                  (and (equal buffer-file-name (rust-session--file "model/src/counter.rs"))
+                       (looking-at "Counter"))))
+   ;; References cross crates; completion comes from the server.
+   (list (rust-session--file "model/src/counter.rs")
+         "j j k k"
+         :check (lambda ()
+                  (let ((files (rust-session--references)))
+                    (and (member "main.rs" files) (member "counter.rs" files)))))
+   (list (rust-session--file "demo/src/main.rs")
+         "G k k"
+         :check (lambda ()
+                  (let ((names (rust-session--completions)))
+                    (and (member "add" names) (member "value" names))))))
+  "Rust scripts that need a live server.")
+
+(defvar session--problems)
+(defun rust-session--cleanup ()
+  "Stop every server and record any process that survives."
+  (when (fboundp 'eglot-shutdown-all)
+    (eglot-shutdown-all))
+  (dolist (buffer (buffer-list))
+    (with-current-buffer buffer
+      (when (and buffer-file-name (buffer-modified-p))
+        (set-buffer-modified-p nil))))
+  (when session--problems
+    ;; Show why the server did not answer.
+    (dolist (buffer (buffer-list))
+      (when (string-match-p "\\*Messages\\*\\|stderr\\|EGLOT" (buffer-name buffer))
+        (princ (format "session: --- %s\n%s\n" (buffer-name buffer)
+                       (with-current-buffer buffer
+                         (buffer-substring-no-properties
+                          (max (point-min) (- (point-max) 4000)) (point-max))))
+               #'external-debugging-output))))
+  (let ((live (seq-filter #'process-live-p (process-list))))
+    (princ (format "session: %d live processes after shutdown\n" (length live))
+           #'external-debugging-output)
+    (when live
+      (push (format "live processes: %S" (mapcar #'process-name live))
+            session--problems))))
+
+(add-hook 'session-before-report-hook #'rust-session--cleanup)
+
+;;; rust-session.el ends here

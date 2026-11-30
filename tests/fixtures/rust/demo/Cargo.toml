@@ -1,0 +1,12 @@
+[package]
+name = "ide-demo"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+ide-model = { path = "../model" }
+
+[[example]]
+name = "count"
+path = "examples/count.rs"

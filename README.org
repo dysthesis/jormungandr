@@ -90,6 +90,10 @@ to reason about as it grows:
   end of the redisplay that follows, without time spent waiting for the
   next key. =tests/latency-tests.el= also keeps opening files, editing,
   completion and the longest garbage-collection pause under 50 ms.
+- Rust :: =tests/rust-tests.el= checks the rust-analyzer connection policy
+  with no tools on =PATH=. =tests/rust-session.el= types sessions against a
+  live rust-analyzer under the same budgets, checks definitions, references,
+  completion and diagnostics, and fails if a process survives shutdown.
 
 =latency-mode= (from =src/lib/latency.el=, on in =+base=) does the same
 measurement during normal use and reports each slow command. Run
