@@ -12,7 +12,7 @@
   (with-temp-buffer
     (text-mode)
     (should (evil-normal-state-p))
-    (should (eq (key-binding (kbd "SPC f")) #'+evil-pickers-find-file))
+    (should (eq (key-binding (kbd "SPC f")) #'+evil-find-file))
     (should (eq (key-binding (kbd "SPC /")) #'consult-ripgrep))
     (should (eq (key-binding (kbd "<f1> k")) #'describe-key))
     (should (eq (key-binding (kbd "<tab>")) #'evil-jump-forward))
