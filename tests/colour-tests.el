@@ -4,6 +4,23 @@
 (require 'colour)
 (require 'solaire-mode)
 
+(ert-deftest colour-first-frame-follows-palette ()
+  "Package activation sets the same main colours as the runtime palette."
+  (let ((roles (colour-resolved-roles)))
+    (should (equal (alist-get 'background-color initial-frame-alist)
+                   (cadr (assq 'bg roles))))
+    (should (equal (alist-get 'foreground-color initial-frame-alist)
+                   (cadr (assq 'fg roles))))))
+
+(ert-deftest colour-first-frame-resolves-literals-and-blends ()
+  "Resolve literals and blends before installing the runtime palette."
+  (let* ((palette '((black "#000000") (white "#ffffff")))
+         (roles '((bg "#121212") (fg (blend black white 0.5))))
+         (initial-frame-alist nil))
+    (colour-set-initial-frame palette roles)
+    (should (equal (alist-get 'background-color initial-frame-alist) "#121212"))
+    (should (equal (alist-get 'foreground-color initial-frame-alist) "#808080"))))
+
 (ert-deftest colour-surface-policy ()
   "Keep file and non-file buffers black and the mode line lighter."
   (let* ((roles (colour-resolved-roles))

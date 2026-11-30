@@ -108,6 +108,18 @@ Use it to refresh theme entries when the palette or roles change.")
   "Resolve `colour-roles' against the resolved palette."
   (colour-resolve colour-roles (colour-resolve colour-palette)))
 
+;;;###autoload
+(defun colour-set-initial-frame (palette roles)
+  "Set initial frame colours from PALETTE and ROLES.
+Leave a frame parameter unchanged if its role has no colour."
+  (let* ((colour-palette palette)
+         (colour-roles roles)
+         (resolved (colour-resolved-roles)))
+    (dolist (entry '((bg . background-color) (fg . foreground-color)))
+      (let ((value (cadr (assq (car entry) resolved))))
+        (when (stringp value)
+          (setf (alist-get (cdr entry) initial-frame-alist) value))))))
+
 ;;;; Code faces
 
 (defface colour-base '((t))
