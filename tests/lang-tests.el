@@ -58,4 +58,19 @@
     (require 'eglot)
     (should (eq eglot-xref-lessp-function #'+lang-xref-lessp))))
 
+(defvar eglot-inlay-hints-mode)
+(ert-deftest lang-hints-refresh-visible-text ()
+  "When Eglot starts, text already shown is fontified again for hints."
+  (should (memq #'+lang--refresh-visible-hints eglot-managed-mode-hook))
+  (with-temp-buffer
+    (insert "fn main() {}\n")
+    (let ((eglot-inlay-hints-mode t) refreshed)
+      (cl-letf (((symbol-function 'get-buffer-window-list) (lambda (&rest _) (list 'w)))
+                ((symbol-function 'window-start) (lambda (&rest _) 1))
+                ((symbol-function 'window-end) (lambda (&rest _) 5))
+                ((symbol-function 'jit-lock-refontify)
+                 (lambda (beg end) (push (cons beg end) refreshed))))
+        (+lang--refresh-visible-hints))
+      (should (equal refreshed '((1 . 5)))))))
+
 ;;; lang-tests.el ends here

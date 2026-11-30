@@ -241,9 +241,9 @@ indents as in real code."
   (require 'eglot)
   (should-not eglot-sync-connect)
   (should-not eglot-autoshutdown)
-  (dolist (capability '(:semanticTokensProvider
-                        :documentOnTypeFormattingProvider :inlayHintProvider))
+  (dolist (capability '(:semanticTokensProvider :documentOnTypeFormattingProvider))
     (should (memq capability eglot-ignored-server-capabilities)))
+  (should-not (memq :inlayHintProvider eglot-ignored-server-capabilities))
   (should (memq 'imenu eglot-stay-out-of)))
 
 ;;; rust-tests.el ends here

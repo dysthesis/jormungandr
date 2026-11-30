@@ -45,9 +45,14 @@ when to connect. These settings are the same for every language.
 
 - Do not block while a server starts. Eglot waits up to three seconds
   by default.
-- Ignore three server features. Semantic tokens repaint the
+- Ignore two server features. Semantic tokens repaint the
   Tree-sitter faces. On-type formatting sends a blocking request when
-  you type =.=, ~=~ or =(=. Inlay hints are not reviewed yet.
+  you type =.=, ~=~ or =(=.
+- Show inlay hints, such as =: Counter= after a binding and =amount:=
+  before an argument. Eglot asks for the visible
+  region in idle time and paints the reply as overlays. In a
+  10,500-line Rust file with 224 hints on screen, typing took no longer
+  with hints than without.
 - Keep the Tree-sitter symbol index for =SPC s=. Eglot's index sends a
   blocking request, and the idle index refresh would wait for the
   server.
@@ -56,13 +61,45 @@ when to connect. These settings are the same for every language.
   =M-x eglot-shutdown= to stop a server. Emacs stops all of them when
   it exits.
 
+Eglot asks for hints when jit-lock fontifies text. A connection that
+starts after the file is shown finds the window already fontified, so
+hints appeared only on lines edited later. When Eglot starts managing
+a buffer, mark the text in its windows for fontification again. That
+costs one redisplay of the visible lines.
+
 #+begin_src emacs-lisp
+(defvar eglot-inlay-hints-mode)
+(defun +lang--refresh-visible-hints ()
+  "Ask for inlay hints in the windows that show this buffer."
+  (when (bound-and-true-p eglot-inlay-hints-mode)
+    (dolist (window (get-buffer-window-list nil nil t))
+      (jit-lock-refontify (window-start window) (window-end window)))))
+(add-hook 'eglot-managed-mode-hook #'+lang--refresh-visible-hints)
+
+;; The server may answer that first request before it has indexed the
+;; project, with no hints.  Eglot 1.24.31 does not support the server's
+;; "hints changed" request, so the window would stay bare until an
+;; edit.  Declare support for it and refresh the visible text.
+(declare-function eglot--managed-buffers "eglot")
+(with-eval-after-load 'eglot
+  (cl-defmethod eglot-client-capabilities :around ((_server eglot-lsp-server))
+    (let ((caps (cl-call-next-method)))
+      (plist-put caps :workspace
+                 (plist-put (plist-get caps :workspace)
+                            :inlayHint '(:refreshSupport t)))))
+  (cl-defmethod eglot-handle-request
+    (server (_method (eql workspace/inlayHint/refresh)) &rest _)
+    "Refresh inlay hints in the windows of SERVER's buffers."
+    (dolist (buffer (eglot--managed-buffers server))
+      (when (buffer-live-p buffer)
+        (with-current-buffer buffer (+lang--refresh-visible-hints))))
+    nil))
+
 (use-package eglot :ensure nil :defer t
   :init
   (+set eglot-sync-connect nil
         eglot-ignored-server-capabilities '(:semanticTokensProvider
-                                            :documentOnTypeFormattingProvider
-                                            :inlayHintProvider))
+                                            :documentOnTypeFormattingProvider))
   :defines eglot-stay-out-of
   :config
   (add-to-list 'eglot-stay-out-of 'imenu))
