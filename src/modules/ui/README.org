@@ -150,12 +150,14 @@ Help are always read-only, so they never show the lock.
                 '(" "))))
 #+end_src
 
-GCMH and which-key are on in every buffer, and every prose buffer wraps
-with Olivetti, so their lighters say nothing.
+GCMH, which-key and ElDoc are on in every buffer, every prose buffer
+wraps with Olivetti, and Dired always shows icons, so their lighters say
+nothing. Flymake's counts stay: they change.
 
 #+begin_src emacs-lisp
-(+set mode-line-collapse-minor-modes '(gcmh-mode which-key-mode
-                                       olivetti-mode visual-line-mode)
+(+set mode-line-collapse-minor-modes '(gcmh-mode which-key-mode eldoc-mode
+                                       olivetti-mode visual-line-mode
+                                       nerd-icons-dired-mode)
       mode-line-collapse-minor-modes-to "")
 #+end_src
 
