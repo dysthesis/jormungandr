@@ -104,8 +104,9 @@ are secondary, so they move to the right edge.
 
 The default =-:---= group spells out four flags even when nothing is
 unusual. Show a single mark only when a flag needs attention: =●= for
-unsaved changes, a lock for read-only, a globe for a remote file, and
-the line-ending style when it is not Unix.
+unsaved changes, a lock for a read-only file, a globe for a remote file,
+and the line-ending style when it is not Unix. Special buffers such as
+Help are always read-only, so they never show the lock.
 
 #+begin_src emacs-lisp
 (defun +ui-glyph (string)
@@ -118,7 +119,8 @@ the line-ending style when it is not Unix.
          (delq nil
                (list (and (buffer-modified-p) buffer-file-name
                           (propertize "●" 'face 'warning))
-                     (and buffer-read-only (+ui-glyph "\uf023"))
+                     (and buffer-read-only buffer-file-name
+                          (+ui-glyph "\uf023"))
                      (and (file-remote-p default-directory) (+ui-glyph "\uf0ac"))
                      (and buffer-file-name
                           (memq (coding-system-eol-type
