@@ -123,8 +123,7 @@ Org opens in a quiet, centred reading view. Prose uses variable-width
 type; code and tables stay fixed-width. Editing is never locked.
 =C-c v= toggles the view. Org-aware Evil folding, motions, and text
 objects keep the split keys intact.
-See [[file:src/modules/org/README.org][reading design and controls]] and
-[[file:src/modules/org-evil/README.org][Evil integration]].
+See [[file:src/modules/org/README.org][reading design, controls and Evil integration]].
 
 * Colours
 
