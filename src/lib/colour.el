@@ -247,6 +247,7 @@ Use face names from `colour-faces' as capture names.")
 The rules can override the major mode's highlighting.
 For use in `after-change-major-mode-hook'."
   (when-let* (((bound-and-true-p treesit-font-lock-settings))
+              ((not (memq 'colour (car treesit-font-lock-feature-list))))
               (rules (mapcan
                       (pcase-lambda (`(,language . ,queries))
                         (when (treesit-parser-list nil language)
@@ -258,11 +259,11 @@ For use in `after-change-major-mode-hook'."
                                   queries)))
                       colour-treesit-queries)))
     (treesit-add-font-lock-rules (apply #'treesit-font-lock-rules rules))
-    ;; Enable role faces at the lowest font-lock level.
-    (let ((features treesit-font-lock-feature-list))
-      (unless (memq 'colour (car features))
-        (setq-local treesit-font-lock-feature-list
-                    (cons (cons 'colour (car features)) (cdr features)))))
+    ;; Enable role faces at the lowest font-lock level.  The feature also
+    ;; marks the buffer as done, so a second call adds no rules.
+    (setq-local treesit-font-lock-feature-list
+                (cons (cons 'colour (car treesit-font-lock-feature-list))
+                      (cdr treesit-font-lock-feature-list)))
     (treesit-font-lock-recompute-features)))
 
 (provide 'colour)
