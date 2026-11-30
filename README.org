@@ -1,50 +1,47 @@
 #+title: Personal Emacs configuration
 
-This repository contains my personal Emacs configuration that is made to before
-modular.
+Run =nix run= to start Emacs. Edit the module list in =flake.nix= to
+change what is installed. The configuration requires Emacs 31.1 or later.
 
 * Layout
-- =src/early-init.el= :: moves writable state to =$XDG_STATE_HOME/jormungandr/=.
-- =src/init.el= :: requires every installed module.
-- =src/lib/= :: the =plus= package: =+set=, and =colour.el= (colours by
-  role; see its commentary).
-- =src/modules/NAME/= :: the module =+NAME=: a =README.org= and any other files.
-  A module can contain modules: =lang/rust/= is =+rust=, and it needs
-  =+lang= without saying so.  Module names must be unique.
-- =nix/= :: builds the modules and runs the check.
+
+- =src/early-init.el= redirects writable state to
+  =$XDG_STATE_HOME/jormungandr/= (default: =~/.local/state/jormungandr/=).
+- =src/init.el= loads every activated =+NAME= package.
+- =src/lib/= provides =+set= and the colour API.
+- =src/modules/= holds the Org source for each module.
+- =nix/= turns modules into Emacs packages and wraps the executable.
 
 * Modules
 
-A module is an Org file with the following properties:
+A directory with a =README.org= under =src/modules/= becomes a package
+named =+NAME=. Names must be unique across the tree. A nested module
+depends on its parent: =lang/rust/= becomes =+rust= and requires =+lang=.
 
-- =#+needs:= lists Emacs packages and modules (=+NAME=).  It becomes
-  =Package-Requires=, and the module compiles with nothing else
-  installed, warnings as errors.
-- =#+grammars:= lists tree-sitter grammars from nixpkgs (=rust= is
-  =tree-sitter-rust=) to install with the module.
-- Every =emacs-lisp= block tangles into =+NAME.el= unless it says
-  =:tangle no=.  Other =.el= files in the directory are part of the
+- =#+title:= supplies the package summary.
+- =#+needs:= lists Emacs packages and modules (with the =+= prefix).
+  The generated package lists them in =Package-Requires=.
+- =#+grammars:= lists grammars from nixpkgs. For example, =rust= selects
+  =tree-sitter-rust=.
+- Emacs Lisp blocks tangle to =+NAME.el= by default. Use =:tangle no= for
+  examples. Other Lisp files in the module directory can ship with the
   package.
-- =+set= is =setopt= that records the module as the owner, in a
-  Custom theme named after it: =C-h v= shows it, and
-  =(get 'OPTION 'theme-value)= lists it.
-- =;;;###autoload= forms run before the first frame exists; use them
-  for frame parameters.
-- A module is unconditional.  To make two modules work together, add
-  a third that needs both, as =+embark= does for =+vertico=.
+- Forms marked with =;;;###autoload= can set frame parameters before the
+  first frame opens.
 
-=nix flake check= starts Emacs and fails on a startup error or
-warning, on a =+set= of something that is not a user option or of a
-value of the wrong type, and on an option that two modules set.  So
-what a module sets holds, whatever else is installed.
+Put optional integrations in a separate module that depends on both
+sides. For example, =+embark= adds bindings to =+vertico= without making
+Vertico depend on Embark.
+
+Use =+set= to record which module sets a user option. Inspect the owner
+with =C-h v= or read =(get 'OPTION 'theme-value)=. Each module compiles
+against its dependencies with warnings treated as errors. =nix flake check=
+also checks startup, rejects invalid option names or values and reports
+options set by more than one module.
 
 * Colours
-Policy and mechanism are apart.  =+palette= is policy: the colours,
-and which colour each role is.  Mechanism puts roles in place:
-=colour.el= for classes of code, =+ui= for the Modus faces, and each
-=lang/= module for the tree-sitter nodes of its language.  To recolour,
-change =+palette= only.
 
-* Use
-- =nix run= :: start Emacs.
-- =flake.nix= :: the list of modules, and the Emacs build (any >= 31.1).
+Edit =src/modules/palette/README.org= to change colours without changing
+where they appear. The palette maps roles to colours. =colour.el= maps
+roles to faces, =+ui= maps them to Modus palette entries, and language
+modules map Tree-sitter nodes to code faces.

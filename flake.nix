@@ -19,7 +19,6 @@
         self',
         ...
       }: {
-        # Any Emacs >= 31.1 works: `.override { emacs = ...; }'.
         packages.default = pkgs.callPackage ./nix {
           emacs = pkgs.emacs-pgtk;
           modules = [
@@ -56,7 +55,7 @@
             rust-analyzer
             direnv
             just
-            # FIXME: remove on new release of statix
+            # Use a pre-release revision until statix publishes a new release.
             (statix.overrideAttrs (_o: rec {
               src = fetchFromGitHub {
                 owner = "oppiliappan";

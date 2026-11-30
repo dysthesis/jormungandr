@@ -2,15 +2,9 @@
 
 ;;; Commentary:
 
-;; Run after a real startup:
-;;
-;;   emacs --fg-daemon -l check.el
-;;
-;; Exits non-zero if startup reported an error or warning, or if a
-;; module's `+set' names something that is not a user option, gives it a
-;; value of the wrong type, or sets an option another module also sets.
-;; The last rule means a module's settings hold whatever else is loaded,
-;; so each module can be read on its own.
+;; Run after startup with `emacs --fg-daemon -l check.el'.
+;; Fail on startup errors or warnings, modules that did not load,
+;; invalid `+set' options or values, and shared option ownership.
 
 ;;; Code:
 
@@ -18,17 +12,17 @@
 (require 'wid-edit)
 
 (defun check--module-p (symbol)
-  "Return non-nil if SYMBOL names a module."
+  "Return non-nil if SYMBOL uses the module prefix."
   (string-prefix-p "+" (symbol-name symbol)))
 
 (defun check--modules ()
-  "Return the themes owned by modules."
+  "Return the Custom themes that record module settings."
   (seq-filter #'check--module-p custom-known-themes))
 
 (defun check--option (theme option expr)
-  "Return a problem with THEME setting OPTION to EXPR, or nil."
+  "Return a diagnostic if EXPR is not a valid setting for OPTION in THEME."
   (unless (custom-variable-p option)
-    ;; Load the library that defines OPTION, as `describe-variable' does.
+    ;; Use the same lazy lookup as `describe-variable'.
     (help--load-prefixes
      (radix-tree-prefixes (help-definition-prefixes) (symbol-name option))))
   (custom-load-symbol option)
@@ -40,7 +34,7 @@
            (format "%s: `%s' is not of type %S" theme option type)))))
 
 (defun check--problems ()
-  "Return a list of problems."
+  "Collect startup and module configuration diagnostics."
   (let (problems)
     (when init-file-had-error
       (push "startup: init file signalled an error" problems))

@@ -5,7 +5,7 @@
 (require 'solaire-mode)
 
 (ert-deftest colour-surface-policy ()
-  "The policy keeps files black and other surfaces lighter."
+  "Keep file and non-file buffers black and the mode line lighter."
   (let* ((roles (colour-resolved-roles))
          (bg (cadr (assq 'bg roles)))
          (alt (cadr (assq 'bg-alt roles)))

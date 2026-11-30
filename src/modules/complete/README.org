@@ -1,8 +1,8 @@
 #+title: Built-in completion
 #+needs:
 
-How the minibuffer and =completion-at-point= complete, whichever user
-interface shows the candidates.
+These settings apply to minibuffer and in-buffer completion, regardless
+of which interface displays the candidates.
 
 #+begin_src emacs-lisp
 (setq completion-ignore-case t)         ; a variable, not an option
@@ -14,7 +14,10 @@ interface shows the candidates.
       tab-always-indent 'complete)
 #+end_src
 
-Search shows a count of matches, and wraps without a pause.
+* Incremental search
+
+Show the current match and total. Wrap without ringing the bell.
+
 #+begin_src emacs-lisp
 (+set isearch-lazy-count t
       lazy-count-prefix-format "(%s/%s) "

@@ -2,9 +2,8 @@
 
 ;;; Commentary:
 
-;; A module is an Emacs package named `+NAME'.  Nix chooses which ones
-;; are installed; the package system has already activated them.
-;; `require' loads their dependencies first.
+;; The wrapper supplies the packages. Requiring each activated module
+;; also loads its module dependencies if needed.
 
 ;;; Code:
 

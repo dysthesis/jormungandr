@@ -2,15 +2,13 @@
 
 ;;; Commentary:
 
-;; Run in a module directory:
+;; Run from the module directory:
 ;;
 ;;   emacs -Q --batch -l tangle.el NAME "NEEDS" "IMPLICIT"
 ;;
-;; NEEDS is `#+needs:' as Nix read it; it must equal what Org reads, so
-;; the two parsers cannot drift apart.  IMPLICIT lists the modules that
-;; the module needs without saying so: the module that contains it.
-;; Every emacs-lisp block tangles to +NAME.el unless it says otherwise
-;; (`:tangle no', `:tangle FILE').
+;; NEEDS is Nix's reading of #+needs:. Check it against Org's before
+;; generating package metadata. IMPLICIT names the parent module, if any.
+;; Lisp blocks go into +NAME.el unless a block sets :tangle explicitly.
 
 ;;; Code:
 

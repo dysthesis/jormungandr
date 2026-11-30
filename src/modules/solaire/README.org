@@ -1,13 +1,11 @@
-#+title: Alternate background for buffers that do not visit a file
+#+title: Faces for non-file buffers
 #+needs: solaire-mode
 
-[[https://github.com/hlissner/emacs-solaire-mode][solaire-mode]] gives
-buffers that do not visit a file (help, the minibuffer, which-key,
-=*Messages*=) a different background, so the buffers that hold files
-stand out.  The colour is the role =bg-alt= of =colour.el=; this module
-says only where it goes.
+[[https://github.com/hlissner/emacs-solaire-mode][Solaire]] remaps faces in buffers that do not visit files. Those faces
+use =bg-alt=, which currently matches the main background.
 
 * Faces
+
 #+begin_src emacs-lisp
 (require 'colour)
 (colour-add-faces
@@ -17,18 +15,19 @@ says only where it goes.
 #+end_src
 
 * Mode
-Solaire turns itself off for a theme that does not know it, unless
-told otherwise.  The faces above come from roles, not from the theme,
-so every theme works.
+
+Solaire normally checks whether the theme supports it. These face
+colours come from the palette instead of the theme.
+
 #+begin_src emacs-lisp
 (+set solaire-mode-supported-themes :all)
 (require 'solaire-mode)
 #+end_src
 
-Solaire reads that option only for a theme with a =theme-feature=, and
-the Modus themes of Emacs 31 do not have one, so it stays off.  Turn
-it on here, before the global mode, which leaves alone the buffers
-that it finds while off.
+Emacs 31's Modus themes lack the =theme-feature= metadata Solaire
+checks. Mark the theme as supported before the global mode visits
+existing buffers.
+
 #+begin_src emacs-lisp
 (setq solaire-mode--supported-p t)
 (+set solaire-global-mode t)

@@ -1,15 +1,3 @@
-# Build Emacs with the given modules.
-#
-# A directory under src/modules with a README.org is a module: NAME/
-# becomes an Emacs package `+NAME'.  Its `#+needs:' line lists Emacs
-# packages and other modules (`+NAME'), and becomes Package-Requires.
-# A module compiles against those alone, with warnings as errors, so an
-# undeclared dependency fails its build.
-#
-# A module can contain modules: lang/rust/ is the module `+rust', and
-# it needs `+lang' without saying so.  Names are flat, so two modules
-# must not have the same name.  `#+grammars:' lists tree-sitter grammars
-# from nixpkgs (`rust' is tree-sitter-rust) to install with the module.
 {
   lib,
   emacs,
@@ -17,7 +5,6 @@
   makeWrapper,
   runCommand,
   symlinkJoin,
-  # Modules to install; their dependencies come with them.
   modules,
 }: let
   epkgs = emacsPackagesFor emacs;
@@ -29,7 +16,7 @@
     turnCompilationWarningToError = true;
   };
 
-  # Values of every `#+KEY:' line, split on whitespace.
+  # Match Org keywords without regard to case.
   keyword = key: text:
     lib.concatMap
     (line: let
@@ -40,7 +27,6 @@
       else [])
     (lib.splitString "\n" text);
 
-  # Every module below DIR, as { name, dir, parent }.
   find = dir: parent:
     lib.concatLists (lib.mapAttrsToList
       (name: type: let
@@ -80,7 +66,7 @@
         cp -r ${dir} $out
         chmod -R u+w $out
         cd $out
-        # Modules inside this one are packages of their own.
+        # Child modules ship separately.
         for sub in */; do
           if [ -e "$sub/README.org" ]; then rm -r "$sub"; fi
         done

@@ -2,11 +2,10 @@
 #+needs:
 
 * Frame
-Frame parameters must be in place before the first frame exists.
-=;;;###autoload= copies a form into the package's autoload file, which
-the package system loads before that, so the frame never shows a tool
-bar.  The module that chooses the colours sets them for the first
-frame.
+
+Set frame defaults in the autoload file so the first frame opens
+without bars.
+
 #+begin_src emacs-lisp
 ;;;###autoload
 (setf (alist-get 'tool-bar-lines default-frame-alist) 0
@@ -14,22 +13,24 @@ frame.
       (alist-get 'vertical-scroll-bars default-frame-alist) nil)
 #+end_src
 
-The modes must agree with those parameters, or toggling one brings
-its bar back.
+Disable the corresponding modes so they agree with the frame defaults.
+
 #+begin_src emacs-lisp
 (+set menu-bar-mode nil
       tool-bar-mode nil
       scroll-bar-mode nil)
 #+end_src
 
-Resize by pixel, not by character: tiling Wayland compositors
-choose the size of a window.
+Resize in pixels so the frame can fill the space a tiling compositor
+assigns it.
+
 #+begin_src emacs-lisp
 (+set frame-resize-pixelwise t
       frame-inhibit-implied-resize t)
 #+end_src
 
 * Display
+
 #+begin_src emacs-lisp
 (+set inhibit-startup-screen t
       initial-major-mode 'fundamental-mode
@@ -48,17 +49,14 @@ choose the size of a window.
 #+end_src
 
 * Theme
-=modus-vivendi= puts colours in faces for most packages.  It is the
-mechanism; the colours are policy, from the roles of =colour.el= (see
-=+palette=).  This bridge says which role each Modus palette entry
-is, and loads the theme again when the roles change.  Without roles,
-Modus keeps its own colours.
 
-Modus has two kinds of entry: named colours (=red-warmer=,
-=bg-blue-subtle=), which faces also use directly, and mappings
-(=keyword=, =err=).  The bridge sets both, so no Modus colour shows
-through.  The code entries follow the classes of =colour.el=: what
-has no class (types, calls, built-ins) is plain text.
+Modus faces can use a named colour such as =red-warmer= directly, or
+refer to a mapping such as =keyword=. Override both. Types, calls and
+built-ins use the default foreground.
+
+Reload =modus-vivendi= when roles change. With no roles set, use the
+theme's own palette.
+
 #+begin_src emacs-lisp
 (require 'colour)
 
@@ -98,7 +96,6 @@ has no class (types, calls, built-ins) is plain text.
      (prose-done added) (prose-todo error) (prose-metadata fg-dim)
      (prose-metadata-value fg-dim) (prose-table fg-dim) (prose-tag fg-dim)
      (fg-prose-code string) (fg-prose-verbatim string) (fg-prose-macro constant)
-     ;; Code
      (keyword fg) (builtin fg) (type fg) (fnname definition) (fnname-call fg)
      (variable binding) (variable-use fg) (property fg) (preprocessor fg)
      (constant constant) (number constant) (string string)
@@ -106,10 +103,9 @@ has no class (types, calls, built-ins) is plain text.
      (rx-construct constant) (rx-backslash constant)
      (punctuation punctuation) (operator punctuation)
      (bracket punctuation) (delimiter punctuation))
-   ;; Headings
    (mapcar (lambda (n) (list (intern (format "fg-heading-%d" n)) 'heading))
            (number-sequence 0 8))
-   ;; Diffs: each kind blended into the background.
+   ;; Use stronger tints for changed text within a diff hunk.
    (mapcan (lambda (kind)
              (let ((name (lambda (fmt) (intern (format fmt kind)))))
                `((,(funcall name "bg-%s") (blend ,kind bg 0.18))
@@ -119,7 +115,7 @@ has no class (types, calls, built-ins) is plain text.
                  (,(funcall name "fg-%s") ,kind)
                  (,(funcall name "fg-%s-intense") ,kind))))
            '(added changed removed))
-   ;; Hues: each Modus variant of a hue is that hue.
+   ;; Collapse foreground variants but retain distinct background tints.
    (mapcan (lambda (hue)
              (let ((role (pcase hue ('rust 'orange) ('gold 'yellow)
                                 ('olive 'green) ('slate 'cyan) ('indigo 'blue)
@@ -140,12 +136,12 @@ has no class (types, calls, built-ins) is plain text.
      (bg-term-black-bright fg-faint) (fg-term-black-bright fg-faint)
      (bg-term-white fg) (fg-term-white fg)
      (bg-term-white-bright fg) (fg-term-white-bright fg)))
-  "Which role each Modus palette entry is, as a colour table.")
+  "Map Modus palette entries to colour roles and blends.")
 
 (defvar modus-vivendi-palette-overrides)
 
 (defun +ui-load-theme ()
-  "Load `modus-vivendi' with the colours of the current roles."
+  "Load `modus-vivendi' with the current colour roles."
   (setq modus-vivendi-palette-overrides
         (and colour-roles
              (colour-resolve +ui-modus-roles (colour-resolved-roles))))
