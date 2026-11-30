@@ -41,10 +41,45 @@ Use Org's standard library API. Nix supplies the display packages. The pinned
 #+begin_src emacs-lisp
 (use-package +ui :demand t
   :functions (+ui-set-fonts))
+(require 'face-remap)
+(require 'cl-lib)
+
 (use-package org :ensure nil :defer t
   :functions (org-indent-mode)
-  :defines (org-indent-mode))
-(use-package org-modern :defer t)
+  :defines (org-indent-mode)
+  :init
+  (+set org-startup-indented t
+        org-startup-folded 'showeverything
+        org-return-follows-link t
+        org-ellipsis " ↪"))
+(use-package org-agenda :ensure nil :defer t
+  :config
+  (+set org-agenda-loop-over-headlines-in-active-region t))
+;; Org's internal defaults allow 0.4 seconds of uninterrupted idle work.
+;; These are time values, not user options. Keep each slice short.
+(use-package org-indent :ensure nil :defer t
+  :config
+  (setq org-indent-agent-active-delay (seconds-to-time 0.01)
+        org-indent-agent-passive-delay (seconds-to-time 0.01)))
+(use-package org-modern :defer t
+  :init
+  (+set org-modern-hide-stars nil
+        org-modern-star 'replace
+        org-modern-replace-stars
+        (cl-mapcar (lambda (star level)
+                     (propertize star 'face
+                                 (intern (format "org-level-%d" level))))
+                   '("◉" "○" "◈" "◇" "✳") '(1 2 3 4 5))
+        org-modern-table nil
+        org-modern-block-fringe nil
+        org-modern-todo nil
+        org-modern-priority nil
+        org-modern-tag nil
+        org-modern-timestamp nil
+        org-modern-progress nil
+        org-modern-keyword '(("title" . "") ("subtitle" . "") (t . t))
+        org-modern-block-name '(("src" "" "") ("example" "example" "")
+                                ("quote" "" "") (t . t))))
 (use-package org-modern-indent :defer t
   :functions (org-modern-indent-init)
   :defines (org-modern-indent-mode org-modern-indent--init))
@@ -52,40 +87,8 @@ Use Org's standard library API. Nix supplies the display packages. The pinned
   :functions (svg-create svg-rectangle svg-image))
 (use-package olivetti :defer t
   :functions (olivetti-set-buffer-windows))
-(use-package mixed-pitch :defer t)
-(require 'face-remap)
-(require 'cl-lib)
-
-(+set org-startup-indented t
-      org-startup-folded 'showeverything
-      org-return-follows-link t
-	  org-ellipsis " ↪"
-      org-modern-hide-stars nil
-      org-modern-star 'replace
-      org-modern-replace-stars
-      (cl-mapcar (lambda (star level)
-                   (propertize star 'face
-                               (intern (format "org-level-%d" level))))
-                 '("◉" "○" "◈" "◇" "✳") '(1 2 3 4 5))
-      org-modern-table nil
-      org-modern-block-fringe nil
-      org-modern-todo nil
-      org-modern-priority nil
-      org-modern-tag nil
-      org-modern-timestamp nil
-      org-modern-progress nil
-      org-modern-keyword '(("title" . "") ("subtitle" . "") (t . t))
-      org-modern-block-name '(("src" "" "") ("example" "example" "")
-                              ("quote" "" "") (t . t))
-      mixed-pitch-variable-pitch-cursor nil)
-
-(with-eval-after-load 'org-agenda
-  (+set org-agenda-loop-over-headlines-in-active-region t))
-;; Org's internal defaults allow 0.4 seconds of uninterrupted idle work.
-;; These are time values, not user options. Keep each slice short.
-(with-eval-after-load 'org-indent
-  (setq org-indent-agent-active-delay (seconds-to-time 0.01)
-        org-indent-agent-passive-delay (seconds-to-time 0.01)))
+(use-package mixed-pitch :defer t
+  :init (+set mixed-pitch-variable-pitch-cursor nil))
 #+end_src
 Keep package defaults out of other modes: body width and extra fixed-pitch
 faces are local to this view. Mixed Pitch must not replace Evil's cursor.
@@ -156,7 +159,8 @@ without replacing the newline of an empty line.
       (when (bound-and-true-p +org-reading-mode)
         (+org--refresh-guides)))))
 
-(with-eval-after-load 'org-modern-indent
+(use-package org-modern-indent :defer t
+  :config
   (advice-add 'org-modern-indent--prefix :around #'+org--guide-prefixes))
 (add-hook 'colour-update-hook #'+org--refresh-visible-guides 90)
 #+end_src
@@ -312,20 +316,17 @@ to abort; ordinary Org source-edit keys still work.
 
 #+begin_src emacs-lisp
 (use-package +evil :demand t)
-(use-package evil-org :defer t
-  :functions (evil-org-set-key-theme))
-(use-package evil-org-agenda :ensure evil-org :defer t
-  :functions (evil-org-agenda-set-keys))
-(use-package org-agenda :ensure nil :defer t
-  :defines (org-agenda-mode-map))
-(use-package org :ensure nil :defer t
-  :functions (org-open-at-point
-              org-next-visible-heading org-previous-visible-heading))
-(+set evil-org-key-theme '(navigation insert textobjects return))
 (defvar +org-evil-normal-map)
 (defvar +org-evil-visual-map)
 (defvar +org-evil-insert-map)
-(with-eval-after-load 'evil-org
+(defvar +org-evil-agenda-map)
+
+(use-package evil-org :defer t
+  :functions (evil-org-set-key-theme)
+  :hook (org-mode . evil-org-mode)
+  :init
+  (+set evil-org-key-theme '(navigation insert textobjects return))
+  :config
   (evil-org-set-key-theme)
   (setq +org-evil-normal-map
         (evil-get-minor-mode-keymap 'normal 'evil-org-mode)
@@ -341,9 +342,11 @@ to abort; ordinary Org source-edit keys still work.
     "] ]" #'org-next-visible-heading
     "[ [" #'org-previous-visible-heading)
   (+bind +org-evil-insert-map "<tab>" #'org-cycle))
-(add-hook 'org-mode-hook #'evil-org-mode)
-(defvar +org-evil-agenda-map)
-(with-eval-after-load 'org-agenda
+(use-package evil-org-agenda :ensure evil-org :defer t
+  :functions (evil-org-agenda-set-keys))
+(use-package org-agenda :ensure nil :defer t
+  :defines (org-agenda-mode-map)
+  :config
   (require 'evil-org-agenda)
   (evil-org-agenda-set-keys)
   ;; Record the package's initial-state registration as this module's option.
@@ -360,6 +363,9 @@ to abort; ordinary Org source-edit keys still work.
     "M-j" (keymap-lookup evil-normal-state-map "M-j")
     "M-k" (keymap-lookup evil-normal-state-map "M-k")
     "M-l" (keymap-lookup evil-normal-state-map "M-l")))
-(with-eval-after-load 'org
+(use-package org :ensure nil :defer t
+  :functions (org-open-at-point
+              org-next-visible-heading org-previous-visible-heading)
+  :config
   (+bind org-mode-map "C-c v" #'+org-reading-mode))
 #+end_src
