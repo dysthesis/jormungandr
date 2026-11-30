@@ -85,7 +85,8 @@ font lacks italics, before Emacs selects Iosevka.
 
 Reload =modus-vivendi= when roles change. With no roles set, use the
 theme's own palette. Reapply the fonts because the reload resets face
-attributes.
+attributes. During startup, =colour-refresh= waits until init finishes,
+so the theme loads once.
 
 #+begin_src emacs-lisp
 (require 'colour)
@@ -181,5 +182,5 @@ attributes.
     (+ui-set-fonts frame)))
 
 (add-hook 'colour-update-hook #'+ui-load-theme)
-(+ui-load-theme)
+(colour-refresh)
 #+end_src
