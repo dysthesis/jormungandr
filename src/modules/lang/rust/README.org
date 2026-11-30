@@ -173,3 +173,61 @@ cost more than the result is worth.
 
 (add-hook 'rust-ts-mode-hook #'+rust-maybe-connect)
 #+end_src
+
+** Documentation at point
+
+rust-analyzer's hover starts with the item's module path, then a blank
+line, then the signature. ElDoc echoes only the first block, so the
+echo area shows =ide_model::counter::Counter= instead of
+=pub fn add(&mut self, amount: u32)=. In Rust buffers, echo the signature block and skip
+a block that is only a path. The full text, including the path and the
+documentation, stays in =M-x eldoc-doc-buffer=.
+
+#+begin_src emacs-lisp
+(use-package eglot :ensure nil :defer t
+  :functions (eglot-hover-eldoc-function))
+
+(defun +rust--visible (string)
+  "Return STRING without its invisible parts."
+  (let ((parts nil) (pos 0) (end (length string)))
+    (while (< pos end)
+      (let ((next (next-single-property-change pos 'invisible string end)))
+        (unless (get-text-property pos 'invisible string)
+          (push (substring string pos next) parts))
+        (setq pos next)))
+    (apply #'concat (nreverse parts))))
+
+(defun +rust-hover-echo (info)
+  "Return the part of hover text INFO to show in the echo area."
+  (let* ((blocks (seq-remove #'string-blank-p
+                             (split-string (+rust--visible info) "\n[ \t]*\n")))
+         (blocks (if (and (cdr blocks)
+                          (string-match-p "\\`[[:alnum:]_:]+\\'" (string-trim (car blocks))))
+                     (cdr blocks)
+                   blocks)))
+    (and blocks (string-trim (car blocks)))))
+
+(defun +rust-hover-eldoc-function (callback &rest args)
+  "Call Eglot's hover function, echoing the signature, not the path.
+CALLBACK and ARGS are as in `eldoc-documentation-functions'."
+  (apply #'eglot-hover-eldoc-function
+         (lambda (info &rest plist)
+           (apply callback info
+                  (if (stringp info)
+                      (plist-put plist :echo (or (+rust-hover-echo info) 'skip))
+                    plist)))
+         args))
+
+(defun +rust--use-hover-echo ()
+  "Replace Eglot's hover function in this Rust buffer while Eglot manages it."
+  (when (derived-mode-p 'rust-ts-mode)
+    (if (bound-and-true-p eglot--managed-mode)
+        (when (memq #'eglot-hover-eldoc-function eldoc-documentation-functions)
+          (setq-local eldoc-documentation-functions
+                      (cl-substitute #'+rust-hover-eldoc-function
+                                     #'eglot-hover-eldoc-function
+                                     eldoc-documentation-functions)))
+      (remove-hook 'eldoc-documentation-functions #'+rust-hover-eldoc-function t))))
+
+(add-hook 'eglot-managed-mode-hook #'+rust--use-hover-echo)
+#+end_src

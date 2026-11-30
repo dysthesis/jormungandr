@@ -64,6 +64,13 @@
     (pcase-let ((`(,_ ,_ ,table . ,_) (eglot-completion-at-point)))
       (all-completions "" table))))
 
+(defvar rust-session--echoes nil
+  "Echo-area texts that ElDoc displayed during the session.")
+(advice-add 'eldoc-display-in-echo-area :after
+            (lambda (&rest _)
+              (when-let* ((text (current-message)))
+                (push (substring-no-properties text) rust-session--echoes))))
+
 (defvar rust-session--prompts nil
   "Minibuffer prompts seen during the session.")
 (add-hook 'minibuffer-setup-hook
@@ -81,6 +88,13 @@
          :check (lambda ()
                   (seq-find (lambda (text) (string-match-p "E0308" text))
                             (rust-session--codes))))
+   ;; Documentation at point: the echo area shows the signature.
+   (list (rust-session--file "demo/src/main.rs")
+         "g g / a d d ( <return> l h |"
+         :check (lambda ()
+                  (seq-find (lambda (text)
+                              (string-match-p "pub fn add(&mut self, amount: u32)" text))
+                            rust-session--echoes)))
    ;; Code actions on the error, then cancel the picker.
    (list (rust-session--file "demo/src/main.rs")
          "5 G f 1 SPC a | C-g"
@@ -124,6 +138,8 @@
                          (buffer-substring-no-properties
                           (max (point-min) (- (point-max) 4000)) (point-max))))
                #'external-debugging-output))))
+  (princ (format "session: last echoes %S\n" (seq-take rust-session--echoes 12))
+         #'external-debugging-output)
   (let ((live (seq-filter #'process-live-p (process-list))))
     (princ (format "session: %d live processes after shutdown\n" (length live))
            #'external-debugging-output)
