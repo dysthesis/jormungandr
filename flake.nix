@@ -47,25 +47,38 @@
           ];
         };
 
-        checks = {
+        checks = let
+          emacs = pkgs.lib.getExe self'.packages.default;
+          ert = name: file:
+            pkgs.runCommand "jormungandr-${name}-check" {} ''
+              export HOME=$TMPDIR XDG_STATE_HOME=$TMPDIR/state
+              ${emacs} --fg-daemon=${name}-check -l ${file} \
+                --eval "(let ((noninteractive t)) (ert-run-tests-batch-and-exit))"
+              touch $out
+            '';
+        in {
           default = pkgs.runCommand "jormungandr-check" {} ''
             export HOME=$TMPDIR XDG_STATE_HOME=$TMPDIR/state
-            ${pkgs.lib.getExe self'.packages.default} --fg-daemon=check -l ${./tests/check.el}
+            ${emacs} --fg-daemon=check -l ${./tests/check.el}
             touch $out
           '';
 
-          keys = pkgs.runCommand "jormungandr-keys-check" {} ''
+          # Modules must not depend on load order. Load them forwards and
+          # backwards and compare what a user can observe.
+          order = pkgs.runCommand "jormungandr-order-check" {} ''
             export HOME=$TMPDIR XDG_STATE_HOME=$TMPDIR/state
-            ${pkgs.lib.getExe self'.packages.default} --fg-daemon=keys-check \
-              -l ${./tests/keys-tests.el} --eval "(let ((noninteractive t)) (ert-run-tests-batch-and-exit))"
+            for order in forward reverse; do
+              rm -rf $XDG_STATE_HOME
+              export BEHAVIOUR_OUT=$TMPDIR/$order.eld
+              if [ $order = reverse ]; then export JORMUNGANDR_REVERSE=1; fi
+              ${emacs} --fg-daemon=order-$order -l ${./tests/behaviour.el}
+            done
+            diff -u $TMPDIR/forward.eld $TMPDIR/reverse.eld
             touch $out
           '';
-          colours = pkgs.runCommand "jormungandr-colour-check" {} ''
-            export HOME=$TMPDIR XDG_STATE_HOME=$TMPDIR/state
-            ${pkgs.lib.getExe self'.packages.default} --fg-daemon=colour-check \
-              -l ${./tests/colour-tests.el} --eval "(let ((noninteractive t)) (ert-run-tests-batch-and-exit))"
-            touch $out
-          '';
+
+          keys = ert "keys" ./tests/keys-tests.el;
+          colours = ert "colour" ./tests/colour-tests.el;
         };
 
         devShells.default = pkgs.mkShell {
