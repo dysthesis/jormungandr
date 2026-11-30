@@ -6,28 +6,25 @@ Evil and which-key check for each other when they load, so the result would depe
 
 Evil saves its jump list with savehist. It registers when savehist turns on, or at once if savehist has already read a history file. If savehist is already on but has no file yet, as in a first session, neither happens. Run savehist's hook again so that Evil registers in every load order.
 
-#+begin_src emacs-lisp
-(use-package evil
-  :demand t
-  :functions (evil-jump-forward evil-jump-backward))
-(+set which-key-allow-evil-operators t)
-(with-eval-after-load 'savehist
-  (when savehist-mode
-    (run-hooks 'savehist-mode-hook)))
-
-(+set evil-undo-system 'undo-redo
-      evil-search-module 'evil-search
-      evil-mode t)
-#+end_src
-
 The cursor already shows the state: a box in Normal, a bar in Insert.
 Normal and Motion (Normal for read-only buffers such as Help) are the
 resting states, so their tags say nothing new; show a tag only for the
 other states.
 
 #+begin_src emacs-lisp
-(setq evil-normal-state-tag ""          ; variables, not options
-      evil-motion-state-tag "")
+(use-package evil
+  :demand t
+  :functions (evil-jump-forward evil-jump-backward)
+  :config
+  (+set which-key-allow-evil-operators t)
+  (with-eval-after-load 'savehist
+    (when savehist-mode
+      (run-hooks 'savehist-mode-hook)))
+  (+set evil-undo-system 'undo-redo
+        evil-search-module 'evil-search
+        evil-mode t)
+  (setq evil-normal-state-tag ""        ; variables, not options
+        evil-motion-state-tag ""))
 #+end_src
 
 * Splits
@@ -107,9 +104,11 @@ bindings are installed.
  "SPC S" #'consult-imenu-multi
  "SPC r" #'xref-find-references)
 
-(+bind vertico-map
- "C-j" #'vertico-next
- "C-k" #'vertico-previous)
+(use-package vertico :defer t
+  :config
+  (+bind vertico-map
+    "C-j" #'vertico-next
+    "C-k" #'vertico-previous))
 #+end_src
 
 * Symbol index
