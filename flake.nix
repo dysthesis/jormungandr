@@ -34,6 +34,8 @@
           ];
           modules = [
             "base"
+            "evil"
+            "evil-pickers"
             "palette"
             "ui"
             "solaire"
@@ -45,18 +47,26 @@
           ];
         };
 
-        checks.default = pkgs.runCommand "jormungandr-check" {} ''
-          export HOME=$TMPDIR XDG_STATE_HOME=$TMPDIR/state
-          ${pkgs.lib.getExe self'.packages.default} --fg-daemon=check -l ${./tests/check.el}
-          touch $out
-        '';
+        checks = {
+          default = pkgs.runCommand "jormungandr-check" {} ''
+            export HOME=$TMPDIR XDG_STATE_HOME=$TMPDIR/state
+            ${pkgs.lib.getExe self'.packages.default} --fg-daemon=check -l ${./tests/check.el}
+            touch $out
+          '';
 
-        checks.colours = pkgs.runCommand "jormungandr-colour-check" {} ''
-          export HOME=$TMPDIR XDG_STATE_HOME=$TMPDIR/state
-          ${pkgs.lib.getExe self'.packages.default} --fg-daemon=colour-check \
-            -l ${./tests/colour-tests.el} --eval "(let ((noninteractive t)) (ert-run-tests-batch-and-exit))"
-          touch $out
-        '';
+          keys = pkgs.runCommand "jormungandr-keys-check" {} ''
+            export HOME=$TMPDIR XDG_STATE_HOME=$TMPDIR/state
+            ${pkgs.lib.getExe self'.packages.default} --fg-daemon=keys-check \
+              -l ${./tests/keys-tests.el} --eval "(let ((noninteractive t)) (ert-run-tests-batch-and-exit))"
+            touch $out
+          '';
+          colours = pkgs.runCommand "jormungandr-colour-check" {} ''
+            export HOME=$TMPDIR XDG_STATE_HOME=$TMPDIR/state
+            ${pkgs.lib.getExe self'.packages.default} --fg-daemon=colour-check \
+              -l ${./tests/colour-tests.el} --eval "(let ((noninteractive t)) (ert-run-tests-batch-and-exit))"
+            touch $out
+          '';
+        };
 
         devShells.default = pkgs.mkShell {
           packages = with pkgs; [

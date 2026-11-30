@@ -46,6 +46,12 @@ against its dependencies with warnings treated as errors. =nix flake check=
 also checks startup, rejects invalid option names or values and reports
 options set by more than one module.
 
+* Editing keys
+
+Evil provides Vim editing. See [[file:src/modules/evil/README.org][split navigation and resizing]] and
+[[file:src/modules/evil-pickers/README.org][Space leader and picker keys]] for the Poincare and Daedalus mappings
+and their differences inside tmux.
+
 * Colours
 
 Edit =src/modules/palette/README.org= to change colours without changing

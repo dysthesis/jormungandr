@@ -1,0 +1,52 @@
+#+title: Space leader and picker keys
+#+needs: +evil +vertico consult
+
+Use =SPC= as the Normal and Visual state leader, as in Poincare.
+Use =C-j= and =C-k= to move down and up in Vertico, not to switch splits. The arrow keys still work in tmux.
+
+| Key     | Action                                       |
+|---------+----------------------------------------------|
+| =SPC f= | Find a project file (any file outside a project) |
+| =SPC /= | Search file contents with ripgrep (=rg= on PATH) |
+| =SPC e= | Browse files with Dired                      |
+| =SPC b= | Switch buffers                               |
+| =SPC d= | Pick a Flymake diagnostic in the buffer      |
+| =SPC g= | Show version-control changes                 |
+| =SPC s= | Pick a symbol in the buffer                  |
+| =SPC S= | Pick a symbol from open buffers in the project |
+| =SPC r= | Find references with the active Xref backend |
+
+These use Emacs commands, not Neovim plugins. For example, =SPC g= opens
+a diff rather than a hunk picker, and =SPC S= does not query a language
+server for workspace symbols. No pinned-buffer or local-leader
+bindings are installed.
+
+#+begin_src emacs-lisp
+(require 'consult)
+(require 'consult-flymake)
+(require 'consult-imenu)
+(require 'project)
+
+(defun +evil-pickers-find-file ()
+  "Find a project file, or any file when outside a project."
+  (interactive)
+  (call-interactively (if (project-current) #'project-find-file #'find-file)))
+
+(general-define-key
+ :states '(normal visual)
+ :prefix "SPC"
+ "f" #'+evil-pickers-find-file
+ "/" #'consult-ripgrep
+ "e" #'dired
+ "b" #'consult-buffer
+ "d" #'consult-flymake
+ "g" #'vc-diff
+ "s" #'consult-imenu
+ "S" #'consult-imenu-multi
+ "r" #'xref-find-references)
+
+(general-define-key
+ :keymaps 'vertico-map
+ "C-j" #'vertico-next
+ "C-k" #'vertico-previous)
+#+end_src
