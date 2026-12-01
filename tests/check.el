@@ -53,6 +53,15 @@
     ;; early-init.el removes the handlers during init only.
     (unless (rassq 'jka-compr-handler file-name-handler-alist)
       (push "startup: file name handlers not restored" problems))
+    (let* ((file (expand-file-name "x" temporary-file-directory))
+           (auto-save (with-temp-buffer
+                        (setq buffer-file-name file)
+                        (make-auto-save-file-name))))
+      (dolist (name (list auto-save (make-lock-file-name file)))
+        (unless (and (file-in-directory-p name user-emacs-directory)
+                     (file-directory-p (file-name-directory name)))
+          (push (format "files: %s is not in an existing state directory" name)
+                problems))))
     (when-let* ((warnings (get-buffer "*Warnings*")))
       (push (concat "startup: " (with-current-buffer warnings (buffer-string)))
             problems))

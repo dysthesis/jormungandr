@@ -52,13 +52,28 @@ notifications to polling.
         global-auto-revert-mode t))
 #+end_src
 
-Keep backups, minibuffer history and saved point positions under the
-state directory.
+Keep backups, auto-saves, lock files, minibuffer history and saved
+point positions under the state directory. Auto-save (=#file#=) and
+lock (=.#file=) files otherwise appear next to the file, where version
+control records them. Hash the full path in their names, so files with
+the same name in different directories do not collide. =M-x
+recover-file= finds them the same way. Emacs does not create these
+directories itself.
 
 #+begin_src emacs-lisp
+(defun +base--state-directory (name)
+  "Return state directory NAME, created private if it is missing."
+  (let ((directory (locate-user-emacs-file (file-name-as-directory name))))
+    (with-file-modes #o700 (make-directory directory t))
+    directory))
+
 (use-package files :ensure nil
   :init
-  (+set backup-directory-alist `(("." . ,(locate-user-emacs-file "backup/")))))
+  (+set backup-directory-alist `(("." . ,(locate-user-emacs-file "backup/")))
+        auto-save-file-name-transforms
+        `((".*" ,(+base--state-directory "auto-save") sha1))
+        lock-file-name-transforms
+        `((".*" ,(+base--state-directory "lock") sha1))))
 (use-package savehist :ensure nil :defer t
   :init (+set savehist-mode t))
 (use-package saveplace :ensure nil :defer t
