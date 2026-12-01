@@ -288,6 +288,23 @@ one position; join them as they appear."
                                         (equal (file-name-nondirectory buffer-file-name) "main.rs")
                                         (= (line-number-at-pos) 1)))))))
 
+;; gd into the standard library, then gd again there: the std file
+;; uses the same server, so the second jump works.
+(setq session-scripts
+      (append session-scripts
+              (list (list (rust-session--file "demo/src/main.rs")
+                          "g g / p r i n t l n <return> l g d |"
+                          :check (lambda ()
+                                   (and buffer-file-name
+                                        (not (file-in-directory-p buffer-file-name rust-session--root))
+                                        (eglot-managed-p)
+                                        (= 1 (length (delete-dups (apply #'append (hash-table-values eglot--servers-by-project)))))
+                                        ;; A further jump from here has a backend.
+                                        (eq (xref-find-backend) 'eglot)
+                                        (xref-backend-definitions
+                                         'eglot (xref-backend-identifier-at-point 'eglot))))))))
+(defvar eglot--servers-by-project)
+
 ;; SPC S asks the server for workspace symbols across crates.
 (setq session-scripts
       (append session-scripts
