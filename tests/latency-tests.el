@@ -83,6 +83,17 @@
       (set-buffer-modified-p nil)
       (kill-buffer))))
 
+(ert-deftest latency-text-object-rust ()
+  "Selecting a function in a 10,000-line Rust file stays within budget."
+  (let ((file (latency--file "objects.rs" 2500
+                             "fn f%d(x: i32) -> i32 {\n    if x > %d { return x; }\n    x\n}\n")))
+    (with-current-buffer (find-file-noselect file)
+      (goto-char (/ (point-max) 2))
+      (latency--should
+       (latency--best (lambda () (+evil-a-function 1))))
+      (should (equal (seq-take (+evil-a-function 1) 2) '(78869 78932)))
+      (kill-buffer))))
+
 (ert-deftest latency-gc-pause ()
   "A collection after `gc-cons-threshold' bytes of garbage is within budget.
 This is the longest pause that can interrupt a command."

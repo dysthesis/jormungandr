@@ -151,6 +151,109 @@ After a =/= search, every match stays highlighted until the next search or =:noh
 (+bind y-or-n-p-map "SPC" #'y-or-n-p-insert-other)
 #+end_src
 
+* Tree-sitter text objects
+
+In a buffer with a Tree-sitter parser, select and move by syntax, as in Poincare's Neovim setup. Each object takes =a= for the whole node or =i= for its body, after an operator or in Visual state: =daf= deletes a function and =vic= selects the body of a class. If point is not inside such a node, the object uses the next one. The queries come from [[https://github.com/meain/evil-textobj-tree-sitter][evil-textobj-tree-sitter]], a port of nvim-treesitter-textobjects; a language without a query, or without a kind of node, reports that there is none.
+
+| Key       | Object      |
+|-----------+-------------|
+| =af= / =if= | Function    |
+| =ac= / =ic= | Class       |
+| =aP= / =iP= | Parameter   |
+| =ai= / =ii= | Conditional |
+| =al= / =il= | Loop        |
+| =a#= / =i#= | Comment     |
+
+=]m= and =[m= move to the start of the next and previous function, =]M= and =[M= to its end. =]P=, =[P=, =]p= and =[p= do the same for parameters. A count repeats the move. They are jumps, so =C-o= returns.
+
+The parameter queries capture a trailing comma as a separate node, so =aP= selects a parameter without its comma, and =]P= skips commas.
+
+One object or move queries the whole buffer: about 30 ms in a 10,000-line Rust file. The package loads at the first use, which adds about 10 ms once.
+
+#+begin_src emacs-lisp
+;; The definition macros below expand to calls into these.
+(use-package evil :defer t
+  :functions (evil-set-command-properties evil-get-command-property
+              evil-range evil-range-p evil-range-beginning evil-range-end
+              evil-range-union evil-expand-range evil-contract-range
+              evil-set-range-properties evil-set-type evil-type
+              evil-text-object-make-linewise evil-visual-make-selection
+              evil-visual-range evil-visual-state-p))
+(use-package evil-textobj-tree-sitter :defer t
+  :commands evil-textobj-tree-sitter-goto-textobj)
+(declare-function evil-textobj-tree-sitter--range "evil-textobj-tree-sitter-core")
+(autoload 'evil-textobj-tree-sitter--range "evil-textobj-tree-sitter-core")
+
+(defmacro +evil--define-object (name group)
+  "Define text object NAME that selects the nearest Tree-sitter GROUP.
+GROUP is a capture name such as \"function.outer\"."
+  `(evil-define-text-object ,name (count &optional _beg _end _type)
+     ,(format "Select the %s around point or after it." group)
+     (let ((range (evil-textobj-tree-sitter--range count '(,(intern group)))))
+       (unless range (user-error "No %s here" ,group))
+       (evil-range (car range) (cdr range)))))
+
+(+evil--define-object +evil-a-function "function.outer")
+(+evil--define-object +evil-inner-function "function.inner")
+(+evil--define-object +evil-a-class "class.outer")
+(+evil--define-object +evil-inner-class "class.inner")
+(+evil--define-object +evil-a-parameter "parameter.outer")
+(+evil--define-object +evil-inner-parameter "parameter.inner")
+(+evil--define-object +evil-a-conditional "conditional.outer")
+(+evil--define-object +evil-inner-conditional "conditional.inner")
+(+evil--define-object +evil-a-loop "loop.outer")
+(+evil--define-object +evil-inner-loop "loop.inner")
+(+evil--define-object +evil-a-comment "comment.outer")
+(+evil--define-object +evil-inner-comment "comment.inner")
+
+(+bind evil-outer-text-objects-map
+  "f" #'+evil-a-function
+  "c" #'+evil-a-class
+  "P" #'+evil-a-parameter
+  "i" #'+evil-a-conditional
+  "l" #'+evil-a-loop
+  "#" #'+evil-a-comment)
+(+bind evil-inner-text-objects-map
+  "f" #'+evil-inner-function
+  "c" #'+evil-inner-class
+  "P" #'+evil-inner-parameter
+  "i" #'+evil-inner-conditional
+  "l" #'+evil-inner-loop
+  "#" #'+evil-inner-comment)
+
+(defmacro +evil--define-move (name thing group previous end)
+  "Define motion NAME to the start or END of the next or PREVIOUS GROUP.
+THING names the node in the documentation."
+  `(evil-define-motion ,name (count)
+     ,(format "Go to the %s of the %s %s." (if end "end" "start")
+              (if previous "previous" "next") thing)
+     :jump t
+     :type ,(if end 'inclusive 'exclusive)
+     (dotimes (_ (or count 1))
+       (evil-textobj-tree-sitter-goto-textobj ,group ,previous ,end))))
+
+(+evil--define-move +evil-next-function-start "function" "function.outer" nil nil)
+(+evil--define-move +evil-previous-function-start "function" "function.outer" t nil)
+(+evil--define-move +evil-next-function-end "function" "function.outer" nil t)
+(+evil--define-move +evil-previous-function-end "function" "function.outer" t t)
+;; The queries capture a parameter's trailing comma as a second
+;; `parameter.outer', so moving by the outer node stopped on each comma.
+(+evil--define-move +evil-next-parameter-start "parameter" "parameter.inner" nil nil)
+(+evil--define-move +evil-previous-parameter-start "parameter" "parameter.inner" t nil)
+(+evil--define-move +evil-next-parameter-end "parameter" "parameter.inner" nil t)
+(+evil--define-move +evil-previous-parameter-end "parameter" "parameter.inner" t t)
+
+(+bind evil-motion-state-map
+  "] m" #'+evil-next-function-start
+  "[ m" #'+evil-previous-function-start
+  "] M" #'+evil-next-function-end
+  "[ M" #'+evil-previous-function-end
+  "] P" #'+evil-next-parameter-start
+  "[ P" #'+evil-previous-parameter-start
+  "] p" #'+evil-next-parameter-end
+  "[ p" #'+evil-previous-parameter-end)
+#+end_src
+
 * Symbol index
 
 =SPC s= builds the symbol list from the whole buffer, at about 4 ms per 1,000 lines, so it takes 80 ms in a 20,000-line file. Consult keeps the list until the next edit. Rebuild it in idle time after each edit in the selected buffer, so =SPC s= usually finds it ready.
