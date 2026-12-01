@@ -83,4 +83,11 @@
   (should (eq (keymap-lookup vertico-map "C-j") #'vertico-next))
   (should (eq (keymap-lookup vertico-map "C-k") #'vertico-previous)))
 
+(ert-deftest keys-leader-does-not-answer-yes ()
+  "SPC in a yes-or-no prompt does not mean yes."
+  (let ((map (make-composed-keymap y-or-n-p-map query-replace-map)))
+    (should (eq (keymap-lookup map "SPC") #'y-or-n-p-insert-other))
+    (should (eq (command-remapping (keymap-lookup map "y") nil (list map))
+                #'y-or-n-p-insert-y))))
+
 ;;; keys-tests.el ends here
