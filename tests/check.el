@@ -141,6 +141,7 @@ ownership checks.  Hooks are exempt because modes add to them."
     (evil-visual-state-map evil-visual-state)
     (evil-insert-state-map evil-insert-state)
     (vertico-map minibuffer)
+    (y-or-n-p-map y-or-n-p)
     (org-mode-map check--org-normal)
     (org-mode-map check--org-visual)
     (org-mode-map check--org-insert)
@@ -173,17 +174,23 @@ checked in each Evil state.")
   "Return the effective binding of KEY after calling ENTER.
 Start in a fresh `text-mode' buffer.  For `minibuffer', use
 Vertico's local map in a buffer with the minibuffer's minor modes,
-because a daemon without a frame cannot read from the minibuffer."
+because a daemon without a frame cannot read from the minibuffer.
+For `y-or-n-p', use the map that `y-or-n-p' reads with."
   (with-temp-buffer
     (switch-to-buffer (current-buffer))
-    (if (eq enter 'minibuffer)
-        ;; Evil is off in the minibuffer unless `evil-want-minibuffer'.
-        (progn (when (and (fboundp 'evil-local-mode)
-                          (not (bound-and-true-p evil-want-minibuffer)))
-                 (evil-local-mode -1))
-               (use-local-map vertico-map))
-      (text-mode)
-      (when enter (funcall enter)))
+    (pcase enter
+      ('minibuffer
+       ;; Evil is off in the minibuffer unless `evil-want-minibuffer'.
+       (when (and (fboundp 'evil-local-mode)
+                  (not (bound-and-true-p evil-want-minibuffer)))
+         (evil-local-mode -1))
+       (use-local-map vertico-map))
+      ;; The map that `y-or-n-p' reads its answer with.
+      ('y-or-n-p
+       (when (fboundp 'evil-local-mode) (evil-local-mode -1))
+       (use-local-map (make-composed-keymap y-or-n-p-map query-replace-map)))
+      (_ (text-mode)
+         (when enter (funcall enter))))
     (key-binding (key-parse key))))
 
 (defconst check-hidden-keys

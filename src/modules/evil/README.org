@@ -128,6 +128,14 @@ Elsewhere, pick from the symbols of open project buffers."
     "C-k" #'vertico-previous))
 #+end_src
 
+* Yes-or-no prompts
+
+=y-or-n-p= reads its answer with =query-replace-map=, where =SPC= means "yes". With short answers, every yes-or-no question takes that map, so a leader key pressed just as a prompt appears confirms it: killing a modified buffer, deleting a file. Make =SPC= insert itself, which the prompt rejects; =y= still answers yes.
+
+#+begin_src emacs-lisp
+(+bind y-or-n-p-map "SPC" #'y-or-n-p-insert-other)
+#+end_src
+
 * Symbol index
 
 =SPC s= builds the symbol list from the whole buffer, at about 4 ms per 1,000 lines, so it takes 80 ms in a 20,000-line file. Consult keeps the list until the next edit. Rebuild it in idle time after each edit in the selected buffer, so =SPC s= usually finds it ready.
