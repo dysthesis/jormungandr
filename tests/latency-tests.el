@@ -94,6 +94,20 @@
       (should (equal (seq-take (+evil-a-function 1) 2) '(78869 78932)))
       (kill-buffer))))
 
+(ert-deftest latency-fold-rust ()
+  "TAB and zm on a function in a 10,000-line Rust file stay within budget."
+  (let ((file (latency--file "fold.rs" 2500
+                             "fn f%d(x: i32) -> i32 {\n    if x > %d { return x; }\n    x\n}\n")))
+    (with-current-buffer (find-file-noselect file)
+      (goto-char (/ (point-max) 2))
+      (beginning-of-line)
+      (latency--should
+       (latency--best (lambda () (+fold-toggle-or-jump 1) (+fold-toggle-or-jump 1))))
+      ;; zm closes every fold at once; zr opens them.
+      (latency--should
+       (latency--best (lambda () (kirigami-close-folds) (kirigami-open-folds)) 3))
+      (kill-buffer))))
+
 (ert-deftest latency-gc-pause ()
   "A collection after `gc-cons-threshold' bytes of garbage is within budget.
 This is the longest pause that can interrupt a command."

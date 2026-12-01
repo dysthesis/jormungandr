@@ -1,0 +1,116 @@
+#+title: Code folding
+
+* Backends
+
+Each buffer gets one way to fold:
+
+- [[https://github.com/emacs-tree-sitter/treesit-fold][treesit-fold]] folds syntax nodes, such as a function body or a list of arguments, in a Tree-sitter buffer whose language it has rules for. A closed fold shows a summary of its doc comment if there is one, else an ellipsis.
+- =outline-minor-mode= folds Markdown sections under their headings. =markdown-ts-mode= turns it on.
+- The built-in hideshow folds balanced blocks in other code, such as Emacs Lisp.
+
+treesit-fold reads the buffer's first parser. In some modes that is an embedded language, such as HEEx in =elixir-ts-mode=, or its rules name nodes that the grammar from nixpkgs does not have, such as in =go-mod-ts-mode=. Then its queries fail on every fold. Compile its rules once for each major mode, and use hideshow if they fail. That takes under 8 ms, once.
+
+#+begin_src emacs-lisp
+(use-package +evil :demand t)
+(require 'colour)
+(use-package treesit-fold :defer t
+  :defines treesit-fold-range-alist
+  :functions treesit-fold--foldable-node-at-pos
+  :config
+  (colour-add-faces
+   '(treesit-fold-replacement-face :foreground fg-dim
+     :box (:line-width -1 :color border))
+   '(treesit-fold-replacement-mouse-face :foreground fg
+     :box (:line-width -1 :color border))))
+(use-package hideshow :ensure nil :defer t
+  :functions (hs-already-hidden-p hs-get-first-block-on-line))
+(use-package outline :ensure nil :defer t
+  :functions outline-on-heading-p)
+
+(defvar +fold--valid-rules (make-hash-table :test #'eq)
+  "Whether treesit-fold's rules compile, for each major mode, as (VALID).")
+
+(defun +fold--tree-sitter-p ()
+  "Return non-nil if treesit-fold can fold this buffer."
+  (when-let* (((treesit-parser-list))
+              (rules (progn (require 'treesit-fold)
+                            (alist-get major-mode treesit-fold-range-alist))))
+    (car (with-memoization (gethash major-mode +fold--valid-rules)
+           (list (treesit-query-valid-p
+                  (treesit-node-language (treesit-buffer-root-node))
+                  (mapcar (lambda (rule) (list (car rule))) rules)))))))
+
+(defun +fold-setup ()
+  "Turn on the fold backend that suits this buffer."
+  (cond ((+fold--tree-sitter-p) (treesit-fold-mode 1))
+        ((bound-and-true-p outline-minor-mode))
+        ;; Hideshow needs comment syntax and says so otherwise.
+        ((and (derived-mode-p 'prog-mode) comment-start comment-end)
+         (hs-minor-mode 1))))
+
+(add-hook 'after-change-major-mode-hook #'+fold-setup)
+#+end_src
+
+* Keys
+
+[[https://github.com/jamescherti/kirigami.el][Kirigami]] gives every backend, and Org, the same commands. Evil's =z= keys use them. Kirigami also keeps point's column and keeps a closed heading on screen.
+
+| Key   | Action                              |
+|-------+-------------------------------------|
+| =TAB=   | Toggle the fold that starts on this line |
+| =za=    | Toggle the fold at point            |
+| =zo= / =zO= | Open the fold / and the folds in it |
+| =zc=    | Close the fold at point             |
+| =zr= / =zm= | Open / close every fold             |
+
+=TAB= acts only on a fold that starts on point's line, such as a function's header or a Markdown heading, or a closed fold on that line. Elsewhere it jumps forward through Evil's jump list, as before, with its count. =za= also closes the fold around point. Org keeps =TAB= for =org-cycle=. A terminal sends the same key for =TAB= and =C-i=, so both act alike.
+
+Folds open when you edit them or when a search moves into them. =zm= closes about 2,500 folds in a 10,000-line file in 75 ms.
+
+#+begin_src emacs-lisp
+(use-package kirigami :defer t
+  :commands (kirigami-open-fold kirigami-open-fold-rec kirigami-close-fold
+             kirigami-toggle-fold kirigami-open-folds kirigami-close-folds)
+  :functions (kirigami--treesit-fold-normalize-point
+              kirigami--treesit-fold-overlay-on-current-line))
+(use-package evil :defer t
+  :functions (evil-jump-forward evil-declare-not-repeat))
+
+(defun +fold-at-line-p ()
+  "Return non-nil if a fold starts on this line, or one is closed on it."
+  (let ((bol (pos-bol)) (eol (pos-eol)))
+    (cond
+     ((bound-and-true-p treesit-fold-mode)
+      ;; Look where `kirigami-toggle-fold' would act.
+      (require 'kirigami)
+      (save-excursion
+        (kirigami--treesit-fold-normalize-point)
+        (or (kirigami--treesit-fold-overlay-on-current-line)
+            (when-let* ((node (treesit-fold--foldable-node-at-pos)))
+              (<= bol (treesit-node-start node) eol)))))
+     ((bound-and-true-p outline-minor-mode)
+      (save-excursion (goto-char bol) (outline-on-heading-p)))
+     ((bound-and-true-p hs-minor-mode)
+      (or (hs-already-hidden-p)
+          (save-excursion (goto-char bol) (hs-get-first-block-on-line)))))))
+
+(defun +fold-toggle-or-jump (count)
+  "Toggle the fold on this line, or jump forward COUNT times.
+See `+fold-at-line-p'."
+  (interactive "p")
+  (if (+fold-at-line-p)
+      (kirigami-toggle-fold)
+    (evil-jump-forward count)))
+;; `.' repeats the last edit, not a fold.
+(evil-declare-not-repeat #'+fold-toggle-or-jump)
+
+(+bind evil-normal-state-map
+  "<tab>" #'+fold-toggle-or-jump
+  "TAB" #'+fold-toggle-or-jump
+  "z a" #'kirigami-toggle-fold
+  "z o" #'kirigami-open-fold
+  "z O" #'kirigami-open-fold-rec
+  "z c" #'kirigami-close-fold
+  "z r" #'kirigami-open-folds
+  "z m" #'kirigami-close-folds)
+#+end_src

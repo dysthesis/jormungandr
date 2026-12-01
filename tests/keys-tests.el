@@ -15,7 +15,7 @@
     (should (eq (key-binding (kbd "SPC f")) #'+evil-find-file))
     (should (eq (key-binding (kbd "SPC /")) #'consult-ripgrep))
     (should (eq (key-binding (kbd "<f1> k")) #'describe-key))
-    (should (eq (key-binding (kbd "<tab>")) #'evil-jump-forward))
+    (should (eq (key-binding (kbd "<tab>")) #'+fold-toggle-or-jump))
     (should (eq (key-binding (kbd "<backtab>")) #'evil-jump-backward))
     (should (eq (key-binding (kbd "SPC a")) #'eglot-code-actions))
     (should (eq (key-binding (kbd "SPC S")) #'+evil-find-symbol))
@@ -145,5 +145,66 @@
     (should (looking-at "x: i32"))
     (goto-char (point-max))
     (should-error (execute-kbd-macro "]m"))))
+
+(defun keys-tests--folded-p ()
+  "Return non-nil if text on the line after point is hidden."
+  (save-excursion (forward-line 1) (invisible-p (point))))
+
+(ert-deftest keys-fold-backend-per-buffer ()
+  "Tree-sitter code uses treesit-fold, other code hideshow, Markdown outline."
+  (keys-tests--rust "fn a() {\n    1\n}\n"
+    (should treesit-fold-mode))
+  (with-temp-buffer
+    (emacs-lisp-mode)
+    (should hs-minor-mode)
+    (should-not (bound-and-true-p treesit-fold-mode)))
+  (with-temp-buffer
+    (markdown-ts-mode)
+    (should outline-minor-mode))
+  ;; The rules for go.mod name nodes that the grammar lacks.
+  (with-temp-buffer
+    (go-mod-ts-mode)
+    (should-not (bound-and-true-p treesit-fold-mode))
+    (should hs-minor-mode)))
+
+(ert-deftest keys-tab-toggles-fold-or-jumps ()
+  "TAB folds the block that starts on the line, else jumps forward."
+  (keys-tests--rust "fn a() {\n    1\n}\n\nfn b() {\n    2\n}\n"
+    (execute-kbd-macro (kbd "<tab>"))
+    (should (keys-tests--folded-p))
+    (execute-kbd-macro (kbd "<tab>"))
+    (should-not (keys-tests--folded-p))
+    (execute-kbd-macro "zm")
+    (should (keys-tests--folded-p))
+    (execute-kbd-macro "zr")
+    (should-not (keys-tests--folded-p))
+    ;; A blank line starts no fold: TAB goes to the newer jump.
+    (forward-line 3)
+    (should (looking-at "$"))
+    (let ((blank (point)))
+      (execute-kbd-macro "G")
+      (execute-kbd-macro (kbd "C-o"))
+      (should (= (point) blank))
+      (execute-kbd-macro (kbd "<tab>"))
+      (should (= (point) (point-max))))))
+
+(ert-deftest keys-tab-folds-elisp-and-markdown ()
+  "TAB folds with hideshow and outline too."
+  (with-temp-buffer
+    (switch-to-buffer (current-buffer))
+    (insert "(defun f ()\n  1)\n")
+    (emacs-lisp-mode)
+    (evil-normal-state)
+    (goto-char (point-min))
+    (execute-kbd-macro (kbd "<tab>"))
+    (should (keys-tests--folded-p)))
+  (with-temp-buffer
+    (switch-to-buffer (current-buffer))
+    (insert "# A\n\ntext\n")
+    (markdown-ts-mode)
+    (evil-normal-state)
+    (goto-char (point-min))
+    (execute-kbd-macro (kbd "<tab>"))
+    (should (keys-tests--folded-p))))
 
 ;;; keys-tests.el ends here
