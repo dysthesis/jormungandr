@@ -341,3 +341,210 @@ Run after the global functions, so a new line is already indented."
 
 (add-hook 'rust-ts-mode-hook #'+rust--typing-setup)
 #+end_src
+
+* Runnables
+
+Run the program or test at point. The commands come from rust-analyzer's `experimental/runnables` request, which lists the runnables of a file: `fn main`, examples, test modules, tests, integration tests and package-wide `cargo test` and `cargo check`. Each has its source range and the exact Cargo arguments, such as `test --package ide-model --lib -- counter::tests::adds_values --exact`. The request takes 1–5 ms, so it runs when a command needs it, not on a timer.
+
+- `SPC x x` runs the innermost runnable around point. Outside any, it runs the nearest one above point, else the package's tests.
+- `SPC x f` picks a runnable of the file.
+- `SPC x l` runs the last command again, from any buffer.
+
+The keys work in any buffer. Outside a buffer that rust-analyzer manages, `SPC x x` and `SPC x f` say so and do nothing.
+
+With a prefix argument, each command shows the command line for editing first. Edited commands stay in the minibuffer history, which savehist keeps between sessions.
+
+The command runs in a compilation buffer named after the workspace. Its built-in rules make compiler errors and `panicked at` lines jump to the source with `next-error`. When a test run ends, the echo area shows the totals and the names of failed tests, read from libtest's normal text output. libtest's JSON output would need `RUSTC_BOOTSTRAP=1` on stable Rust.
+
+Eglot sends edits to the server after a short idle delay. The request first sends any pending edits, so the ranges match the buffer. That uses Eglot's internal `eglot--signal-textDocument/didChange`; Eglot has no public function for it.
+
+#+begin_src emacs-lisp
+(use-package eglot :ensure nil :defer t
+  :functions (eglot-current-server eglot-server-capable eglot-path-to-uri
+              eglot-uri-to-path eglot-range-region))
+(declare-function eglot--signal-textDocument/didChange "eglot")
+(declare-function jsonrpc-request "jsonrpc")
+(declare-function compilation-start "compile")
+(defvar compilation-ask-about-save)
+(defvar compilation-save-buffers-predicate)
+(defvar compilation-environment)
+
+(defvar +rust-run-history nil
+  "Commands run with `+rust-run-at-point' and related commands, newest first.")
+
+(defvar +rust--last-run nil
+  "The last run, as (COMMAND DIRECTORY ENVIRONMENT), or nil.")
+
+(defvar +rust--last-buffer nil
+  "The compilation buffer of the last run, or nil.")
+
+(defvar +rust-last-result nil
+  "Test totals of the last run, or nil if it ran no tests.
+The value is (:passed N :failed N :ignored N :failures NAMES).")
+
+(defun +rust--request-runnables ()
+  "Return the runnables that rust-analyzer gives for this buffer."
+  (unless (and (fboundp 'eglot-current-server) (eglot-current-server))
+    (user-error "rust: no rust-analyzer connection in this buffer"))
+  (unless (eglot-server-capable :experimental :runnables)
+    (user-error "rust: this language server does not list runnables"))
+  (eglot--signal-textDocument/didChange)
+  (append (jsonrpc-request (eglot-current-server) :experimental/runnables
+                           `(:textDocument (:uri ,(eglot-path-to-uri buffer-file-name)))
+                           :timeout 5)
+          nil))
+
+(defun +rust--runnable-region (runnable)
+  "Return the (BEG . END) of RUNNABLE in this buffer, or nil."
+  (when-let* ((location (plist-get runnable :location))
+              (uri (plist-get location :targetUri))
+              ((equal (file-truename (eglot-uri-to-path uri))
+                      (file-truename buffer-file-name))))
+    (eglot-range-region (plist-get location :targetRange))))
+
+(defun +rust--package-test-p (runnable)
+  "Return non-nil if RUNNABLE is a package-wide `cargo test'."
+  (and (null (plist-get runnable :location))
+       (equal (seq-first (plist-get (plist-get runnable :args) :cargoArgs)) "test")))
+
+(defun +rust--runnable-at-point (runnables)
+  "Return the runnable of RUNNABLES to run at point, or nil.
+Prefer the smallest one around point, then the nearest one above
+point, then the package's tests."
+  (let* ((located (seq-keep (lambda (r)
+                              (when-let* ((region (+rust--runnable-region r)))
+                                (cons region r)))
+                            runnables))
+         (around (seq-filter (lambda (x) (<= (caar x) (point) (cdar x))) located))
+         (above (seq-filter (lambda (x) (<= (caar x) (point))) located)))
+    (cond (around
+           ;; The smallest region is the innermost runnable.
+           (cdar (sort around (lambda (a b) (< (- (cdar a) (caar a))
+                                               (- (cdar b) (caar b)))))))
+          (above
+           (cdar (sort above (lambda (a b) (> (caar a) (caar b))))))
+          (t (seq-find #'+rust--package-test-p runnables)))))
+
+(defun +rust--quote (argument)
+  "Quote ARGUMENT for the shell only if it needs it.
+Test paths such as `a::b' stay readable in the edit prompt."
+  (if (string-match-p "\\`[[:alnum:]_:./=+,@%-]+\\'" argument)
+      argument
+    (shell-quote-argument argument)))
+
+(defun +rust--command (runnable)
+  "Return (COMMAND DIRECTORY ENVIRONMENT) that runs RUNNABLE."
+  (let* ((args (plist-get runnable :args))
+         (executable (append (plist-get args :executableArgs) nil)))
+    (list (mapconcat #'+rust--quote
+                     (append (list (or (plist-get args :overrideCargo) "cargo"))
+                             (append (plist-get args :cargoArgs) nil)
+                             (and executable (cons "--" executable)))
+                     " ")
+          (file-name-as-directory
+           (or (plist-get args :cwd) (plist-get args :workspaceRoot) default-directory))
+          (cl-loop for (key value) on (plist-get args :environment) by #'cddr
+                   collect (format "%s=%s" (substring (symbol-name key) 1) value)))))
+
+(defun +rust--test-result ()
+  "Return the test totals and failed tests in this buffer, or nil.
+Read libtest's `test result:' and `... FAILED' lines."
+  (save-excursion
+    (goto-char (point-min))
+    (let ((passed 0) (failed 0) (ignored 0) failures seen)
+      (while (re-search-forward
+              "^test result: [A-Za-z]+\\. \\([0-9]+\\) passed; \\([0-9]+\\) failed; \\([0-9]+\\) ignored"
+              nil t)
+        (setq seen t
+              passed (+ passed (string-to-number (match-string 1)))
+              failed (+ failed (string-to-number (match-string 2)))
+              ignored (+ ignored (string-to-number (match-string 3)))))
+      (goto-char (point-min))
+      (while (re-search-forward "^test \\(.+?\\) \\.\\.\\. FAILED$" nil t)
+        (push (match-string 1) failures))
+      (and seen (list :passed passed :failed failed :ignored ignored
+                      :failures (nreverse failures))))))
+
+(defun +rust--report (buffer _status)
+  "Show the test totals of the run in BUFFER."
+  (with-current-buffer buffer
+    (when-let* ((result (+rust--test-result)))
+      (setq +rust-last-result result)
+      (message "cargo test: %d passed, %d failed, %d ignored%s"
+               (plist-get result :passed) (plist-get result :failed)
+               (plist-get result :ignored)
+               (if-let* ((failures (plist-get result :failures)))
+                   (format " (%s)" (string-join failures ", "))
+                 "")))))
+
+(defun +rust--start (command directory environment)
+  "Run COMMAND in DIRECTORY with ENVIRONMENT in a compilation buffer."
+  (require 'compile)
+  (save-some-buffers (not compilation-ask-about-save)
+                     compilation-save-buffers-predicate)
+  (unless (equal (car +rust-run-history) command)
+    (add-to-history '+rust-run-history command))
+  (setq +rust--last-run (list command directory environment)
+        +rust-last-result nil)
+  (let* ((default-directory directory)
+         (compilation-environment environment)
+         (name (format "*cargo: %s*" (file-name-nondirectory (directory-file-name directory))))
+         (buffer (compilation-start command nil (lambda (_) name))))
+    (with-current-buffer buffer
+      (add-hook 'compilation-finish-functions #'+rust--report nil t))
+    (setq +rust--last-buffer buffer)))
+
+(defun +rust--edit (command edit)
+  "Return COMMAND, or the edited command if EDIT is non-nil."
+  (if edit (read-shell-command "Run: " command '+rust-run-history) command))
+
+(defun +rust--run (runnable edit)
+  "Run RUNNABLE; with EDIT non-nil, edit the command first."
+  (pcase-let ((`(,command ,directory ,environment) (+rust--command runnable)))
+    (+rust--start (+rust--edit command edit) directory environment)))
+
+(defun +rust-run-at-point (&optional edit)
+  "Run the Cargo target or test at point.
+With a prefix argument EDIT, edit the command first."
+  (interactive "P")
+  (let ((runnable (+rust--runnable-at-point (+rust--request-runnables))))
+    (unless runnable (user-error "rust: nothing to run here"))
+    (+rust--run runnable edit)))
+
+(defun +rust--runnable-label (runnable)
+  "Return a picker label for RUNNABLE, with its line if it has one."
+  (if-let* ((start (plist-get (plist-get (plist-get runnable :location) :targetRange) :start)))
+      (format "%s  :%d" (plist-get runnable :label) (1+ (plist-get start :line)))
+    (plist-get runnable :label)))
+
+(defun +rust-run-pick (&optional edit)
+  "Pick a runnable of this file and run it.
+With a prefix argument EDIT, edit the command first."
+  (interactive "P")
+  (let* ((choices (mapcar (lambda (r) (cons (+rust--runnable-label r) r))
+                          (+rust--request-runnables)))
+         (table (lambda (string pred action)
+                  (if (eq action 'metadata)
+                      '(metadata (display-sort-function . identity))
+                    (complete-with-action action choices string pred)))))
+    (unless choices (user-error "rust: nothing to run in this file"))
+    (+rust--run (cdr (assoc (completing-read "Run: " table nil t) choices)) edit)))
+
+(defun +rust-run-last (&optional edit)
+  "Run the last runnable command again.
+With a prefix argument EDIT, edit the command first."
+  (interactive "P")
+  (unless +rust--last-run (user-error "rust: nothing has run yet"))
+  (pcase-let ((`(,command ,directory ,environment) +rust--last-run))
+    (+rust--start (+rust--edit command edit) directory environment)))
+#+end_src
+
+#+begin_src emacs-lisp
+(use-package evil :defer t
+  :defines (evil-normal-state-map evil-visual-state-map)
+  :config
+  (+bind (evil-normal-state-map evil-visual-state-map)
+    "SPC x x" #'+rust-run-at-point
+    "SPC x f" #'+rust-run-pick
+    "SPC x l" #'+rust-run-last))
+#+end_src

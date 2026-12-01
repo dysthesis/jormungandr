@@ -179,6 +179,32 @@ one position; join them as they appear."
   "Last hint state seen by the inlay hint check.")
 
 
+;; SPC x x runs the test at point; SPC x l runs it again; SPC x x on
+;; fn main runs the program.
+(setq session-scripts
+      (append session-scripts
+              (list (list (rust-session--file "model/src/counter.rs")
+                          "g g / a d d s _ v a l u e s <return> SPC x x |"
+                          :ready (lambda () (setq +rust-last-result nil) t)
+                          :check (lambda ()
+                                   (and +rust-last-result
+                                        (equal (plist-get +rust-last-result :passed) 1)
+                                        (equal (plist-get +rust-last-result :failed) 0)
+                                        (string-match-p "--exact" (car +rust-run-history)))))
+                    (list (rust-session--file "model/src/counter.rs")
+                          "SPC x l |"
+                          :ready (lambda () (setq +rust-last-result nil) t)
+                          :check (lambda () (equal (plist-get +rust-last-result :passed) 1)))
+                    (list (rust-session--file "demo/src/main.rs")
+                          "g g / f n SPC m a i n <return> SPC x x |"
+                          :check (lambda ()
+                                   (when-let* ((buffer +rust--last-buffer))
+                                     (with-current-buffer buffer
+                                       (and (not (get-buffer-process buffer))
+                                            (save-excursion
+                                              (goto-char (point-min))
+                                              (search-forward "count: " nil t))))))))))
+
 ;; SPC r lists references in the picker, sorted, and RET jumps.
 (setq session-scripts
       (append session-scripts
