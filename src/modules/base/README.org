@@ -137,6 +137,10 @@ on macOS lacks that flag; there Dired keeps the plain order unless GNU
   ;; walks the history is not measurably slower.
   (+set undo-limit (* 8 1024 1024)
         undo-strong-limit (* 12 1024 1024))
+  ;; Indent with spaces.  With the default, Emacs Lisp and shell
+  ;; indentation inserted tabs, although this repository's Lisp has
+  ;; none; modes whose language needs tabs, such as Make, still set them.
+  (+set indent-tabs-mode nil)
   (+set save-interprogram-paste-before-kill t
         kill-do-not-save-duplicates t
         sentence-end-double-space nil))
