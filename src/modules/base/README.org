@@ -53,7 +53,9 @@ notifications to polling.
 #+end_src
 
 Keep backups, auto-saves, lock files, minibuffer history and saved
-point positions under the state directory. Auto-save (=#file#=) and
+point positions under the state directory. Record recent files, which =SPC b= offers after the
+open buffers. Loading the list takes 8 ms, so start it with the first
+file visited, not at startup. Auto-save (=#file#=) and
 lock (=.#file=) files otherwise appear next to the file, where version
 control records them. Hash the full path in their names, so files with
 the same name in different directories do not collide. =M-x
@@ -74,6 +76,17 @@ directories itself.
         `((".*" ,(+base--state-directory "auto-save") sha1))
         lock-file-name-transforms
         `((".*" ,(+base--state-directory "lock") sha1))))
+(defun +base-enable-recentf ()
+  "Turn on recent-file tracking once, when the first file opens."
+  (remove-hook 'find-file-hook #'+base-enable-recentf)
+  (+set recentf-mode t)
+  (recentf-track-opened-file))
+
+(use-package recentf :ensure nil :defer t
+  :functions (recentf-track-opened-file)
+  :init
+  (+set recentf-max-saved-items 200)
+  (add-hook 'find-file-hook #'+base-enable-recentf))
 (use-package savehist :ensure nil :defer t
   :init (+set savehist-mode t))
 (use-package saveplace :ensure nil :defer t
