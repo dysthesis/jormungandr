@@ -149,6 +149,30 @@ Use =C-<arrow>= to move between windows. Split along the longer dimension.
   :init (windmove-default-keybindings 'control))
 #+end_src
 
+Ediff opens its control panel in a second frame, which a tiling compositor gives its own tile. Keep the panel in the frame that runs Ediff, and show the two versions side by side. Restore the window layout when Ediff quits, as [[https://github.com/doomemacs/core][Doom]] does.
+
+#+begin_src emacs-lisp
+(defvar +base--ediff-layout nil
+  "Window configuration before Ediff started, or nil.")
+
+(defun +base--ediff-save-layout ()
+  "Remember the window layout before Ediff changes it."
+  (setq +base--ediff-layout (current-window-configuration)))
+
+(defun +base--ediff-restore-layout ()
+  "Restore the window layout that Ediff replaced."
+  (when (window-configuration-p +base--ediff-layout)
+    (set-window-configuration +base--ediff-layout)
+    (setq +base--ediff-layout nil)))
+
+(use-package ediff :ensure nil :defer t
+  :init
+  (+set ediff-window-setup-function 'ediff-setup-windows-plain
+        ediff-split-window-function 'split-window-horizontally)
+  (add-hook 'ediff-before-setup-hook #'+base--ediff-save-layout)
+  (add-hook 'ediff-quit-hook #'+base--ediff-restore-layout 90))
+#+end_src
+
 * Help
 
 which-key separates keys from commands with an arrow, not ASCII
