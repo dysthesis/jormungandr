@@ -1,0 +1,51 @@
+--- a/evil-textobj-tree-sitter-core.el
++++ b/evil-textobj-tree-sitter-core.el
+@@ -284,15 +284,20 @@
+       (progn
+         (message "evil-textobj-tree-sitter: treesit parser is not available in %s" major-mode)
+         nil)
+-    (let* ((lang-name (alist-get major-mode evil-textobj-tree-sitter-major-mode-language-alist))
++    ;; jormungandr: use the language of the mode's primary parser.  The
++    ;; mode table named no queries for many modes, and the wrong ones for
++    ;; `bash-ts-mode' ("sh"); the first parser in the list can be an
++    ;; embedded language, such as HEEx in `elixir-ts-mode'.
++    (let* ((parser (or treesit-primary-parser (car (treesit-parser-list))))
++           (lang-name (symbol-name (treesit-parser-language parser)))
+            (user-query (alist-get major-mode query))
+-           (raw-query (if (eq user-query nil)
++           (raw-query (or user-query
+                           (evil-textobj-tree-sitter--get-query lang-name)
+-                        user-query))
++                          (user-error "No text objects for %s" lang-name)))
+            ;; Detect predicate style on first call using the current language.
+            (_ (evil-textobj-tree-sitter--detect-predicates (intern lang-name)))
+            (f-query (evil-textobj-tree-sitter--normalize-treesit-predicates raw-query))
+-           (root-node (treesit-buffer-root-node))
++           (root-node (treesit-parser-root-node parser))
+            (captures (treesit-query-capture root-node f-query)))
+       (seq-map (lambda (x)
+                  (list  (car x)
+@@ -348,15 +353,14 @@
+ ones that follow.  If a `QUERY' alist is provided and
+ it contains a current `major-mode',
+ we make use of that instead of the builtin query set."
+-  (cl-remove-duplicates (cl-remove-if-not (lambda (x)
+-                                            (member (car x) group))
+-                                          (if (evil-textobj-tree-sitter--use-builtin-treesitter)
+-                                              (evil-textobj-tree-sitter--treesit-get-nodes query)
+-                                            (evil-textobj-tree-sitter--elisp-tree-sitter-get-nodes query)))
+-                        :test (lambda (x y)
+-                                (and (eq (car x) (car y)) ;; names are equal
+-                                     (= (nth 1 x) (nth 1 y))
+-                                     (= (car (last x)) (car (last y)))))))
++  ;; jormungandr: each node is (NAME START END), so `equal' is the same
++  ;; test.  `seq-uniq' hashes long lists; `cl-remove-duplicates' with a
++  ;; :test compared every pair, 0.9 s for 2,500 functions.
++  (seq-uniq (cl-remove-if-not (lambda (x)
++                                (member (car x) group))
++                              (if (evil-textobj-tree-sitter--use-builtin-treesitter)
++                                  (evil-textobj-tree-sitter--treesit-get-nodes query)
++                                (evil-textobj-tree-sitter--elisp-tree-sitter-get-nodes query)))))
+ 
+ (defun evil-textobj-tree-sitter--get-within-and-after (group count query)
+   "Given a `GROUP' `QUERY' find `COUNT' number of nodes within in and after point."
