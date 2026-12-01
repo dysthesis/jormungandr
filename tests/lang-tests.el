@@ -75,6 +75,13 @@
         (+lang--refresh-visible-hints))
       (should (equal refreshed '((1 . 5)))))))
 
+(ert-deftest lang-every-tree-sitter-mode-has-a-parser ()
+  "Each built-in Tree-sitter mode that replaces a classic mode parses."
+  (dolist (mode (seq-uniq (mapcar #'cdr treesit-major-mode-remap-alist)))
+    (with-temp-buffer
+      (funcall mode)
+      (should (equal (list mode (and (treesit-parser-list) t)) (list mode t))))))
+
 (ert-deftest lang-compilation-output-is-plain ()
   "Compilation commands are asked for plain output, so `next-error' finds locations."
   (let* ((dir (make-temp-file "lang-compile" t))

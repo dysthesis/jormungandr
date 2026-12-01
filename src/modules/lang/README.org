@@ -1,8 +1,13 @@
 #+title: Programming languages
+#+grammars: bash c cpp cmake css c-sharp dockerfile elixir heex go gomod gowork
+#+grammars: html java javascript jsdoc json lua php phpdoc
+#+grammars: python ruby rust toml tsx typescript yaml
 
 * Tree-sitter modes
 
 Prefer Tree-sitter modes when their grammars are available. Nix supplies the grammars; Emacs does not download them.
+
+With =treesit-enabled-modes= set to =t=, every Tree-sitter mode built into Emacs replaces its classic mode. A mode without its grammar has no parser, so a file opened in it got no highlighting, and JSON, Java, Ruby and HTML files signalled an error. Ship the grammar of every built-in mode, including the grammars that a mode embeds, such as JSDoc in JavaScript and PHPDoc in PHP. They add about 20 MB to the closure. Language modules still list the grammars they need, so they keep working if this list changes.
 
 #+begin_src emacs-lisp
 (use-package treesit :ensure nil :demand t
