@@ -242,6 +242,38 @@ one position; join them as they appear."
                                                         (car +rust-run-history))))))))
 (defvar rust-session--failed-command nil)
 
+;; SPC x b sets a breakpoint, SPC x d builds and debugs the test, the
+;; session stops there with Rust types, and C-x C-a q quits.
+(defvar dape--connections)
+(declare-function dape--live-connection "dape")
+(declare-function dape--current-stack-frame "dape")
+(defun rust-session--debug-stop ()
+  "Return the stopped frame of the debug session, or nil."
+  (when-let* (((fboundp 'dape--live-connection))
+              (conn (dape--live-connection 'stopped t)))
+    (dape--current-stack-frame conn)))
+(defun rust-session--scope-text ()
+  "Return the text of dape's scope window, or nil."
+  (when-let* ((buffer (get-buffer "*dape-info Scope*")))
+    (with-current-buffer buffer (buffer-substring-no-properties (point-min) (point-max)))))
+(setq session-scripts
+      (append session-scripts
+              (list (list (rust-session--file "model/src/counter.rs")
+                          "g g / a s s e r t _ e q ! ( c o u n t e r <return> SPC x b SPC x d |"
+                          :check (lambda ()
+                                   (when-let* ((frame (rust-session--debug-stop)))
+                                     (and (equal (plist-get frame :name)
+                                                 "ide_model::counter::tests::adds_values")
+                                          (equal (plist-get frame :line) 32)
+                                          (string-match-p "Counter" (or (rust-session--scope-text) ""))))))
+                    (list (rust-session--file "model/src/counter.rs")
+                          "C-x C-a q |"
+                          :check (lambda ()
+                                   (and (null dape--connections)
+                                        (not (seq-find (lambda (p) (string-match-p "lldb\\|ide_model"
+                                                                                  (or (car (process-command p)) "")))
+                                                       (seq-filter #'process-live-p (process-list))))))))))
+
 ;; SPC r lists references in the picker, sorted, and RET jumps.
 (setq session-scripts
       (append session-scripts

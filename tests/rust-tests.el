@@ -336,6 +336,38 @@ indents as in real code."
   (let ((+rust--last-run '("cargo test" "/ws/" nil)) (+rust-last-result nil))
     (should-error (+rust-run-failed) :type 'user-error)))
 
+(ert-deftest rust-debug-build-and-config ()
+  "Debugging builds without running, then launches the built executable."
+  (should (equal (+rust--debug-cargo-args (nth 1 rust-tests--runnables))
+                 '("test" "--no-run" "--package" "ide-model" "--lib")))
+  (should (equal (+rust--debug-cargo-args
+                  '(:args (:cargoArgs ["run" "--package" "ide-demo" "--bin" "ide-demo"])))
+                 '("build" "--package" "ide-demo" "--bin" "ide-demo")))
+  (should-not (+rust--debug-cargo-args (nth 2 rust-tests--runnables)))
+  (let ((file (make-temp-file "cargo" nil ".json")))
+    (with-temp-file file
+      (insert "{\"reason\":\"compiler-artifact\",\"executable\":null}\n"
+              "{\"reason\":\"build-script-executed\"}\n"
+              "{\"reason\":\"compiler-artifact\",\"executable\":\"/ws/target/debug/deps/ide_model-1\"}\n"
+              "{\"reason\":\"build-finished\",\"success\":true}\n"))
+    (should (equal (+rust--artifacts file) '("/ws/target/debug/deps/ide_model-1")))
+    (delete-file file))
+  (cl-letf (((symbol-function '+rust--formatters) (lambda (_) "command script import \"x\"")))
+    (let ((config (+rust--debug-config "/ws/target/debug/deps/ide_model-1"
+                                       (nth 1 rust-tests--runnables))))
+      (should (equal (plist-get config 'command) "lldb-dap"))
+      (should (equal (plist-get config :program) "/ws/target/debug/deps/ide_model-1"))
+      (should (equal (plist-get config :args)
+                     ["counter::tests::adds_values" "--exact" "--nocapture"]))
+      (should (equal (plist-get config :cwd) "/ws/"))
+      (should (equal (plist-get config :env) ["RUST_BACKTRACE=short"]))
+      (should (equal (plist-get config :initCommands) ["command script import \"x\""])))))
+
+(ert-deftest rust-debug-without-lldb ()
+  "Without lldb-dap, debugging explains and does nothing."
+  (cl-letf (((symbol-function 'executable-find) #'ignore))
+    (should-error (+rust-debug-at-point) :type 'user-error)))
+
 (ert-deftest rust-runnables-without-server ()
   "Without a server the run commands explain and do nothing."
   (with-temp-buffer
