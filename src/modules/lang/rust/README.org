@@ -496,7 +496,9 @@ it is not recorded for `SPC x l'."
     (setq +rust--last-run (list command directory environment root)
           +rust-last-result nil))
   (let* ((default-directory directory)
-         (compilation-environment environment)
+         ;; Keep the shared settings, such as plain output; the runnable's
+         ;; own variables come first and so take precedence.
+         (compilation-environment (append environment compilation-environment))
          (name (format "*cargo: %s*" (file-name-nondirectory (directory-file-name directory))))
          (buffer (compilation-start command nil (lambda (_) name))))
     (with-current-buffer buffer
