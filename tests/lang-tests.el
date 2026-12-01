@@ -140,4 +140,26 @@
     (makefile-mode)
     (should indent-tabs-mode)))
 
+(ert-deftest base-auto-save-data-does-not-pause ()
+  "Opening a file with newer auto-save data reports it without a pause."
+  (let* ((file (expand-file-name "x.txt" (make-temp-file "base-auto-save" t)))
+         messages)
+    (with-temp-file file (insert "saved\n"))
+    (with-current-buffer (find-file-noselect file)
+      ;; A daemon started for a check may not auto-save by default.
+      (auto-save-mode 1)
+      (insert "unsaved ")
+      (do-auto-save t)
+      (should (file-exists-p buffer-auto-save-file-name))
+      (set-buffer-modified-p nil)
+      (kill-buffer))
+    ;; `after-find-file' warns only in interactive sessions.
+    (let ((start (float-time)) (noninteractive nil))
+      (cl-letf (((symbol-function 'message)
+                 (lambda (format &rest args)
+                   (when format (push (apply #'format-message format args) messages)))))
+        (kill-buffer (find-file-noselect file)))
+      (should (< (- (float-time) start) 0.1)))
+    (should (seq-find (lambda (m) (string-match-p "auto save data" m)) messages))))
+
 ;;; lang-tests.el ends here
