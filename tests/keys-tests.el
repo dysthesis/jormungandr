@@ -90,4 +90,19 @@
     (should (eq (command-remapping (keymap-lookup map "y") nil (list map))
                 #'y-or-n-p-insert-y))))
 
+(ert-deftest keys-escape-clears-search-highlights ()
+  "ESC in Normal state removes the highlights of the last search."
+  (with-temp-buffer
+    (switch-to-buffer (current-buffer))
+    (insert "one needle\ntwo needle\n")
+    (text-mode)
+    (evil-normal-state)
+    (goto-char (point-min))
+    (evil-ex-search-activate-highlight (list "needle" t t))
+    (evil-ex-hl-update-highlights)
+    (should (evil-ex-hl-active-p 'evil-ex-search))
+    (call-interactively (key-binding (kbd "<escape>")))
+    (should-not (evil-ex-hl-active-p 'evil-ex-search))
+    (should (evil-normal-state-p))))
+
 ;;; keys-tests.el ends here
