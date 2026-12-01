@@ -57,6 +57,17 @@
 Keep package defaults out of other modes: body width and extra fixed-pitch
 faces are local to this view. Mixed Pitch must not replace Evil's cursor.
 
+* Loading
+
+The first Org file took 480 ms to open. Of that, 300 ms loaded the link types in =org-modules=: Gnus, Rmail, MH-E, IRC, EWW, BBDB and w3m links load their mail, news and web clients. Keep only =doi:= and =info:= links. Web links do not need a module.
+
+Org itself still loads with the first Org file, in about 165 ms. Do not preload it in idle time: a larger heap makes every later garbage collection slower, about 10 to 14 ms each, in every session, including those that never open Org.
+
+#+begin_src emacs-lisp
+(use-package org :ensure nil :defer t
+  :init (+set org-modules '(ol-doi ol-info)))
+#+end_src
+
 * Font and guide geometry
 
 #+begin_src emacs-lisp
