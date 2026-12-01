@@ -130,6 +130,13 @@ on macOS lacks that flag; there Dired keeps the plain order unless GNU
 #+begin_src emacs-lisp
 (use-package emacs :ensure nil
   :init
+  ;; The defaults keep about 160 KB of undo history per buffer, so a
+  ;; few block edits, such as formatting or pasting, drop the oldest
+  ;; changes: after 400 edits of 20 lines, 157 could be undone.  Keep
+  ;; 8 MB, as Spacemacs does; all 400 remain, and a collection that
+  ;; walks the history is not measurably slower.
+  (+set undo-limit (* 8 1024 1024)
+        undo-strong-limit (* 12 1024 1024))
   (+set save-interprogram-paste-before-kill t
         kill-do-not-save-duplicates t
         sentence-end-double-space nil))

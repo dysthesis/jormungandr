@@ -109,4 +109,24 @@
             (should (search-forward "made-outside.txt" nil t))))
       (kill-buffer buffer))))
 
+(ert-deftest base-undo-keeps-many-block-edits ()
+  "Garbage collection keeps the undo history of 400 block edits."
+  (with-temp-buffer
+    (buffer-enable-undo)
+    (dotimes (i 10000) (insert (format "line %d of a moderately long buffer\n" i)))
+    (undo-boundary)
+    (setq buffer-undo-list nil)
+    (let ((original (buffer-string)))
+      (dotimes (i 400)
+        (goto-char (point-min))
+        (forward-line (* i 20))
+        (let ((start (point)))
+          (forward-line 20)
+          (upcase-region start (point)))
+        (undo-boundary)
+        (garbage-collect))
+      (undo-start)
+      (condition-case nil (while t (undo-more 1)) (user-error nil) (error nil))
+      (should (equal (buffer-string) original)))))
+
 ;;; lang-tests.el ends here
