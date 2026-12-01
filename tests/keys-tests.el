@@ -105,4 +105,45 @@
     (should-not (evil-ex-hl-active-p 'evil-ex-search))
     (should (evil-normal-state-p))))
 
+(defmacro keys-tests--rust (text &rest body)
+  "Run BODY in a Rust buffer holding TEXT, in Normal state at its start."
+  (declare (indent 1))
+  `(let ((file (expand-file-name "main.rs" (make-temp-file "keys-rust" t))))
+     (with-temp-file file (insert ,text))
+     (with-current-buffer (find-file-noselect file)
+       (unwind-protect
+           (progn
+             (switch-to-buffer (current-buffer))
+             (evil-normal-state)
+             (goto-char (point-min))
+             ,@body)
+         (set-buffer-modified-p nil)
+         (kill-buffer)))))
+
+(ert-deftest keys-tree-sitter-text-objects ()
+  "daf deletes the function after point; yif copies its body."
+  (keys-tests--rust "fn a() {\n    1\n}\n\nfn b(x: i32) {\n    x\n}\n"
+    (search-forward "x\n")
+    (execute-kbd-macro "daf")
+    (should (equal (buffer-string) "fn a() {\n    1\n}\n\n"))
+    (goto-char (point-min))
+    (execute-kbd-macro "yif")
+    (should (equal (current-kill 0) "{\n    1\n}"))))
+
+(ert-deftest keys-tree-sitter-motions ()
+  "]m and [m move between functions, ]P between parameters, as jumps."
+  (keys-tests--rust "fn a() {}\nfn b(x: i32, y: i32) {}\nfn c() {}\n"
+    (execute-kbd-macro "2]m")
+    (should (looking-at "fn c"))
+    (execute-kbd-macro "[m")
+    (should (looking-at "fn b"))
+    (execute-kbd-macro "]P")
+    (should (looking-at "x: i32"))
+    (execute-kbd-macro "]P")
+    (should (looking-at "y: i32"))
+    (execute-kbd-macro "\C-o")
+    (should (looking-at "x: i32"))
+    (goto-char (point-max))
+    (should-error (execute-kbd-macro "]m"))))
+
 ;;; keys-tests.el ends here

@@ -65,6 +65,14 @@
     (when-let* ((warnings (get-buffer "*Warnings*")))
       (push (concat "startup: " (with-current-buffer warnings (buffer-string)))
             problems))
+    ;; Each library load searches every directory on `load-path'.  The
+    ;; wrapper adds every subdirectory of a package, so a package that
+    ;; ships data directories made all later loads slower: 317 entries
+    ;; made find-dired take 63 ms, not 18 ms.  Add .nosearch to them.
+    (when (> (length load-path) 150)
+      (push (format "startup: load-path has %d directories; hide data directories with .nosearch"
+                    (length load-path))
+            problems))
     (nreverse problems)))
 
 ;;;; Options
@@ -144,6 +152,10 @@ ownership checks.  Hooks are exempt because modes add to them."
     (evil-insert-state-map evil-insert-state)
     (vertico-map minibuffer)
     (y-or-n-p-map y-or-n-p)
+    (evil-motion-state-map evil-normal-state)
+    (evil-motion-state-map evil-visual-state)
+    (evil-outer-text-objects-map check--outer-objects)
+    (evil-inner-text-objects-map check--inner-objects)
     (org-mode-map check--org-normal)
     (org-mode-map check--org-visual)
     (org-mode-map check--org-insert)
@@ -156,6 +168,15 @@ ENTER is a function that makes KEYMAP active in a text buffer, or
 `minibuffer' for maps active during completion.  A global key is
 checked in each Evil state.")
 
+(defun check--outer-objects ()
+  "Make the outer text objects map the only active map but the global one.
+Evil's state maps reach it through the `a' prefix, which they all share."
+  (evil-local-mode -1)
+  (use-local-map evil-outer-text-objects-map))
+(defun check--inner-objects ()
+  "Make the inner text objects map the only active map but the global one."
+  (evil-local-mode -1)
+  (use-local-map evil-inner-text-objects-map))
 (defun check--org-normal ()
   "Enter Org's Normal state for binding checks."
   (org-mode)
