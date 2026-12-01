@@ -53,11 +53,10 @@ In Normal state, =C-h/j/k/l= select the split to the left, below, above or right
  "M-j" (lambda (count) (interactive "p") (+evil-resize-split 'below count))
  "M-k" (lambda (count) (interactive "p") (+evil-resize-split 'above count))
  "M-l" (lambda (count) (interactive "p") (+evil-resize-split 'right count))
- "<tab>" #'evil-jump-forward
  "<backtab>" #'evil-jump-backward)
 #+end_src
 
-Use =F1= for Emacs help in Normal state. Evil's =C-w= split commands and the base module's =C-<arrow>= navigation still work. =TAB= keeps Evil's forward jump; =S-TAB= jumps back.
+Use =F1= for Emacs help in Normal state. Evil's =C-w= split commands and the base module's =C-<arrow>= navigation still work. =TAB= keeps Evil's forward jump, and =+fold= lets it toggle a fold too; =S-TAB= jumps back.
 
 These keys act inside Emacs only. Daedalus intercepts the directional keys in tmux and does not recognise Emacs as Neovim. Use =C-w= inside Emacs if tmux takes the keys. This module does not change tmux bindings or switch panes at frame edges.
 

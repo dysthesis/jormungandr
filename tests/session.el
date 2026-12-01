@@ -41,6 +41,10 @@
      (mapcar (lambda (file)
                (list file "j j 4000 G d d u x u o a <escape> u w w b C-d C-u G g g | SPC s C-g | SPC b C-. C-g C-g"))
              (list rust python nix lean text))
+     ;; Folds, text objects and syntax motions in code.
+     (mapcar (lambda (file)
+               (list file "4000 G <tab> <tab> z m z r | ] m ] m [ m v a f <escape> d i f u"))
+             (list rust python))
      (let* ((session-lines 1250)
             (org (session--file
                   "reading.org"

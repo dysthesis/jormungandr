@@ -258,7 +258,7 @@ Use Org-aware motions and text objects, list-aware =o/O=, and insertion. Do not 
 
 Use =j/k= for wrapped screen lines; operators still use real lines. In Insert state, =RET= and =TAB= retain Org insertion and table behaviour. =C-c C-l= edits links; =C-c '= edits source in its own major mode. The reading view remains editable. =C-c v= toggles it in every state. Org's =C-c C-x v= still copies visible text.
 
-TAB intentionally replaces Evil's jump keys *only in Org*. Elsewhere, =TAB= and =S-TAB= still move through Evil's jump list. In Org, =C-o= still jumps back; use =M-x evil-jump-forward= to jump forward. Terminal TAB and =C-i= share an event, so both fold. Normal =g TAB= also folds.
+TAB intentionally replaces Evil's jump keys *only in Org*. Elsewhere, =S-TAB= still moves back through Evil's jump list, and =TAB= forward unless it toggles a fold (see =+fold=). In Org, =C-o= still jumps back; use =M-x evil-jump-forward= to jump forward. Terminal TAB and =C-i= share an event, so both fold. Normal =g TAB= also folds.
 
 Agenda uses Evil's Motion state: =j/k= move, =RET= opens the entry, =t= changes TODO state, and =q= quits. Split controls remain the same; =gj/gk= select agenda items. Source buffers use =ZZ= to finish and =ZQ= to abort; ordinary Org source-edit keys still work.
 
