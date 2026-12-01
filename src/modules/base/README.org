@@ -52,6 +52,16 @@ notifications to polling.
         global-auto-revert-mode t))
 #+end_src
 
+Opening a file that has newer auto-save data shows a message, then pauses for one second so that you read it. The pause blocks Emacs, which is ten times the latency budget. Keep the message, which stays in the echo area until the next one, and remove the pause, as [[https://github.com/doomemacs/core][Doom]] does.
+
+#+begin_src emacs-lisp
+(defun +base--find-file-without-pause (after-find-file &rest args)
+  "Call AFTER-FIND-FILE with ARGS without its one-second pause."
+  (cl-letf (((symbol-function 'sit-for) #'ignore))
+    (apply after-find-file args)))
+(advice-add 'after-find-file :around #'+base--find-file-without-pause)
+#+end_src
+
 Keep backups, auto-saves, lock files, minibuffer history and saved
 point positions under the state directory. Record recent files, which =SPC b= offers after the
 open buffers. Loading the list takes 8 ms, so start it with the first
