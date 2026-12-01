@@ -171,4 +171,130 @@
     (let ((default-directory (expand-file-name "src/deep/" root)))
       (should (equal (expand-file-name (project-root (project-current))) root)))))
 
+;;;; Connecting in idle time
+
+(defmacro lang-tests--connecting (tools &rest body)
+  "Run BODY with TOOLS on PATH and a stub queue and Eglot.
+Bind `queued' to deferred work, `started' to `eglot' calls and
+`messages' to messages."
+  (declare (indent 1))
+  `(let ((+lang--attempted nil) queued started messages)
+     (require 'eglot)
+     (cl-letf (((symbol-function 'executable-find)
+                (lambda (name &rest _) (and (member name ,tools) name)))
+               ((symbol-function 'plus-defer-function)
+                (lambda (_owner _name function &optional _atomic)
+                  (push function queued)))
+               ((symbol-function 'eglot)
+                (lambda (modes _project _class contact ids &rest _)
+                  (push (list modes contact ids) started)))
+               ((symbol-function 'message)
+                (lambda (format &rest args)
+                  (push (apply #'format-message format args) messages))))
+       ,@body)))
+
+(defun lang-tests--visit (name)
+  "Visit a new file NAME in a temporary project and return its buffer."
+  (let ((dir (make-temp-file "lang-tests" t)))
+    (with-temp-file (expand-file-name ".git" dir))
+    (find-file-noselect (expand-file-name name dir))))
+
+(defun lang-tests--run (queued)
+  "Run the QUEUED steps, oldest first."
+  (mapc #'funcall (reverse queued)))
+
+(ert-deftest lang-connect-first-server-on-path ()
+  "A Nix file connects in idle time to the first server on PATH."
+  (lang-tests--connecting '("nixd")
+    (let ((buffer (lang-tests--visit "default.nix")))
+      (should (eq (buffer-local-value 'major-mode buffer) 'nix-ts-mode))
+      (should-not started)
+      (lang-tests--run queued)
+      (should (equal started '(((nix-ts-mode) ("nixd") ("nix")))))
+      (kill-buffer buffer))))
+
+(ert-deftest lang-connect-reports-missing-server-once ()
+  "Without a server, a project reports once and starts nothing."
+  (lang-tests--connecting nil
+    (let* ((a (lang-tests--visit "a.nix"))
+           (b (with-current-buffer a
+                (find-file-noselect (expand-file-name "b.nix")))))
+      (lang-tests--run queued)
+      (should-not started)
+      (should (= 1 (seq-count (lambda (m) (string-match-p "no nil or nixd on PATH" m))
+                              messages)))
+      (mapc #'kill-buffer (list a b)))))
+
+(ert-deftest lang-connect-waits-for-direnv ()
+  "The connection waits until direnv has loaded the environment."
+  (lang-tests--connecting '("nil")
+    (let ((buffer (lang-tests--visit "default.nix")) timers)
+      (cl-letf (((symbol-function 'run-with-timer)
+                 (lambda (_secs _repeat function &rest args)
+                   (push (cons function args) timers))))
+        (with-current-buffer buffer (setq-local envrc--running t))
+        (lang-tests--run queued)
+        (should-not started)
+        (should (= 1 (length timers)))
+        (with-current-buffer buffer (setq-local envrc--running nil))
+        (setq queued nil)
+        (apply (caar timers) (cdar timers))
+        (lang-tests--run queued)
+        (should (equal (caar started) '(nix-ts-mode))))
+      (kill-buffer buffer))))
+
+(ert-deftest lang-lean-connects-only-in-lake-packages ()
+  "A Lean file connects to `lake serve' only in a Lake package."
+  (lang-tests--connecting '("lake")
+    (let ((loose (lang-tests--visit "Loose.lean")))
+      (should (eq (buffer-local-value 'major-mode loose) 'nael-mode))
+      (lang-tests--run queued)
+      (should-not started)
+      (setq queued nil)
+      (let* ((dir (make-temp-file "lake" t))
+             (_ (with-temp-file (expand-file-name "lakefile.toml" dir)))
+             (file (expand-file-name "Main.lean" dir))
+             (buffer (find-file-noselect file)))
+        (lang-tests--run queued)
+        (should (equal started '(((nael-mode) ("lake" "serve") ("lean4")))))
+        (with-current-buffer buffer
+          (should (equal (expand-file-name (project-root (project-current)))
+                         (file-name-as-directory dir))))
+        (mapc #'kill-buffer (list loose buffer))))))
+
+;;;; Nix and Lean
+
+(ert-deftest lang-nix-highlighting ()
+  "Bindings and control flow use their role faces."
+  (with-temp-buffer
+    (insert "{ pkgs, ... }@args: let x = 1; in if x then assert true; x else 2\n")
+    (nix-ts-mode)
+    (font-lock-ensure)
+    (cl-flet ((face (text) (goto-char (point-min)) (search-forward text)
+                (get-text-property (1- (point)) 'face)))
+      (should (eq (face "pkgs") 'colour-binding))
+      (should (eq (face "@args") 'colour-binding))
+      (should (eq (face "x") 'colour-binding))
+      (should (eq (face "if") 'colour-control-structure))
+      (should (eq (face "assert") 'colour-control-transfer)))))
+
+(ert-deftest lang-lean-abbrev-input ()
+  "Typing \\a and a space in a Lean buffer inserts alpha."
+  (with-temp-buffer
+    (nael-mode)
+    (should abbrev-mode)
+    (dolist (char (string-to-list "\\a "))
+      (let ((last-command-event char))
+        (self-insert-command 1)))
+    (should (equal (buffer-string) "α "))))
+
+(ert-deftest lang-direnv-in-background ()
+  "direnv runs in the background for every buffer, when it is on PATH."
+  (should envrc-global-mode)
+  (should (eq envrc-async t))
+  (cl-letf (((symbol-function 'executable-find) (lambda (&rest _) "direnv")))
+    (with-temp-buffer
+      (text-mode)
+      (should envrc-mode))))
+
 ;;; lang-tests.el ends here
