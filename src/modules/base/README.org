@@ -105,6 +105,8 @@ A line thousands of characters long, as in generated or minified files, makes ev
 Names are what you look for in a directory; permissions, owners, sizes
 and dates are secondary. Hide them by default; =(= shows them again.
 
+Auto-revert does not watch Dired buffers, so returning to one showed the old listing. Revisiting a directory now updates its buffer if the directory changed on disk; the check is one file-attributes call.
+
 Omit =.= and =..=: =^= goes up and the header names the directory. List
 directories first, so the structure reads before the leaves. BSD =ls=
 on macOS lacks that flag; there Dired keeps the plain order unless GNU
@@ -115,7 +117,8 @@ on macOS lacks that flag; there Dired keeps the plain order unless GNU
   :functions (dired-hide-details-mode)
   :hook (dired-mode . dired-hide-details-mode)
   :init
-  (+set dired-listing-switches
+  (+set dired-auto-revert-buffer 'dired-directory-changed-p
+        dired-listing-switches
         (if (and (eq system-type 'darwin)
                  (not (equal insert-directory-program "gls")))
             "-lAh"

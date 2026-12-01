@@ -95,4 +95,18 @@
             (should (= (compilation--loc->line loc) 1))))
       (kill-buffer buffer))))
 
+(ert-deftest base-dired-revisit-shows-new-files ()
+  "Revisiting a directory updates a listing that changed on disk."
+  (let* ((dir (file-name-as-directory (make-temp-file "base-dired" t)))
+         (buffer (dired-noselect dir)))
+    (unwind-protect
+        (progn
+          ;; Directory times have one-second resolution on some systems.
+          (sleep-for 1.1)
+          (with-temp-file (expand-file-name "made-outside.txt" dir))
+          (with-current-buffer (dired-noselect dir)
+            (goto-char (point-min))
+            (should (search-forward "made-outside.txt" nil t))))
+      (kill-buffer buffer))))
+
 ;;; lang-tests.el ends here
