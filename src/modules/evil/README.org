@@ -11,7 +11,8 @@ The cursor already shows the state: a box in Normal, a bar in Insert. Normal and
 #+begin_src emacs-lisp
 (use-package evil
   :demand t
-  :functions (evil-jump-forward evil-jump-backward)
+  :functions (evil-jump-forward evil-jump-backward
+              evil-force-normal-state evil-ex-nohighlight)
   :config
   (+set which-key-allow-evil-operators t)
   (with-eval-after-load 'savehist
@@ -126,6 +127,20 @@ Elsewhere, pick from the symbols of open project buffers."
   (+bind vertico-map
     "C-j" #'vertico-next
     "C-k" #'vertico-previous))
+#+end_src
+
+* Escape
+
+After a =/= search, every match stays highlighted until the next search or =:noh=. In Normal state, =ESC= had nothing to cancel, so make it also clear search highlights, as [[https://github.com/doomemacs/core][Doom]]'s escape does. It still ends a pending operator or count.
+
+#+begin_src emacs-lisp
+(defun +evil-escape ()
+  "Return to Normal state and clear search highlights."
+  (interactive)
+  (evil-force-normal-state)
+  (evil-ex-nohighlight))
+
+(+bind evil-normal-state-map "<escape>" #'+evil-escape)
 #+end_src
 
 * Yes-or-no prompts
