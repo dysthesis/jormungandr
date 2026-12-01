@@ -4,13 +4,11 @@
 
 Use [[https://codeberg.org/mekeor/nael][Nael]] for =.lean= files. The project or its devshell supplies Lean and Lake.
 
-Nael makes a directory with =lakefile.lean= or =lakefile.toml= a project root when it loads. Set that here, so that project commands find the same roots before and after the first Lean file opens.
+Nael makes a directory with =lakefile.lean= or =lakefile.toml= a project root when it loads. =+base= already lists those markers, so project roots do not change when Nael loads.
 
 #+begin_src emacs-lisp
 (use-package +lang :demand t)
-(use-package nael :defer t
-  :init
-  (+set project-vc-extra-root-markers '("lakefile.lean" "lakefile.toml")))
+(use-package nael :defer t)
 #+end_src
 
 * Unicode input
