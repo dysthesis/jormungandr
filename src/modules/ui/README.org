@@ -36,12 +36,6 @@ assigns it.
 #+end_src
 
 * Fonts
-Use the Emacs build of Iosevka Cadmus for the default and fixed-pitch
-faces, and Atkinson Hyperlegible Next for the variable-pitch face.
-On Linux, the Nix wrapper makes both bundled families available without
-Laplace's system font installation. Keep the font size unchanged and
-leave the existing font in place if a family is missing. Select Regular
-explicitly for prose; an unspecified weight inherits the editor's Medium.
 
 #+begin_src emacs-lisp
 (defun +ui-set-fonts (&optional frame)
@@ -95,8 +89,7 @@ explicitly for prose; an unspecified weight inherits the editor's Medium.
   :init (+set display-line-numbers-width 3))
 #+end_src
 
-Prose wraps at a centred 80-column measure, not at the window edge. Org
-has its own reading view.
+Prose wraps at a centred 80-column measure, not at the window edge. Org has its own reading view.
 
 #+begin_src emacs-lisp
 (defun +ui-measure ()
@@ -110,14 +103,9 @@ has its own reading view.
   :init (+set olivetti-body-width 80))
 #+end_src
 
-The buffer name is primary, so it stays on the left; position and modes
-are secondary, so they move to the right edge.
+The buffer name is primary, so it stays on the left; position and modes are secondary, so they move to the right edge.
 
-The default =-:---= group spells out four flags even when nothing is
-unusual, and terminal frames add dashes and a frame name around it. Show a single mark only when a flag needs attention: =●= for
-unsaved changes, a lock for a read-only file, a globe for a remote file,
-and the line-ending style when it is not Unix. Special buffers such as
-Help are always read-only, so they never show the lock.
+The default =-:---= group spells out four flags even when nothing is unusual, and terminal frames add dashes and a frame name around it. Show a single mark only when a flag needs attention: =●= for unsaved changes, a lock for a read-only file, a globe for a remote file, and the line-ending style when it is not Unix. Special buffers such as Help are always read-only, so they never show the lock.
 
 #+begin_src emacs-lisp
 (defun +ui-glyph (string)
@@ -167,9 +155,7 @@ BUFFER defaults to the current buffer."
                   '(" ")))))
 #+end_src
 
-GCMH, which-key and ElDoc are on in every buffer, every prose buffer
-wraps with Olivetti, and Dired always shows icons, so their lighters say
-nothing. Flymake's counts stay: they change.
+GCMH, which-key and ElDoc are on in every buffer, every prose buffer wraps with Olivetti, and Dired always shows icons, so their lighters say nothing. Flymake's counts stay: they change.
 
 #+begin_src emacs-lisp
 (use-package emacs :ensure nil
@@ -182,25 +168,7 @@ nothing. Flymake's counts stay: they change.
 
 * Theme
 
-Modus faces can use a named colour such as =red-warmer= directly, or
-refer to a mapping such as =keyword=. Override both. Types, calls and
-built-ins use the default foreground. Red is for errors, so open tasks
-stand out by lightness; finished ones fade. In the agenda, only a
-deadline due now is red; an upcoming one is orange. Scheduled items
-are plain text, not the comment colour.
-
-Set comment italics explicitly: Modus can skip them if the startup
-font lacks italics, before Emacs selects Iosevka. Docstrings in code
-explain, so they look like comments. Modus also uses its docstring
-colour for annotations and descriptions; those stay secondary.
-Fringe marks such as buffer boundaries and wrap arrows are secondary
-too, so they use the line-number colour, not the text colour. An Org
-checkbox is not a warning; its glyph shows its state.
-
-Reload =modus-vivendi= when roles change. With no roles set, use the
-theme's own palette. Reapply the fonts because the reload resets face
-attributes. During startup, =colour-refresh= waits until init finishes,
-so the theme loads once.
+Reload =modus-vivendi= when roles change. With no roles set, use the theme's own palette. Reapply the fonts because the reload resets face attributes. During startup, =colour-refresh= waits until init finishes, so the theme loads once.
 
 #+begin_src emacs-lisp
 (require 'colour)
@@ -307,15 +275,9 @@ so the theme loads once.
 
 * Non-file buffers
 
-[[https://github.com/hlissner/emacs-solaire-mode][Solaire]] remaps faces in buffers that do not visit files. Those faces
-use =bg-alt=, which currently matches the main background. The default
-remap changes only the surface. It must not inherit a font from =default=,
-which would override Mixed Pitch and text zoom in non-file Org buffers.
+[[https://github.com/hlissner/emacs-solaire-mode][Solaire]] remaps faces in buffers that do not visit files. Those faces use =bg-alt=, which currently matches the main background. The default remap changes only the surface. It must not inherit a font from =default=, which would override Mixed Pitch and text zoom in non-file Org buffers.
 
-Solaire normally checks whether the theme supports it. These face
-colours come from the palette instead of the theme. Emacs 31's Modus
-themes also lack the =theme-feature= metadata Solaire checks, so mark
-the theme as supported before the global mode visits existing buffers.
+Solaire normally checks whether the theme supports it. These face colours come from the palette instead of the theme. Emacs 31's Modus themes also lack the =theme-feature= metadata Solaire checks, so mark the theme as supported before the global mode visits existing buffers.
 
 #+begin_src emacs-lisp
 (use-package solaire-mode :demand t
@@ -331,14 +293,6 @@ the theme as supported before the global mode visits existing buffers.
 #+end_src
 
 * Comment markers
-
-[[https://github.com/tarsius/hl-todo][hl-todo]] marks words such as =TODO= and =FIXME= in comments and prose.
-They are rare and ask for action, so they pop out as small badges
-instead of sinking into the comment colour. The badge is the emphasis,
-so it drops the comment's italics. A box in the badge colour pads the
-word at the sides. Use only four markers, each
-with a meaning you can remember: red is broken, orange is a shortcut,
-the accent is work left, and grey is a note. Org has its own task states.
 
 #+begin_src emacs-lisp
 (defface +ui-hl-todo-fixme '((t)) "Broken code." :group 'hl-todo)
@@ -357,8 +311,7 @@ the accent is work left, and grey is a note. Org has its own task states.
    :box (:line-width (4 . -1) :color fg-dim)))
 #+end_src
 
-Modus sets its own keyword list whenever the theme loads, so set ours
-after each reload.
+Modus sets its own keyword list whenever the theme loads, so set ours after each reload.
 
 #+begin_src emacs-lisp
 (defun +ui-hl-todo-set-keywords ()
@@ -377,15 +330,7 @@ after each reload.
 
 * Ligatures
 
-Iosevka Cadmus draws arrows, comparisons and pipes as single shapes,
-which makes operators easier to tell apart from names. Emacs only uses
-these shapes when told which character runs to shape together.
-[[https://github.com/mickeynp/ligature.el][ligature.el]] does that per mode.
-
-Ligate only in code, and only operators whose meaning the shape keeps:
-=a >= b= still reads as "greater or equal". Prose and the minibuffer keep
-plain characters, so file names and search input stay literal. The
-characters in the buffer do not change.
+Ligate only in code, and only operators whose meaning the shape keeps: =a >= b= still reads as "greater or equal". Prose and the minibuffer keep plain characters, so file names and search input stay literal. The characters in the buffer do not change.
 
 #+begin_src emacs-lisp
 (use-package ligature :demand t
@@ -400,31 +345,15 @@ characters in the buffer do not change.
 
 * Icons
 
-[[https://github.com/rainstormstudio/nerd-icons.el][nerd-icons]] puts a file-type glyph before names in Dired. =+complete=
-adds the same glyphs to file and buffer completion. The eye finds the
-shape of a folder or a Rust file faster than it reads an extension.
-Iosevka Cadmus already carries the Nerd Font glyphs, so no second font
-is needed.
-
-The icons are monochrome. A colour per file type would add a dozen hues
-with no meaning to remember, which is the Christmas-tree effect the rest
-of this configuration avoids. They use the dim text colour, so the name
-stays primary.
-
-The Cadmus build has wide icon glyphs that spill into the next cell and
-cover the space after them. Draw icons from the matching Nerd Font Mono
-family, whose glyphs fit one cell. Dired's default tab separator also
-collapses with pixel-wise layout, so use a plain space.
-
 #+begin_src emacs-lisp
-(use-package nerd-icons :defer t
-  :init
-  (+set nerd-icons-font-family "Symbols Nerd Font Mono"
-        nerd-icons-color-icons nil))
+  (use-package nerd-icons
+    :defer t
+    :init
+    (+set nerd-icons-font-family "Symbols Nerd Font Mono"
+          nerd-icons-color-icons nil))
 #+end_src
 
-A Dired icon sits next to a coloured directory name and takes its colour;
-a completion icon takes the text colour. Dim both.
+A Dired icon sits next to a coloured directory name and takes its colour; a completion icon takes the text colour. Dim both.
 
 #+begin_src emacs-lisp
 (require 'colour)

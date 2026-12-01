@@ -1,43 +1,7 @@
 #+title: Org reading and Evil integration
-* Design
-The reading view is the default, not a lock. It does not change document
-text, fold the document on entry, or hide the mode line. Run
-=M-x +org-reading-mode= to return to the underlying Org display.
-Existing local display settings and enabled modes return when it stops.
-
-Use a centred measure of 80 fixed-pitch columns, soft wrapping, and modest
-line spacing. Variable-width prose uses Atkinson Hyperlegible Next;
-tables, source, metadata, and indentation retain Iosevka Cadmus. The measure
-is a starting point, not a claim that every line has 80 prose characters.
-Use =M-x olivetti-set-width= or =C-x C-+= / =C-x C--= to adjust it.
-Narrow splits reduce the margins instead of forcing horizontal scrolling.
-
-Headings use size and weight rather than a rainbow. Keep link underlines,
-TODO words, priorities, tags, dates, and source language labels. Hide
-only display syntax: emphasis markers, title labels, and block fences.
-Minor-mode lighters give way to the major mode; file status, Evil state,
-position, narrowing, and process status remain. Blocks
-have a quiet bracket, not another panel. No inline-image loading, LaTeX
-rendering, or code execution starts automatically.
-
-This applies three design constraints:
-- Perceptual grouping :: indentation and block boundaries show structure.
-- Signal over decoration :: a small type hierarchy separates headings
-  from prose. Dates and task states stay legible, not miniature badges.
-- User control :: one reversible command exposes emphasis syntax.
-  Ordinary Org folding, link editing, and source editing remain available.
-
-These are evidence-informed choices, not a validated optimum for this
-user. [[https://www.w3.org/WAI/WCAG22/Understanding/visual-presentation][WCAG visual presentation]] supports user-adjustable measure and
-spacing; its 80-character and 1.5-spacing criteria concern web accessibility,
-not an Emacs prescription. Our smaller spacing is a density trade-off.
-[[https://www.nngroup.com/articles/progressive-disclosure/][Progressive disclosure]] supports hiding secondary detail, not essential
-controls. [[https://www.nngroup.com/articles/aesthetic-minimalist-design/][Minimalist design]] means reducing competing information, not
-removing useful status. No reading-speed or cognitive-load gain is claimed.
 
 * Packages
-Use Org's standard library API. Nix supplies the display packages. The pinned
-=org-modern-indent= derivation fills a gap in the package set.
+
 #+begin_src emacs-lisp
 (use-package +ui :demand t
   :functions (+ui-set-fonts))
@@ -94,21 +58,6 @@ Keep package defaults out of other modes: body width and extra fixed-pitch
 faces are local to this view. Mixed Pitch must not replace Evil's cursor.
 
 * Font and guide geometry
-Atkinson uses Regular weight. Cadmus content uses a 0.9 relative scale
-to match its larger x-height to the prose. Apply this only to the Org
-content faces, never to syntax faces: relative heights multiply when
-those faces occur together. Language labels, block attributes, and code
-share one fixed-pitch size; metadata uses a quieter colour, not smaller
-type. Both fonts still follow text zoom.
-The =◉○◈◇✳= heading symbols inherit their heading's face and size.
-Their shape stays the same when a heading is folded.
-
-Block guides are one-pixel graphics, not font glyphs. This avoids different
-glyph widths, corner metrics, and gaps between lines. Native line spacing
-keeps the rules continuous. Images are cached by geometry and colour, and
-rebuilt only after zoom or a palette change. Plain Org keeps its original
-guides. The small package patch also supports graphics inside list blocks
-without replacing the newline of an empty line.
 
 #+begin_src emacs-lisp
 (defvar-local +org--guide-images nil
@@ -166,9 +115,9 @@ without replacing the newline of an empty line.
 #+end_src
 
 * Reading view
-Only graphical frames receive font and glyph decoration. Olivetti also
-provides a centred, soft-wrapped terminal view. Font remaps are local;
-theme reloads can still change colours.
+
+Only graphical frames receive font and glyph decoration. Olivetti also provides a centred, soft-wrapped terminal view. Font remaps are local; theme reloads can still change colours.
+
 #+begin_src emacs-lisp
 (defvar-local +org--reading-state nil
   "Display state saved before entering the Org reading view.")
@@ -285,34 +234,22 @@ Disable this mode to restore the previous local display settings."
 
 * Evil
 
-Use Org-aware motions and text objects, list-aware =o/O=, and insertion.
-Do not enable the =additional= or =shift= key themes: they would replace
-the split resize keys or Vim's =H/J/K/L=. =C-h/j/k/l= still select splits;
-=M-h/j/k/l= still resize them.
+Use Org-aware motions and text objects, list-aware =o/O=, and insertion. Do not enable the =additional= or =shift= key themes: they would replace the split resize keys or Vim's =H/J/K/L=. =C-h/j/k/l= still select splits; =M-h/j/k/l= still resize them.
 
-| Key (Normal / Visual) | Action |
-|-----------------------+---------------------------------------------|
-| =TAB= / =S-TAB=        | Cycle entry / whole document                |
-| =RET=                 | Open link or object at point                |
-| =gj/gk=, =gh/gl=       | Next/previous element, up/down structure    |
-| =]] / [[=             | Next/previous heading                       |
-| =iR / aR=             | Inner / whole subtree text object           |
-| =ie / ae=             | Inner / whole Org object                    |
+| Key (Normal / Visual) | Action                                   |
+|-----------------------+------------------------------------------|
+| =TAB= / =S-TAB=           | Cycle entry / whole document             |
+| =RET=                   | Open link or object at point             |
+| =gj/gk=, =gh/gl=          | Next/previous element, up/down structure |
+| =]] / [[=               | Next/previous heading                    |
+| =iR / aR=               | Inner / whole subtree text object        |
+| =ie / ae=               | Inner / whole Org object                 |
 
-Use =j/k= for wrapped screen lines; operators still use real lines.
-In Insert state, =RET= and =TAB= retain Org insertion and table behaviour.
-=C-c C-l= edits links; =C-c '= edits source in its own major mode.
-The reading view remains editable. =C-c v= toggles it in every state. Org's =C-c C-x v= still copies visible text.
+Use =j/k= for wrapped screen lines; operators still use real lines. In Insert state, =RET= and =TAB= retain Org insertion and table behaviour. =C-c C-l= edits links; =C-c '= edits source in its own major mode. The reading view remains editable. =C-c v= toggles it in every state. Org's =C-c C-x v= still copies visible text.
 
-TAB intentionally replaces Evil's jump keys *only in Org*. Elsewhere,
-=TAB= and =S-TAB= still move through Evil's jump list. In Org, =C-o=
-still jumps back; use =M-x evil-jump-forward= to jump forward. Terminal
-TAB and =C-i= share an event, so both fold. Normal =g TAB= also folds.
+TAB intentionally replaces Evil's jump keys *only in Org*. Elsewhere, =TAB= and =S-TAB= still move through Evil's jump list. In Org, =C-o= still jumps back; use =M-x evil-jump-forward= to jump forward. Terminal TAB and =C-i= share an event, so both fold. Normal =g TAB= also folds.
 
-Agenda uses Evil's Motion state: =j/k= move, =RET= opens the entry,
-=t= changes TODO state, and =q= quits. Split controls remain the same;
-=gj/gk= select agenda items. Source buffers use =ZZ= to finish and =ZQ=
-to abort; ordinary Org source-edit keys still work.
+Agenda uses Evil's Motion state: =j/k= move, =RET= opens the entry, =t= changes TODO state, and =q= quits. Split controls remain the same; =gj/gk= select agenda items. Source buffers use =ZZ= to finish and =ZQ= to abort; ordinary Org source-edit keys still work.
 
 #+begin_src emacs-lisp
 (use-package +evil :demand t)

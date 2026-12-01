@@ -3,10 +3,7 @@
 
 * Syntax highlighting
 
-Adapted from [[https://github.com/dysthesis/minimal.nvim][minimal.nvim]]. Branches and loops use a different face from
-control transfers such as =return=. The =colour-definition= face
-highlights the type in =impl Foo= as well as the name in =struct Foo=.
-Only =let= declares; reassignment is a use.
+Adapted from [[https://github.com/dysthesis/minimal.nvim][minimal.nvim]]. Branches and loops use a different face from control transfers such as =return=. The =colour-definition= face highlights the type in =impl Foo= as well as the name in =struct Foo=. Only =let= declares; reassignment is a use.
 
 #+begin_src emacs-lisp
 (use-package +lang :demand t)
@@ -62,27 +59,15 @@ Only =let= declares; reassignment is a use.
 
 * rust-analyzer
 
-Each Rust file in a local Cargo workspace connects to rust-analyzer
-through Eglot. The project supplies the server, Cargo and the compiler,
-usually in its devshell. The Emacs package does not include them. If
-either =rust-analyzer= or =cargo= is not on =PATH=, editing works
-without a server and a message says so once for each workspace.
+Each Rust file in a local Cargo workspace connects to rust-analyzer through Eglot. The project supplies the server, Cargo and the compiler, usually in its devshell. The Emacs package does not include them. If either =rust-analyzer= or =cargo= is not on =PATH=, editing works without a server and a message says so once for each workspace.
 
-Definitions and references use Xref, completion uses
-=completion-at-point=, and diagnostics use Flymake, so =gd=, =SPC r=,
-=TAB= and =SPC d= work as before. Without a server, they use the other
-sources as before.
+Definitions and references use Xref, completion uses =completion-at-point=, and diagnostics use Flymake, so =gd=, =SPC r=, =TAB= and =SPC d= work as before. Without a server, they use the other sources as before.
 
 ** Workspace root
 
-A server must see the whole Cargo workspace. One server then serves
-every crate in it. The root is the nearest =Cargo.toml= with a
-=[workspace]= table. If there is none, the root is the crate's own
-=Cargo.toml=. Only Eglot uses this root. =SPC f= and other project
-commands still use the version-control root.
+A server must see the whole Cargo workspace. One server then serves every crate in it. The root is the nearest =Cargo.toml= with a =[workspace]= table. If there is none, the root is the crate's own =Cargo.toml=. Only Eglot uses this root. =SPC f= and other project commands still use the version-control root.
 
-The project keeps its version-control backend. Eglot then lists
-directories to watch with =git ls-files=, which skips =target/=.
+The project keeps its version-control backend. Eglot then lists directories to watch with =git ls-files=, which skips =target/=.
 
 #+begin_src emacs-lisp
 (defun +rust--workspace-p (dir)
@@ -113,18 +98,9 @@ directories to watch with =git ls-files=, which skips =target/=.
 
 ** Connection
 
-The mode hook only does cheap checks. The connection waits for idle
-time, because loading Eglot takes 120 to 200 ms. That load cannot be
-split into steps, so it waits for an atomic pause.
+The mode hook only does cheap checks. The connection waits for idle time, because loading Eglot takes 120 to 200 ms. That load cannot be split into steps, so it waits for an atomic pause.
 
-Each workspace gets one automatic attempt in each session. If the
-server cannot start, a message says why and the attempt closes the
-processes that it opened. After you
-stop a server with =M-x eglot-shutdown=, a new buffer does not start it
-again. Use =M-x eglot= to start it again. Files in =$CARGO_HOME= and
-other read-only roots, such as the Rust standard library, do not start
-a server. Xref often opens these files, and indexing each of them would
-cost more than the result is worth.
+Each workspace gets one automatic attempt in each session. If the server cannot start, a message says why and the attempt closes the processes that it opened. After you stop a server with =M-x eglot-shutdown=, a new buffer does not start it again. Use =M-x eglot= to start it again. Files in =$CARGO_HOME= and other read-only roots, such as the Rust standard library, do not start a server. Xref often opens these files, and indexing each of them would cost more than the result is worth.
 
 #+begin_src emacs-lisp
 (use-package eglot :ensure nil :defer t
@@ -176,12 +152,7 @@ cost more than the result is worth.
 
 ** Documentation at point
 
-rust-analyzer's hover starts with the item's module path, then a blank
-line, then the signature. ElDoc echoes only the first block, so the
-echo area shows =ide_model::counter::Counter= instead of
-=pub fn add(&mut self, amount: u32)=. In Rust buffers, echo the signature block and skip
-a block that is only a path. The full text, including the path and the
-documentation, stays in =M-x eldoc-doc-buffer=.
+rust-analyzer's hover starts with the item's module path, then a blank line, then the signature. ElDoc echoes only the first block, so the echo area shows =ide_model::counter::Counter= instead of =pub fn add(&mut self, amount: u32)=. In Rust buffers, echo the signature block and skip a block that is only a path. The full text, including the path and the documentation, stays in =M-x eldoc-doc-buffer=.
 
 #+begin_src emacs-lisp
 (use-package eglot :ensure nil :defer t
@@ -234,18 +205,9 @@ CALLBACK and ARGS are as in `eldoc-documentation-functions'."
 
 ** One diagnostic per problem
 
-rust-analyzer reports its own diagnostics while you type, and the
-=cargo check= results after a save. Both can describe the same
-problem: after saving =let _bad: u32 = 1.5;=, Flymake listed E0308
-from rustc and E0308 from rust-analyzer on the same text. Drop a =cargo check= diagnostic when rust-analyzer already
-reports the same code on overlapping text. Keep rust-analyzer's,
-because it follows edits; the compiler's would be stale until the next
-save. Diagnostics with other codes, and notes such as "expected due to
-this", stay.
+rust-analyzer reports its own diagnostics while you type, and the =cargo check= results after a save. Both can describe the same problem: after saving =let _bad: u32 = 1.5;=, Flymake listed E0308 from rustc and E0308 from rust-analyzer on the same text. Drop a =cargo check= diagnostic when rust-analyzer already reports the same code on overlapping text. Keep rust-analyzer's, because it follows edits; the compiler's would be stale until the next save. Diagnostics with other codes, and notes such as "expected due to this", stay.
 
-Eglot sends its own diagnostics first, replacing the old ones, and then
-adds the =cargo check= ones. The filter compares that second report
-with the diagnostics already in the buffer.
+Eglot sends its own diagnostics first, replacing the old ones, and then adds the =cargo check= ones. The filter compares that second report with the diagnostics already in the buffer.
 
 #+begin_src emacs-lisp
 (use-package eglot :ensure nil :defer t
@@ -300,21 +262,11 @@ ARGS are passed on."
 
 * Typing
 
-Close generic argument lists and continue comments.
-Typing =Vec<= gives =Vec<|>=, and typing =>= there steps over the
-closing bracket instead of adding another. =<= also means "less than",
-so close it only where a type or generic list is likely: after =::=, after
-=impl=, after the name in =fn=, =struct=, =enum=, =trait= or =type=, or
-after a name that looks like a type (a capital letter, then a lower-case
-letter, or a single capital). Do not close it in strings and comments,
-or when the statement already has a closing bracket for it.
+Close generic argument lists and continue comments. Typing =Vec<= gives =Vec<|>=, and typing =>= there steps over the closing bracket instead of adding another. =<= also means "less than", so close it only where a type or generic list is likely: after =::=, after =impl=, after the name in =fn=, =struct=, =enum=, =trait= or =type=, or after a name that looks like a type (a capital letter, then a lower-case letter, or a single capital). Do not close it in strings and comments, or when the statement already has a closing bracket for it.
 
-=RET= at the end of a =//=, =///= or =//!= line comment continues the
-comment on the new line. An empty
-comment line does not continue, so a second =RET= ends the comment.
+=RET= at the end of a =//=, =///= or =//!= line comment continues the comment on the new line. An empty comment line does not continue, so a second =RET= ends the comment.
 
-Both run after each inserted character in Rust buffers. They return at
-once for every character except =<=, =>= and newline.
+Both run after each inserted character in Rust buffers. They return at once for every character except =<=, =>= and newline.
 
 #+begin_src emacs-lisp
 (defvar-local +rust--closing nil
