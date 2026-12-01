@@ -23,6 +23,8 @@
     (should (eq (key-binding (kbd "SPC x f")) #'+rust-run-pick))
     (should (eq (key-binding (kbd "SPC x l")) #'+rust-run-last))
     (should (eq (key-binding (kbd "SPC x r")) #'+rust-run-failed))
+    (should (eq (key-binding (kbd "SPC x d")) #'+rust-debug-at-point))
+    (should (eq (key-binding (kbd "SPC x b")) #'+rust-toggle-breakpoint))
     (evil-visual-state)
     (should (eq (key-binding (kbd "SPC s")) #'consult-imenu))
     (should (eq (key-binding (kbd "SPC a")) #'eglot-code-actions))

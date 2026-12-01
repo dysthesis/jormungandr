@@ -482,16 +482,19 @@ Read libtest's `test result:' and `... FAILED' lines."
                    (format " (%s)" (string-join failures ", "))
                  "")))))
 
-(defun +rust--start (command directory environment &optional root)
+(defun +rust--start (command directory environment &optional root build-only)
   "Run COMMAND in DIRECTORY with ENVIRONMENT in a compilation buffer.
-Find files named in the output in ROOT as well as DIRECTORY."
+Find files named in the output in ROOT as well as DIRECTORY.  If
+BUILD-ONLY is non-nil, the command only builds for the debugger, so
+it is not recorded for `SPC x l'."
   (require 'compile)
   (save-some-buffers (not compilation-ask-about-save)
                      compilation-save-buffers-predicate)
-  (unless (equal (car +rust-run-history) command)
-    (add-to-history '+rust-run-history command))
-  (setq +rust--last-run (list command directory environment root)
-        +rust-last-result nil)
+  (unless build-only
+    (unless (equal (car +rust-run-history) command)
+      (add-to-history '+rust-run-history command))
+    (setq +rust--last-run (list command directory environment root)
+          +rust-last-result nil))
   (let* ((default-directory directory)
          (compilation-environment environment)
          (name (format "*cargo: %s*" (file-name-nondirectory (directory-file-name directory))))
@@ -576,4 +579,132 @@ With a prefix argument EDIT, edit the command first."
     "SPC x f" #'+rust-run-pick
     "SPC x l" #'+rust-run-last
     "SPC x r" #'+rust-run-failed))
+#+end_src
+
+* Debugging
+
+`SPC x d` debugs the runnable at point. It builds the target without running it, then starts the debugger on the built executable with the runnable's arguments: for a test, the test filter and `--exact`. `SPC x b` toggles a breakpoint on the current line.
+
+The debugger is [[https://github.com/svaante/dape][dape]] with `lldb-dap`, which the project's devshell provides with `lldb`. dape shows the stopped line in the source, and windows with the call stack, threads, local variables, watches and a REPL. The Rust formatters that ship with the toolchain (`lib/rustlib/etc/lldb_lookup.py`) give Rust type names and values, such as `ide_model::counter::Counter {value:2}`. When `lldb-dap` is not on `PATH`, `SPC x d` says so.
+
+dape keeps its keys under `C-x C-a`. After one of them, the next key alone repeats a command: `n` steps over, `s` steps in, `o` steps out, `c` continues, `r` restarts and `q` quits. Breakpoints stay between debug sessions, but not between Emacs sessions.
+
+The build runs in the compilation buffer, so compiler errors work as for `SPC x x`. Cargo writes the build messages as JSON to a temporary file, and the debugger starts when the build ends. Loading dape takes about 200 ms, so it loads in a pause in typing after a Rust buffer opens, only when `lldb-dap` is available.
+
+#+begin_src emacs-lisp
+(use-package dape :defer t
+  :functions (dape dape-breakpoint-toggle))
+
+(defun +rust--debug-cargo-args (runnable)
+  "Return the Cargo arguments that build RUNNABLE without running it, or nil."
+  (let ((args (append (plist-get (plist-get runnable :args) :cargoArgs) nil)))
+    (pcase (car args)
+      ("test" (append '("test" "--no-run") (cdr args)))
+      ("run" (cons "build" (cdr args))))))
+
+(defun +rust--artifacts (file)
+  "Return the executables that Cargo's JSON messages in FILE report."
+  (with-temp-buffer
+    (insert-file-contents file)
+    (goto-char (point-min))
+    (let (executables)
+      (while (not (eobp))
+        (let ((line (buffer-substring-no-properties (point) (line-end-position))))
+          (when (string-prefix-p "{" line)
+            (let ((message (json-parse-string line :object-type 'plist :null-object nil)))
+              (when-let* (((equal (plist-get message :reason) "compiler-artifact"))
+                          (executable (plist-get message :executable)))
+                (push executable executables)))))
+        (forward-line 1))
+      (nreverse executables))))
+
+(defvar +rust--sysroots nil
+  "Rust sysroots by directory, as (DIRECTORY . SYSROOT).")
+
+(defun +rust--formatters (directory)
+  "Return the LLDB command that loads the toolchain's Rust formatters.
+Ask `rustc' in DIRECTORY for its sysroot once per directory."
+  (let ((sysroot (or (alist-get directory +rust--sysroots nil nil #'equal)
+                     (let ((default-directory directory))
+                       (setf (alist-get directory +rust--sysroots nil nil #'equal)
+                             (car (process-lines "rustc" "--print" "sysroot")))))))
+    (format "command script import %S"
+            (expand-file-name "lib/rustlib/etc/lldb_lookup.py" sysroot))))
+
+(defun +rust--debug-config (executable runnable)
+  "Return a dape configuration that debugs EXECUTABLE as RUNNABLE runs it."
+  (pcase-let* ((`(,_ ,directory ,environment ,_) (+rust--command runnable))
+               (args (plist-get (plist-get runnable :args) :executableArgs)))
+    (list 'modes '(rust-ts-mode)
+          'command "lldb-dap"
+          'command-cwd directory
+          :type "lldb-dap"
+          :request "launch"
+          :program executable
+          :args (vconcat args)
+          :cwd directory
+          :env (vconcat environment)
+          :initCommands (vector (+rust--formatters directory)))))
+
+(defvar-local +rust--debug-pending nil
+  "The runnable to debug when this compilation ends, as (RUNNABLE OUTPUT).")
+
+(defun +rust--debug-after-build (buffer status)
+  "Start the debugger if the build in BUFFER finished with STATUS."
+  (pcase-let ((`(,runnable ,output) (buffer-local-value '+rust--debug-pending buffer)))
+    (with-current-buffer buffer (setq +rust--debug-pending nil))
+    (when runnable
+     (unwind-protect
+        (if (not (string-prefix-p "finished" status))
+            (message "rust: the build failed; nothing to debug")
+          (let* ((executables (+rust--artifacts output))
+                 (executable (if (cdr executables)
+                                 (completing-read "Debug: " executables nil t)
+                               (car executables))))
+            (if executable
+                (dape (+rust--debug-config executable runnable))
+              (message "rust: the build made no executable"))))
+       (delete-file output)))))
+
+(defun +rust-debug-at-point ()
+  "Build the runnable at point and debug it."
+  (interactive)
+  (unless (executable-find "lldb-dap")
+    (user-error "rust: no lldb-dap on PATH; add lldb to the project's devshell"))
+  (let* ((runnable (+rust--runnable-at-point (+rust--request-runnables)))
+         (cargo-args (and runnable (+rust--debug-cargo-args runnable))))
+    (unless cargo-args (user-error "rust: nothing to debug here"))
+    (pcase-let* ((`(,_ ,directory ,environment ,root) (+rust--command runnable))
+                 (output (make-temp-file "cargo-build" nil ".json"))
+                 (command (concat (mapconcat #'+rust--quote
+                                             (append '("cargo") cargo-args
+                                                     '("--message-format=json-render-diagnostics"))
+                                             " ")
+                                  " > " (shell-quote-argument output))))
+      (+rust--start command directory environment root t)
+      (with-current-buffer +rust--last-buffer
+        (setq +rust--debug-pending (list runnable output))
+        (add-hook 'compilation-finish-functions #'+rust--debug-after-build nil t)))))
+
+(defun +rust-toggle-breakpoint ()
+  "Add or remove a breakpoint on the current line."
+  (interactive)
+  (require 'dape)
+  (dape-breakpoint-toggle))
+
+;; Load dape before the first debug session, where the debugger exists.
+(defun +rust--preload-debugger ()
+  "Queue loading dape if `lldb-dap' is on `PATH'."
+  (when (and (not (featurep 'dape)) (executable-find "lldb-dap"))
+    (+defer load-dape :atomic (require 'dape))))
+(add-hook 'rust-ts-mode-hook #'+rust--preload-debugger)
+#+end_src
+
+#+begin_src emacs-lisp
+(use-package evil :defer t
+  :defines (evil-normal-state-map evil-visual-state-map)
+  :config
+  (+bind (evil-normal-state-map evil-visual-state-map)
+    "SPC x d" #'+rust-debug-at-point
+    "SPC x b" #'+rust-toggle-breakpoint))
 #+end_src

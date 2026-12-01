@@ -110,8 +110,8 @@
           rust-session =
             pkgs.runCommand "jormungandr-rust-session-check" {
               # As a project devshell would: Cargo, the compiler and linker,
-              # and the server.
-              nativeBuildInputs = with pkgs; [cargo rustc rust-analyzer stdenv.cc];
+              # the server and the debugger.
+              nativeBuildInputs = with pkgs; [cargo rustc rust-analyzer stdenv.cc lldb];
               RUST_SRC_PATH = "${pkgs.rustPlatform.rustLibSrc}";
             } ''
               export HOME=$TMPDIR XDG_STATE_HOME=$TMPDIR/state
