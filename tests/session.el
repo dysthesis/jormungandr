@@ -166,8 +166,10 @@ their time is not charged to the configuration."
          last-error)
     (cl-labels ((poll ()
                   (cond ((with-current-buffer (window-buffer (selected-window))
+                           ;; Catch every signal: a check runs in a timer,
+                           ;; and an uncaught one would stop the driver.
                            (condition-case err (funcall condition)
-                             (error (setq last-error err) nil)))
+                             (t (setq last-error err) nil)))
                          (unless (eq condition #'always)
                            (princ (format "session: %s %s held after %.1f s\n"
                                           session--file label (- (float-time) start))
