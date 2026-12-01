@@ -2,8 +2,7 @@
 
 * Tree-sitter modes
 
-Prefer Tree-sitter modes when their grammars are available. Nix supplies
-the grammars; Emacs does not download them.
+Prefer Tree-sitter modes when their grammars are available. Nix supplies the grammars; Emacs does not download them.
 
 #+begin_src emacs-lisp
 (use-package treesit :ensure nil :demand t
@@ -14,8 +13,7 @@ the grammars; Emacs does not download them.
 
 * Syntax highlighting
 
-Language modules register queries with =colour-treesit-add=. The hook
-applies those queries only in buffers with a matching parser.
+Language modules register queries with =colour-treesit-add=. The hook applies those queries only in buffers with a matching parser.
 
 #+begin_src emacs-lisp
 (require 'colour)
@@ -24,14 +22,9 @@ applies those queries only in buffers with a matching parser.
 
 * Diagnostics
 
-Show the message of the most severe diagnostic at the end of the line
-that point is on, with a count of the others. Other lines show only the
-underline and the fringe mark, so the buffer does not fill with text.
-This needs Flymake 1.4.5 or later; the built-in 1.4.6 in Emacs 31.1
-names the option differently, so declare the ELPA package.
+Show the message of the most severe diagnostic at the end of the line that point is on, with a count of the others. Other lines show only the underline and the fringe mark, so the buffer does not fill with text. This needs Flymake 1.4.5 or later; the built-in 1.4.6 in Emacs 31.1 names the option differently, so declare the ELPA package.
 
-Flymake checks the line on every command. That is one overlay lookup at
-the end of the line, about 1 µs.
+Flymake checks the line on every command. That is one overlay lookup at the end of the line, about 1 µs.
 
 #+begin_src emacs-lisp
 (use-package flymake :defer t
@@ -43,29 +36,13 @@ the end of the line, about 1 µs.
 Eglot connects buffers to language servers. Language modules decide
 when to connect. These settings are the same for every language.
 
-- Do not block while a server starts. Eglot waits up to three seconds
-  by default.
-- Ignore two server features. Semantic tokens repaint the
-  Tree-sitter faces. On-type formatting sends a blocking request when
-  you type =.=, ~=~ or =(=.
-- Show inlay hints, such as =: Counter= after a binding and =amount:=
-  before an argument. Eglot asks for the visible
-  region in idle time and paints the reply as overlays. In a
-  10,500-line Rust file with 224 hints on screen, typing took no longer
-  with hints than without.
-- Keep the Tree-sitter symbol index for =SPC s=. Eglot's index sends a
-  blocking request, and the idle index refresh would wait for the
-  server.
-- Keep a server running when its last buffer closes. A polite
-  shutdown blocks =kill-buffer= for 0.3 to 0.6 s. Use
-  =M-x eglot-shutdown= to stop a server. Emacs stops all of them when
-  it exits.
+- Do not block while a server starts. Eglot waits up to three seconds by default.
+- Ignore two server features. Semantic tokens repaint the Tree-sitter faces. On-type formatting sends a blocking request when you type =.=, ~=~ or =(=.
+- Show inlay hints, such as =: Counter= after a binding and =amount:= before an argument. Eglot asks for the visible region in idle time and paints the reply as overlays. In a 10,500-line Rust file with 224 hints on screen, typing took no longer with hints than without.
+- Keep the Tree-sitter symbol index for =SPC s=. Eglot's index sends a blocking request, and the idle index refresh would wait for the server.
+- Keep a server running when its last buffer closes. A polite shutdown blocks =kill-buffer= for 0.3 to 0.6 s. Use =M-x eglot-shutdown= to stop a server. Emacs stops all of them when it exits.
 
-Eglot asks for hints when jit-lock fontifies text. A connection that
-starts after the file is shown finds the window already fontified, so
-hints appeared only on lines edited later. When Eglot starts managing
-a buffer, mark the text in its windows for fontification again. That
-costs one redisplay of the visible lines.
+Eglot asks for hints when jit-lock fontifies text. A connection that starts after the file is shown finds the window already fontified, so hints appeared only on lines edited later. When Eglot starts managing a buffer, mark the text in its windows for fontification again. That costs one redisplay of the visible lines.
 
 #+begin_src emacs-lisp
 (defvar eglot-inlay-hints-mode)
@@ -105,9 +82,7 @@ costs one redisplay of the visible lines.
   (add-to-list 'eglot-stay-out-of 'imenu))
 #+end_src
 
-Eglot lists references in the order the server sends them, so lines
-in one file can appear out of order (8, 18, 30, 4 in the comparison).
-Sort them by file, then by line, then by column.
+Eglot lists references in the order the server sends them, so lines in one file can appear out of order (8, 18, 30, 4 in the comparison). Sort them by file, then by line, then by column.
 
 #+begin_src emacs-lisp
 (use-package xref :defer t

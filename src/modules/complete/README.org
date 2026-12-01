@@ -2,8 +2,7 @@
 
 * Built-in completion
 
-These settings apply to minibuffer and in-buffer completion, regardless
-of which interface displays the candidates.
+These settings apply to minibuffer and in-buffer completion, regardless of which interface displays the candidates.
 
 #+begin_src emacs-lisp
 (use-package minibuffer :ensure nil
@@ -33,9 +32,7 @@ Show the current match and total. Wrap without ringing the bell.
 
 * Vertico
 
-[[https://github.com/minad/vertico][Vertico]] displays candidates; [[https://github.com/minad/marginalia][Marginalia]] annotates them. [[https://github.com/oantolin/orderless][Orderless]]
-matches space-separated terms in any order. File names use basic and
-partial completion instead.
+[[https://github.com/minad/vertico][Vertico]] displays candidates; [[https://github.com/minad/marginalia][Marginalia]] annotates them. [[https://github.com/oantolin/orderless][Orderless]] matches space-separated terms in any order. File names use basic and partial completion instead.
 
 #+begin_src emacs-lisp
 (use-package orderless :defer t
@@ -44,9 +41,7 @@ partial completion instead.
         completion-category-overrides '((file (styles basic partial-completion)))))
 #+end_src
 
-The candidate count is secondary to the prompt and the input, so it
-uses the dim colour, not the prompt's accent. Use =M-DEL= to delete a
-directory component when completing a file name.
+The candidate count is secondary to the prompt and the input, so it uses the dim colour, not the prompt's accent. Use =M-DEL= to delete a directory component when completing a file name.
 
 #+begin_src emacs-lisp
 (use-package vertico :demand t
@@ -58,8 +53,7 @@ directory component when completing a file name.
   (+bind vertico-map "M-DEL" #'vertico-directory-delete-word))
 #+end_src
 
-Marginalia marks each buffer with =---=-style flags. Show the same marks
-as the mode line instead, so a clean buffer has none.
+Marginalia marks each buffer with =---=-style flags. Show the same marks as the mode line instead, so a clean buffer has none.
 
 #+begin_src emacs-lisp
 (use-package +ui :demand t
@@ -81,10 +75,7 @@ as the mode line instead, so a clean buffer has none.
   (advice-add 'marginalia--buffer-status :override #'+complete-buffer-status))
 #+end_src
 
-Show =+ui='s dim file-type icons before file and buffer candidates. An
-icon helps only when it differs from row to row; in a list of commands,
-faces or themes every row has the same icon. Turn the mode on after
-Marginalia: its advice must wrap Marginalia's, or no icons appear.
+Show =+ui='s dim file-type icons before file and buffer candidates. An icon helps only when it differs from row to row; in a list of commands, faces or themes every row has the same icon. Turn the mode on after Marginalia: its advice must wrap Marginalia's, or no icons appear.
 
 #+begin_src emacs-lisp
 (use-package nerd-icons-completion :defer t
@@ -97,27 +88,13 @@ Marginalia: its advice must wrap Marginalia's, or no icons appear.
 
 * In-buffer completion
 
-Show candidates in a popup at point while typing in code, with [[https://github.com/minad/corfu][Corfu]]. The popup opens after =.= or =:=, or after two
-characters of a symbol, and keeps the order that the completion source
-gives; Eglot orders candidates by the server's relevance. The first
-candidate is selected, so =RET= inserts it. =TAB= completes the common
-part; =<up>=, =<down>=, =M-n= and =M-p= move; =C-g= or =<escape>=
-closes the popup.
+Show candidates in a popup at point while typing in code, with [[https://github.com/minad/corfu][Corfu]]. The popup opens after =.= or =:=, or after two characters of a symbol, and keeps the order that the completion source gives; Eglot orders candidates by the server's relevance. The first candidate is selected, so =RET= inserts it. =TAB= completes the common part; =<up>=, =<down>=, =M-n= and =M-p= move; =C-g= or =<escape>= closes the popup.
 
-Only programming modes get the popup. Text modes would offer spelling
-words from an external process on every word. The minibuffer keeps
-Vertico.
+Only programming modes get the popup. Text modes would offer spelling words from an external process on every word. The minibuffer keeps Vertico.
 
-Corfu asks the completion source from a short timer after a key, and
-stops waiting as soon as another key arrives.
+Corfu asks the completion source from a short timer after a key, and stops waiting as soon as another key arrives.
 
-The popup is a child frame. In the pgtk build of Emacs 31.1, hiding any
-frame waits the whole of =pgtk-wait-for-event-timeout= (0.1 s): the wait
-loop in =pgtk_make_frame_invisible= ends only on the timeout, whatever
-events arrive. Every =RET=, =C-g= or cursor move that closed the popup
-took over 100 ms. Corfu sets the frame state itself, so hide the popup
-without that wait. Showing a frame still waits for its map event, which
-arrives in about 1 ms.
+The popup is a child frame. In the pgtk build of Emacs 31.1, hiding any frame waits the whole of =pgtk-wait-for-event-timeout= (0.1 s): the wait loop in =pgtk_make_frame_invisible= ends only on the timeout, whatever events arrive. Every =RET=, =C-g= or cursor move that closed the popup took over 100 ms. Corfu sets the frame state itself, so hide the popup without that wait. Showing a frame still waits for its map event, which arrives in about 1 ms.
 
 #+begin_src emacs-lisp
 (defvar pgtk-wait-for-event-timeout)
@@ -141,14 +118,9 @@ arrives in about 1 ms.
 
 * Embark
 
-Use =C-.= to act on a candidate and =C-c C-o= to export the candidate
-list. In Normal state, Evil's =C-.= (=evil-repeat-pop=) takes
-precedence, so =C-.= acts on candidates in Insert state and the
-minibuffer.
+Use =C-.= to act on a candidate and =C-c C-o= to export the candidate list. In Normal state, Evil's =C-.= (=evil-repeat-pop=) takes precedence, so =C-.= acts on candidates in Insert state and the minibuffer.
 
-Loading Embark takes 20 to 60 ms, mostly in =ffap=, which runs the C
-compiler to find include directories when one is on =PATH=. Load both
-in idle time after startup so the first =C-.= does not wait for them.
+Loading Embark takes 20 to 60 ms, mostly in =ffap=, which runs the C compiler to find include directories when one is on =PATH=. Load both in idle time after startup so the first =C-.= does not wait for them.
 
 #+begin_src emacs-lisp
 (use-package embark :defer t
@@ -169,10 +141,7 @@ in idle time after startup so the first =C-.= does not wait for them.
 
 * References
 
-Show references in the picker, not in
-an =*xref*= window that takes focus. Candidates are grouped by
-project-relative file name, show the line, and preview the location
-as the selection moves. =C-c C-o= still exports them to a buffer.
+Show references in the picker, not in an =*xref*= window that takes focus. Candidates are grouped by project-relative file name, show the line, and preview the location as the selection moves. =C-c C-o= still exports them to a buffer.
 
 #+begin_src emacs-lisp
 (use-package xref :defer t

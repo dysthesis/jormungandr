@@ -6,10 +6,7 @@ Evil and which-key check for each other when they load, so the result would depe
 
 Evil saves its jump list with savehist. It registers when savehist turns on, or at once if savehist has already read a history file. If savehist is already on but has no file yet, as in a first session, neither happens. Run savehist's hook again so that Evil registers in every load order.
 
-The cursor already shows the state: a box in Normal, a bar in Insert.
-Normal and Motion (Normal for read-only buffers such as Help) are the
-resting states, so their tags say nothing new; show a tag only for the
-other states.
+The cursor already shows the state: a box in Normal, a bar in Insert. Normal and Motion (Normal for read-only buffers such as Help) are the resting states, so their tags say nothing new; show a tag only for the other states.
 
 #+begin_src emacs-lisp
 (use-package evil
@@ -68,17 +65,17 @@ These keys act inside Emacs only. Daedalus intercepts the directional keys in tm
 Use =SPC= as the Normal and Visual state leader, as in Poincare.
 Use =C-j= and =C-k= to move down and up in Vertico, not to switch splits. The arrow keys still work in tmux.
 
-| Key     | Action                                       |
-|---------+----------------------------------------------|
-| =SPC f= | Find a project file (any file outside a project) |
-| =SPC /= | Search file contents with ripgrep (=rg= on PATH) |
-| =SPC e= | Browse files with Dired                      |
-| =SPC b= | Switch buffers                               |
-| =SPC d= | Pick a Flymake diagnostic in the buffer      |
-| =SPC g= | Show version-control changes                 |
-| =SPC s= | Pick a symbol in the buffer                  |
-| =SPC S= | Pick a symbol in the workspace (language server), else in open buffers |
-| =SPC r= | Find references with the active Xref backend |
+| Key   | Action                                                                   |
+|-------+--------------------------------------------------------------------------|
+| =SPC f= | Find a project file (any file outside a project)                         |
+| =SPC /= | Search file contents with ripgrep (=rg= on PATH)                           |
+| =SPC e= | Browse files with Dired                                                  |
+| =SPC b= | Switch buffers                                                           |
+| =SPC d= | Pick a Flymake diagnostic in the buffer                                  |
+| =SPC g= | Show version-control changes                                             |
+| =SPC s= | Pick a symbol in the buffer                                              |
+| =SPC S= | Pick a symbol in the workspace (language server), else in open buffers   |
+| =SPC r= | Find references with the active Xref backend                             |
 | =SPC a= | Pick a language-server code action (quick fix) at point or in the region |
 
 These use Emacs commands, not Neovim plugins. For example, =SPC g= opens
@@ -133,15 +130,9 @@ Elsewhere, pick from the symbols of open project buffers."
 
 * Symbol index
 
-=SPC s= builds the symbol list from the whole buffer, at about 4 ms per
-1,000 lines, so it takes 80 ms in a 20,000-line file. Consult keeps the
-list until the next edit. Rebuild it in idle time after each edit in the
-selected buffer, so =SPC s= usually finds it ready.
+=SPC s= builds the symbol list from the whole buffer, at about 4 ms per 1,000 lines, so it takes 80 ms in a 20,000-line file. Consult keeps the list until the next edit. Rebuild it in idle time after each edit in the selected buffer, so =SPC s= usually finds it ready.
 
-The rebuild cannot be split into steps, so a key that arrives during it
-waits for it to finish. Mark it =:atomic= so that the framework runs it
-only after a pause of =plus-atomic-idle-delay= seconds, when a key is
-unlikely, and skips it if input is already waiting.
+The rebuild cannot be split into steps, so a key that arrives during it waits for it to finish. Mark it =:atomic= so that the framework runs it only after a pause of =plus-atomic-idle-delay= seconds, when a key is unlikely, and skips it if input is already waiting.
 
 #+begin_src emacs-lisp
 (defvar consult-imenu--cache)

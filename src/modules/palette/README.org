@@ -1,8 +1,6 @@
 #+title: Colour palette
 
-Edit this file to recolour Emacs. The palette starts with
-[[https://github.com/dysthesis/minimal.nvim][minimal.nvim]]'s dark theme: black for the main background, with grey
-surfaces for highlights, popups and the mode line.
+This module selects colours to mimic my Neovim theme, [[https://github.com/dysthesis/minimal.nvim][minimal.nvim]].
 
 * Colours
 
@@ -42,8 +40,7 @@ surfaces for highlights, popups and the mode line.
 
 * Roles
 
-See =src/lib/colour.el= for the role definitions. Inline comments name
-the corresponding =minimal.nvim= highlight groups.
+See =src/lib/colour.el= for the role definitions. Inline comments name the corresponding =minimal.nvim= highlight groups.
 
 #+begin_src emacs-lisp
 ;;;###autoload
@@ -106,9 +103,7 @@ the corresponding =minimal.nvim= highlight groups.
 
 * First frame
 
-Set =bg= and =fg= during package activation to avoid a white flash
-before the theme loads. The first frame and the theme use the same
-role resolver, so a swatch name, literal colour or blend works in both.
+Set =bg= and =fg= during package activation to avoid a white flash before the theme loads. The first frame and the theme use the same role resolver, so a swatch name, literal colour or blend works in both.
 
 #+begin_src emacs-lisp
 ;;;###autoload
