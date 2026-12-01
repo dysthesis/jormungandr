@@ -109,9 +109,9 @@
           # come from the check's PATH, as from a project devshell.
           rust-session =
             pkgs.runCommand "jormungandr-rust-session-check" {
-              # No C compiler: the fixture needs none, and ffap runs one
-              # while +complete loads it, which would time that step instead.
-              nativeBuildInputs = with pkgs; [cargo rustc rust-analyzer];
+              # As a project devshell would: Cargo, the compiler and linker,
+              # and the server.
+              nativeBuildInputs = with pkgs; [cargo rustc rust-analyzer stdenv.cc];
               RUST_SRC_PATH = "${pkgs.rustPlatform.rustLibSrc}";
             } ''
               export HOME=$TMPDIR XDG_STATE_HOME=$TMPDIR/state

@@ -236,6 +236,106 @@ indents as in real code."
   (rust-tests--typing "fn f() {\n    " "let x = 1; // note\n" "    let x = 1; // note\n    |")
   (rust-tests--typing "" "let s = \"// no\n" "let s = \"// no\n|"))
 
+(defconst rust-tests--runnables
+  '((:label "test-mod counter::tests" :kind "cargo"
+     :location (:targetUri "file:///ws/model/src/counter.rs"
+                :targetRange (:start (:line 23 :character 0) :end (:line 33 :character 1)))
+     :args (:cwd "/ws" :workspaceRoot "/ws"
+            :cargoArgs ["test" "--package" "ide-model" "--lib"]
+            :executableArgs ["counter::tests" "--nocapture"]))
+    (:label "test counter::tests::adds_values" :kind "cargo"
+     :location (:targetUri "file:///ws/model/src/counter.rs"
+                :targetRange (:start (:line 27 :character 4) :end (:line 32 :character 5)))
+     :args (:cwd "/ws" :workspaceRoot "/ws"
+            :cargoArgs ["test" "--package" "ide-model" "--lib"]
+            :executableArgs ["counter::tests::adds_values" "--exact" "--nocapture"]
+            :environment (:RUST_BACKTRACE "short")))
+    (:label "cargo check -p ide-model --all-targets" :kind "cargo"
+     :args (:cwd "/ws" :workspaceRoot "/ws"
+            :cargoArgs ["check" "--package" "ide-model" "--all-targets"] :executableArgs []))
+    (:label "cargo test -p ide-model --all-targets" :kind "cargo"
+     :args (:cwd "/ws" :workspaceRoot "/ws"
+            :cargoArgs ["test" "--package" "ide-model" "--all-targets"] :executableArgs [])))
+  "A recorded `experimental/runnables' reply for model/src/counter.rs.")
+
+(defmacro rust-tests--in-counter (&rest body)
+  "Run BODY in a buffer laid out like counter.rs, with ranges as recorded."
+  `(with-temp-buffer
+     (dotimes (i 40) (insert (format "line %d\n" i)))
+     (setq buffer-file-name "/ws/model/src/counter.rs")
+     (cl-letf (((symbol-function 'eglot-uri-to-path)
+                (lambda (uri) (string-remove-prefix "file://" uri)))
+               ((symbol-function 'eglot-range-region)
+                (lambda (range)
+                  (cl-flet ((pos (p) (save-excursion
+                                       (goto-char (point-min))
+                                       (forward-line (plist-get p :line))
+                                       (+ (point) (plist-get p :character)))))
+                    (cons (pos (plist-get range :start)) (pos (plist-get range :end)))))))
+       (unwind-protect (progn ,@body)
+         (setq buffer-file-name nil)))))
+
+(defun rust-tests--goto-line (n)
+  "Go to the start of zero-based line N."
+  (goto-char (point-min))
+  (forward-line n))
+
+(ert-deftest rust-runnable-at-point ()
+  "The innermost runnable around point wins; then the one above; then the package."
+  (require 'eglot)
+  (rust-tests--in-counter
+   (rust-tests--goto-line 30)
+   (should (equal (plist-get (+rust--runnable-at-point rust-tests--runnables) :label)
+                  "test counter::tests::adds_values"))
+   (rust-tests--goto-line 25)
+   (should (equal (plist-get (+rust--runnable-at-point rust-tests--runnables) :label)
+                  "test-mod counter::tests"))
+   (rust-tests--goto-line 36)
+   (should (equal (plist-get (+rust--runnable-at-point rust-tests--runnables) :label)
+                  "test counter::tests::adds_values"))
+   (rust-tests--goto-line 2)
+   (should (equal (plist-get (+rust--runnable-at-point rust-tests--runnables) :label)
+                  "cargo test -p ide-model --all-targets"))))
+
+(ert-deftest rust-runnable-command ()
+  "The command is cargo, the Cargo arguments, -- and the test arguments."
+  (should (equal (+rust--command (nth 1 rust-tests--runnables))
+                 '("cargo test --package ide-model --lib -- counter::tests::adds_values --exact --nocapture"
+                   "/ws/" ("RUST_BACKTRACE=short"))))
+  (should (equal (car (+rust--command (nth 2 rust-tests--runnables)))
+                 "cargo check --package ide-model --all-targets"))
+  ;; Arguments the shell would change are quoted.
+  (should (equal (+rust--quote "a b") "a\\ b"))
+  (should (equal (+rust--quote "$HOME") "\\$HOME")))
+
+(ert-deftest rust-test-result ()
+  "Totals add up over test binaries; failed tests are named."
+  (with-temp-buffer
+    (insert "running 2 tests\n"
+            "test counter::tests::adds_values ... ok\n"
+            "test counter::tests::wrong ... FAILED\n"
+            "test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out\n"
+            "running 1 test\n"
+            "test describes_counter ... ignored\n"
+            "test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out\n")
+    (should (equal (+rust--test-result)
+                   '(:passed 1 :failed 1 :ignored 1 :failures ("counter::tests::wrong")))))
+  (with-temp-buffer
+    (insert "    Finished dev profile\n     Running target/debug/ide-demo\ncount: 3\n")
+    (should-not (+rust--test-result))))
+
+(ert-deftest rust-runnables-without-server ()
+  "Without a server the run commands explain and do nothing."
+  (with-temp-buffer
+    (setq buffer-file-name "/tmp/x.rs")
+    (unwind-protect
+        (progn
+          (should-error (+rust-run-at-point) :type 'user-error)
+          (should-error (+rust-run-pick) :type 'user-error))
+      (setq buffer-file-name nil)))
+  (let ((+rust--last-run nil))
+    (should-error (+rust-run-last) :type 'user-error)))
+
 (ert-deftest rust-eglot-policy ()
   "Shared Eglot settings keep Tree-sitter faces, the index and fast keys."
   (require 'eglot)
