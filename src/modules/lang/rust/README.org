@@ -349,12 +349,13 @@ Run the program or test at point. The commands come from rust-analyzer's `experi
 - `SPC x x` runs the innermost runnable around point. Outside any, it runs the nearest one above point, else the package's tests.
 - `SPC x f` picks a runnable of the file.
 - `SPC x l` runs the last command again, from any buffer.
+- `SPC x r` runs only the tests that failed in the last run, with the same Cargo arguments and `--exact`.
 
 The keys work in any buffer. Outside a buffer that rust-analyzer manages, `SPC x x` and `SPC x f` say so and do nothing.
 
 With a prefix argument, each command shows the command line for editing first. Edited commands stay in the minibuffer history, which savehist keeps between sessions.
 
-The command runs in a compilation buffer named after the workspace. Its built-in rules make compiler errors and `panicked at` lines jump to the source with `next-error`. When a test run ends, the echo area shows the totals and the names of failed tests, read from libtest's normal text output. libtest's JSON output would need `RUSTC_BOOTSTRAP=1` on stable Rust.
+The command runs in a compilation buffer named after the workspace. Its built-in rules make compiler errors and `panicked at` lines jump to the source with `next-error`. rust-analyzer runs tests in the package directory, but Cargo names files relative to the workspace root, so the buffer searches both. When a test run ends, the echo area shows the totals and the names of failed tests, read from libtest's normal text output. libtest's JSON output would need `RUSTC_BOOTSTRAP=1` on stable Rust.
 
 Eglot sends edits to the server after a short idle delay. The request first sends any pending edits, so the ranges match the buffer. That uses Eglot's internal `eglot--signal-textDocument/didChange`; Eglot has no public function for it.
 
@@ -368,6 +369,7 @@ Eglot sends edits to the server after a short idle delay. The request first send
 (defvar compilation-ask-about-save)
 (defvar compilation-save-buffers-predicate)
 (defvar compilation-environment)
+(defvar compilation-search-path)
 
 (defvar +rust-run-history nil
   "Commands run with `+rust-run-at-point' and related commands, newest first.")
@@ -433,7 +435,8 @@ Test paths such as `a::b' stay readable in the edit prompt."
     (shell-quote-argument argument)))
 
 (defun +rust--command (runnable)
-  "Return (COMMAND DIRECTORY ENVIRONMENT) that runs RUNNABLE."
+  "Return (COMMAND DIRECTORY ENVIRONMENT ROOT) that runs RUNNABLE.
+ROOT is the workspace root, or nil."
   (let* ((args (plist-get runnable :args))
          (executable (append (plist-get args :executableArgs) nil)))
     (list (mapconcat #'+rust--quote
@@ -444,7 +447,9 @@ Test paths such as `a::b' stay readable in the edit prompt."
           (file-name-as-directory
            (or (plist-get args :cwd) (plist-get args :workspaceRoot) default-directory))
           (cl-loop for (key value) on (plist-get args :environment) by #'cddr
-                   collect (format "%s=%s" (substring (symbol-name key) 1) value)))))
+                   collect (format "%s=%s" (substring (symbol-name key) 1) value))
+          (when-let* ((root (plist-get args :workspaceRoot)))
+            (file-name-as-directory root)))))
 
 (defun +rust--test-result ()
   "Return the test totals and failed tests in this buffer, or nil.
@@ -477,20 +482,24 @@ Read libtest's `test result:' and `... FAILED' lines."
                    (format " (%s)" (string-join failures ", "))
                  "")))))
 
-(defun +rust--start (command directory environment)
-  "Run COMMAND in DIRECTORY with ENVIRONMENT in a compilation buffer."
+(defun +rust--start (command directory environment &optional root)
+  "Run COMMAND in DIRECTORY with ENVIRONMENT in a compilation buffer.
+Find files named in the output in ROOT as well as DIRECTORY."
   (require 'compile)
   (save-some-buffers (not compilation-ask-about-save)
                      compilation-save-buffers-predicate)
   (unless (equal (car +rust-run-history) command)
     (add-to-history '+rust-run-history command))
-  (setq +rust--last-run (list command directory environment)
+  (setq +rust--last-run (list command directory environment root)
         +rust-last-result nil)
   (let* ((default-directory directory)
          (compilation-environment environment)
          (name (format "*cargo: %s*" (file-name-nondirectory (directory-file-name directory))))
          (buffer (compilation-start command nil (lambda (_) name))))
     (with-current-buffer buffer
+      ;; rust-analyzer runs tests in the package directory, but Cargo
+      ;; names files relative to the workspace root.
+      (setq-local compilation-search-path (delete-dups (list root directory)))
       (add-hook 'compilation-finish-functions #'+rust--report nil t))
     (setq +rust--last-buffer buffer)))
 
@@ -500,8 +509,8 @@ Read libtest's `test result:' and `... FAILED' lines."
 
 (defun +rust--run (runnable edit)
   "Run RUNNABLE; with EDIT non-nil, edit the command first."
-  (pcase-let ((`(,command ,directory ,environment) (+rust--command runnable)))
-    (+rust--start (+rust--edit command edit) directory environment)))
+  (pcase-let ((`(,command ,directory ,environment ,root) (+rust--command runnable)))
+    (+rust--start (+rust--edit command edit) directory environment root)))
 
 (defun +rust-run-at-point (&optional edit)
   "Run the Cargo target or test at point.
@@ -530,13 +539,32 @@ With a prefix argument EDIT, edit the command first."
     (unless choices (user-error "rust: nothing to run in this file"))
     (+rust--run (cdr (assoc (completing-read "Run: " table nil t) choices)) edit)))
 
+(defun +rust--failed-command (command failures)
+  "Return COMMAND changed to run only the tests named in FAILURES.
+Keep the Cargo part before `--' and replace the test arguments."
+  (let ((cargo (car (split-string command " -- "))))
+    (concat cargo " -- "
+            (mapconcat #'+rust--quote failures " ")
+            " --exact")))
+
+(defun +rust-run-failed (&optional edit)
+  "Run only the tests that failed in the last run.
+With a prefix argument EDIT, edit the command first."
+  (interactive "P")
+  (let ((failures (plist-get +rust-last-result :failures)))
+    (unless (and +rust--last-run failures)
+      (user-error "rust: no failed tests in the last run"))
+    (pcase-let ((`(,command ,directory ,environment ,root) +rust--last-run))
+      (+rust--start (+rust--edit (+rust--failed-command command failures) edit)
+                    directory environment root))))
+
 (defun +rust-run-last (&optional edit)
   "Run the last runnable command again.
 With a prefix argument EDIT, edit the command first."
   (interactive "P")
   (unless +rust--last-run (user-error "rust: nothing has run yet"))
-  (pcase-let ((`(,command ,directory ,environment) +rust--last-run))
-    (+rust--start (+rust--edit command edit) directory environment)))
+  (pcase-let ((`(,command ,directory ,environment ,root) +rust--last-run))
+    (+rust--start (+rust--edit command edit) directory environment root)))
 #+end_src
 
 #+begin_src emacs-lisp
@@ -546,5 +574,6 @@ With a prefix argument EDIT, edit the command first."
   (+bind (evil-normal-state-map evil-visual-state-map)
     "SPC x x" #'+rust-run-at-point
     "SPC x f" #'+rust-run-pick
-    "SPC x l" #'+rust-run-last))
+    "SPC x l" #'+rust-run-last
+    "SPC x r" #'+rust-run-failed))
 #+end_src
