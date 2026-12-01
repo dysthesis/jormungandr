@@ -50,6 +50,9 @@
       (goto-char (point-min))
       (while (re-search-forward "^\\(?:Error\\|Warning\\).*$" nil t)
         (push (concat "startup: " (match-string 0)) problems)))
+    ;; early-init.el removes the handlers during init only.
+    (unless (rassq 'jka-compr-handler file-name-handler-alist)
+      (push "startup: file name handlers not restored" problems))
     (when-let* ((warnings (get-buffer "*Warnings*")))
       (push (concat "startup: " (with-current-buffer warnings (buffer-string)))
             problems))
