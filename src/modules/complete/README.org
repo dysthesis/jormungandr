@@ -120,15 +120,17 @@ The popup is a child frame. In the pgtk build of Emacs 31.1, hiding any frame wa
 
 Use =C-.= to act on a candidate and =C-c C-o= to export the candidate list. In Normal state, Evil's =C-.= (=evil-repeat-pop=) takes precedence, so =C-.= acts on candidates in Insert state and the minibuffer.
 
-Loading Embark takes 20 to 60 ms, mostly in =ffap=, which runs the C compiler to find include directories when one is on =PATH=. Load both in idle time after startup so the first =C-.= does not wait for them.
+Loading Embark takes 20 to 60 ms, mostly in =ffap=, which runs the C compiler to find include directories when one is on =PATH=. Project devshells usually put one there. Load both in idle time after startup so the first =C-.= does not wait for them. The loads cannot be split, so they wait for a pause in typing.
 
 #+begin_src emacs-lisp
 (use-package embark :defer t
   :init
   (+bind global-map "C-." #'embark-act)
   (+bind vertico-map "C-c C-o" #'embark-export)
-  (+defer load-ffap (require 'ffap))
-  (+defer load-embark (require 'embark)))
+  ;; ffap runs gcc and g++ three times while it loads, and Embark loads
+  ;; ffap.  Neither can be split, so both wait for a pause in typing.
+  (+defer load-ffap :atomic (require 'ffap))
+  (+defer load-embark :atomic (require 'embark)))
 (use-package consult :defer t
   :init
   (+bind global-map
