@@ -34,11 +34,13 @@
 (defvar session-scripts
   (let ((rust (session--file "main.rs" "fn f%d(x: i32) -> i32 {\n    if x > %d { return x; }\n    x\n}\n"))
         (python (session--file "main.py" "def f%d(x):\n    if x > %d:\n        return x\n    return x\n"))
+        (nix (session--file "main.nix" "{ f%d = x: if x > %d then x else x; }\n"))
+        (lean (session--file "Main.lean" "def f%d (x : Nat) : Nat :=\n  if x > %d then x else x\n\n"))
         (text (session--file "notes.txt" "Paragraph %d of prose for the session test, line %d.\n")))
     (append
      (mapcar (lambda (file)
                (list file "j j 4000 G d d u x u o a <escape> u w w b C-d C-u G g g | SPC s C-g | SPC b C-. C-g C-g"))
-             (list rust python text))
+             (list rust python nix lean text))
      (let* ((session-lines 1250)
             (org (session--file
                   "reading.org"

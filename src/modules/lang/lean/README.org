@@ -1,0 +1,44 @@
+#+title: Lean
+
+* Mode
+
+Use [[https://codeberg.org/mekeor/nael][Nael]] for =.lean= files. The project or its devshell supplies Lean and Lake.
+
+Nael makes a directory with =lakefile.lean= or =lakefile.toml= a project root when it loads. Set that here, so that project commands find the same roots before and after the first Lean file opens.
+
+#+begin_src emacs-lisp
+(use-package +lang :demand t)
+(use-package nael :defer t
+  :init
+  (+set project-vc-extra-root-markers '("lakefile.lean" "lakefile.toml")))
+#+end_src
+
+* Unicode input
+
+Type =\a= then a space or punctuation for =α=, and =\to= for =→=, with the abbreviations that the Lean extension for VS Code uses. =M-x nael-abbrev-help= shows how to type the character at point. Completion also offers the abbreviations after a backslash.
+
+#+begin_src emacs-lisp
+(add-hook 'nael-mode-hook #'abbrev-mode)
+#+end_src
+
+* Language server
+
+Connect each file in a Lake package to =lake serve=. Diagnostics use Flymake, and the tactic state and expected type at point show in =M-x eldoc-doc-buffer=.
+
+The server builds the imports of each file it opens. Do not start it for files that Xref opens in dependencies under =.lake/= or in the toolchains under =~/.elan/=, or for a file outside a Lake package. Use =M-x eglot= for those.
+
+#+begin_src emacs-lisp
+(defun +lean-skip-p (root)
+  "Return non-nil if ROOT is not a Lake package of your own."
+  (or (not (or (file-exists-p (expand-file-name "lakefile.lean" root))
+               (file-exists-p (expand-file-name "lakefile.toml" root))))
+      (string-match-p "/\\.lake/" root)
+      (file-in-directory-p root "~/.elan")))
+
+(defun +lean-maybe-connect ()
+  "Connect this Lean buffer to its Lake package's server in idle time."
+  (+lang-connect-when-idle '(nael-mode) '(("lake" "serve")) '("lean4")
+                           #'+lean-skip-p))
+
+(add-hook 'nael-mode-hook #'+lean-maybe-connect)
+#+end_src

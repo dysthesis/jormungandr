@@ -14,6 +14,8 @@
 (defvar behaviour--samples
   '((rust-ts-mode "fn main() {\n    let x = 1;\n    if x > 0 { return; }\n}\n")
     (python-ts-mode "def f(x):\n    for y in x:\n        return y\n")
+    (nix-ts-mode "{ pkgs, ... }@args: let x = 1; in if x then assert true; x else 2\n")
+    (nael-mode "def f (x : Nat) : Nat :=\n  if x > 0 then x else 0\n")
     (emacs-lisp-mode "(defun f (x)\n  ;; comment\n  (let ((y x)) y))\n")
     (text-mode "Some prose.\n")
     (org-mode "#+title: Notes\n* TODO Read :notes:\nA *quiet* [[https://orgmode.org][link]].\n| a | b |\n#+begin_src emacs-lisp\n(+ 1 2)\n#+end_src\n"))
