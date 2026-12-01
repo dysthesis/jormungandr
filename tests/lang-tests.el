@@ -129,4 +129,15 @@
       (condition-case nil (while t (undo-more 1)) (user-error nil) (error nil))
       (should (equal (buffer-string) original)))))
 
+(ert-deftest base-indent-with-spaces ()
+  "Indenting Lisp inserts spaces; Makefiles keep tabs."
+  (with-temp-buffer
+    (insert "(defun f ()\n(let ((x 1))\n(if x\n(progn\n(message \"deep\")))))\n")
+    (emacs-lisp-mode)
+    (indent-region (point-min) (point-max))
+    (should-not (string-search "\t" (buffer-string))))
+  (with-temp-buffer
+    (makefile-mode)
+    (should indent-tabs-mode)))
+
 ;;; lang-tests.el ends here
