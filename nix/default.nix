@@ -9,7 +9,7 @@
   parsePackagesFromUsePackage,
   fonts ? [],
 }: let
-  epkgs = (emacsPackagesFor emacs).overrideScope (final: _: {
+  epkgs = (emacsPackagesFor emacs).overrideScope (final: prev: {
     # Not present in the pinned ELPA/MELPA set. Keep this available to
     # use-package dependency extraction, like any other package.
     org-modern-indent = final.melpaBuild {
@@ -28,6 +28,16 @@
       ];
       packageRequires = [final.compat];
     };
+    # Quitting a debug session waited 0.2 s inside a response handler.
+    # ELPA packages install from the archive without unpacking it, so
+    # patch the archive.
+    dape = prev.dape.overrideAttrs (old: {
+      src = runCommand old.src.name {} ''
+        tar xf ${old.src}
+        patch -d ${old.pname}-${old.version} -p1 < ${./dape-shutdown-no-wait.patch}
+        tar cf $out ${old.pname}-${old.version}
+      '';
+    });
   });
 
   plus = epkgs.melpaBuild {

@@ -1,0 +1,13 @@
+--- a/dape.el
++++ b/dape.el
+@@ -2647,7 +2647,9 @@
+         ;; XXX Final call for timers to run while process exists.
+         ;; May also swallow signals from non Dape owned
+         ;; timer/sentinel/filter functions.
+-        (with-demoted-errors "%S" (accept-process-output nil 0.2))
++        ;; jormungandr: handle pending output without waiting; the
++        ;; 0.2 s wait ran inside a response handler on every quit.
++        (with-demoted-errors "%S" (accept-process-output nil 0))
+         (delete-process proc)
+         (jsonrpc-shutdown conn t))
+     (unless dape-debug
