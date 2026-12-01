@@ -49,6 +49,7 @@ when to connect. These settings are the same for every language.
 - Ignore two server features. Semantic tokens repaint the Tree-sitter faces. On-type formatting sends a blocking request when you type =.=, ~=~ or =(=.
 - Show inlay hints, such as =: Counter= after a binding and =amount:= before an argument. Eglot asks for the visible region in idle time and paints the reply as overlays. In a 10,500-line Rust file with 224 hints on screen, typing took no longer with hints than without.
 - Keep the Tree-sitter symbol index for =SPC s=. Eglot's index sends a blocking request, and the idle index refresh would wait for the server.
+- Let a file outside the project that Xref opens, such as the Rust standard library, use the server that found it. Without this, =gd= in that file found nothing.
 - Keep a server running when its last buffer closes. A polite shutdown blocks =kill-buffer= for 0.3 to 0.6 s. Use =M-x eglot-shutdown= to stop a server. Emacs stops all of them when it exits.
 
 Eglot asks for hints when jit-lock fontifies text. A connection that starts after the file is shown finds the window already fontified, so hints appeared only on lines edited later. When Eglot starts managing a buffer, mark the text in its windows for fontification again. That costs one redisplay of the visible lines.
@@ -84,6 +85,11 @@ Eglot asks for hints when jit-lock fontifies text. A connection that starts afte
 (use-package eglot :ensure nil :defer t
   :init
   (+set eglot-sync-connect nil
+        ;; A file that Xref opens outside the project, such as the Rust
+        ;; standard library, joins the server that found it.  Without
+        ;; this, it had no Xref backend, so a second jump failed.  No
+        ;; second server starts.
+        eglot-extend-to-xref t
         eglot-ignored-server-capabilities '(:semanticTokensProvider
                                             :documentOnTypeFormattingProvider))
   :defines eglot-stay-out-of
