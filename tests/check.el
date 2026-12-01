@@ -103,7 +103,9 @@
     echo-keystrokes make-cursor-line-fully-visible major-mode-remap-alist
     ;; Org registers built-in link handlers as their libraries load.
     org-link-parameters
-    savehist-additional-variables)
+    savehist-additional-variables
+    ;; envrc adds its menu to this keymap option when it loads.
+    envrc-command-map)
   "Options that may differ from their standard value without an owner.
 Emacs, the wrapper or a package sets each one.")
 

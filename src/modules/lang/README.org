@@ -118,3 +118,71 @@ Eglot lists references in the order the server sends them, so lines in one file 
 (with-eval-after-load 'eglot
   (setq eglot-xref-lessp-function #'+lang-xref-lessp)) ; a variable, not an option
 #+end_src
+
+* Connecting in idle time
+
+Language modules other than Rust connect with =+lang-connect-when-idle=. Rust has its own policy for Cargo workspaces.
+
+The connection waits for idle time, because loading Eglot takes 120 to 200 ms and cannot be split into steps. It also waits until direnv has loaded the buffer's project environment, because a devshell usually supplies the server. Then it uses the first server in the list that is on the buffer's =PATH=.
+
+Each project gets one automatic attempt for each list of modes in a session. If no server is on =PATH=, a message says so once. After =M-x eglot-shutdown=, a new buffer does not start the server again; use =M-x eglot=. Files in directories that you cannot write to, such as the Nix store, do not start a server. Xref often opens these files.
+
+#+begin_src emacs-lisp
+(use-package +direnv :demand t)
+(use-package eglot :ensure nil :defer t
+  :functions (eglot eglot-current-server eglot-managed-p))
+
+(defvar +lang--attempted nil
+  "Projects that have had an automatic connection, as (ROOT . MODES).")
+
+(defun +lang-connect-when-idle (modes contacts language-ids &optional skip)
+  "Queue a connection of this buffer to a language server for MODES.
+CONTACTS is a list of commands, such as ((\"nil\") (\"nixd\")).  Use
+the first whose program is on the buffer's PATH.  LANGUAGE-IDS are
+as in `eglot'.  If SKIP is non-nil, it is called with the project
+root and returns non-nil to start no server."
+  (when-let* ((file buffer-file-name)
+              ((not (file-remote-p file)))
+              ((file-writable-p (file-name-directory file))))
+    (+lang--queue-connect (current-buffer) modes contacts language-ids skip)))
+
+(defun +lang--queue-connect (buffer &rest args)
+  "Queue the connection of BUFFER with ARGS in idle time."
+  (+defer connect-language-server :atomic
+    (apply #'+lang--connect buffer args)))
+
+(defun +lang--connect (buffer modes contacts language-ids skip)
+  "Connect BUFFER for MODES; see `+lang-connect-when-idle'."
+  (when (buffer-live-p buffer)
+    (with-current-buffer buffer
+      (if (+direnv-pending-p)
+          ;; envrc has no hook for a finished load, so try again later.
+          (run-with-timer 1 nil #'+lang--queue-connect
+                          buffer modes contacts language-ids skip)
+        (require 'eglot)
+        (+lang--start modes contacts language-ids skip)))))
+
+(defun +lang--start (modes contacts language-ids skip)
+  "Start a server for this buffer unless one manages it or was tried."
+  (let* ((project (let ((eglot-lsp-context t)) (project-current)))
+         (root (expand-file-name (if project (project-root project) default-directory)))
+         (key (cons root modes))
+         (contact (seq-find (lambda (c) (executable-find (car c))) contacts)))
+    (unless (or (eglot-managed-p) (eglot-current-server)
+                (member key +lang--attempted)
+                (and skip (funcall skip root)))
+      (push key +lang--attempted)
+      (if (not contact)
+          (message "%s: no %s on PATH; %s has no language server"
+                   (car modes) (mapconcat #'car contacts " or ")
+                   (abbreviate-file-name root))
+        (let ((before (process-list)))
+          (condition-case err
+              (eglot modes (or project (cons 'transient root))
+                     'eglot-lsp-server contact language-ids)
+            (error
+             ;; A failed start leaves Eglot's stderr pipe open.
+             (mapc #'delete-process (seq-difference (process-list) before))
+             (message "%s: %s did not start: %s" (car modes) (car contact)
+                      (error-message-string err)))))))))
+#+end_src
