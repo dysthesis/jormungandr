@@ -301,7 +301,7 @@ indents as in real code."
   "The command is cargo, the Cargo arguments, -- and the test arguments."
   (should (equal (+rust--command (nth 1 rust-tests--runnables))
                  '("cargo test --package ide-model --lib -- counter::tests::adds_values --exact --nocapture"
-                   "/ws/" ("RUST_BACKTRACE=short"))))
+                   "/ws/" ("RUST_BACKTRACE=short") "/ws/")))
   (should (equal (car (+rust--command (nth 2 rust-tests--runnables)))
                  "cargo check --package ide-model --all-targets"))
   ;; Arguments the shell would change are quoted.
@@ -323,6 +323,18 @@ indents as in real code."
   (with-temp-buffer
     (insert "    Finished dev profile\n     Running target/debug/ide-demo\ncount: 3\n")
     (should-not (+rust--test-result))))
+
+(ert-deftest rust-failed-command ()
+  "Re-running failures keeps the Cargo part and selects the names exactly."
+  (should (equal (+rust--failed-command
+                  "cargo test --package ide-model --lib -- counter::tests --nocapture"
+                  '("counter::tests::a" "counter::tests::b"))
+                 "cargo test --package ide-model --lib -- counter::tests::a counter::tests::b --exact"))
+  (should (equal (+rust--failed-command "cargo test --package ide-demo --all-targets"
+                                        '("describes_counter"))
+                 "cargo test --package ide-demo --all-targets -- describes_counter --exact"))
+  (let ((+rust--last-run '("cargo test" "/ws/" nil)) (+rust-last-result nil))
+    (should-error (+rust-run-failed) :type 'user-error)))
 
 (ert-deftest rust-runnables-without-server ()
   "Without a server the run commands explain and do nothing."

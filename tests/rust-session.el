@@ -205,6 +205,43 @@ one position; join them as they appear."
                                               (goto-char (point-min))
                                               (search-forward "count: " nil t))))))))))
 
+;; A failing test: SPC x x reports it, next-error jumps to the panic,
+;; and after the fix SPC x r runs only that test.
+(defun rust-session--add-failing-test ()
+  "Add a failing test to counter.rs and save it."
+  (with-current-buffer (find-file-noselect (rust-session--file "model/src/counter.rs"))
+    (goto-char (point-max))
+    (insert "\n#[cfg(test)]\nmod more {\n    #[test]\n    fn fails() {\n        assert_eq!(1 + 1, 3);\n    }\n}\n")
+    (save-buffer)
+    t))
+(setq session-scripts
+      (append session-scripts
+              (list (list (rust-session--file "model/src/counter.rs")
+                          "G k k k SPC x x |"
+                          :ready (lambda () (setq +rust-last-result nil)
+                                   (rust-session--add-failing-test))
+                          :check (lambda ()
+                                   (equal (plist-get +rust-last-result :failures)
+                                          '("counter::more::fails"))))
+                    ;; M-g n goes to the panic location, as for compiler errors.
+                    (list (rust-session--file "model/src/counter.rs")
+                          "g g M-g n |"
+                          :check (lambda ()
+                                   (and (equal buffer-file-name
+                                               (rust-session--file "model/src/counter.rs"))
+                                        (save-excursion
+                                          (beginning-of-line)
+                                          (looking-at-p "[ \t]*assert_eq!(1 \\+ 1, 3)")))))
+                    (list (rust-session--file "model/src/counter.rs")
+                          ": % s / , SPC 3 ) / , SPC 2 ) / <return> : w <return> SPC x r |"
+                          :ready (lambda () (setq rust-session--failed-command nil) t)
+                          :check (lambda ()
+                                   (and (equal (plist-get +rust-last-result :passed) 1)
+                                        (equal (plist-get +rust-last-result :failed) 0)
+                                        (string-match-p "-- counter::more::fails --exact\\'"
+                                                        (car +rust-run-history))))))))
+(defvar rust-session--failed-command nil)
+
 ;; SPC r lists references in the picker, sorted, and RET jumps.
 (setq session-scripts
       (append session-scripts
