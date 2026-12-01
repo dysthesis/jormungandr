@@ -82,6 +82,20 @@
       (funcall mode)
       (should (equal (list mode (and (treesit-parser-list) t)) (list mode t))))))
 
+(ert-deftest lang-markdown-uses-tree-sitter ()
+  "A Markdown file opens in `markdown-ts-mode' and highlights code blocks."
+  (let ((file (expand-file-name "README.md" (make-temp-file "lang-md" t))))
+    (with-temp-file file (insert "# Title\n\n```rust\nfn f() { let x = 1; }\n```\n"))
+    (with-current-buffer (find-file-noselect file)
+      (unwind-protect
+          (progn
+            (should (eq major-mode 'markdown-ts-mode))
+            (font-lock-ensure)
+            (goto-char (point-min))
+            (search-forward "let")
+            (should (get-text-property (1- (point)) 'face)))
+        (kill-buffer)))))
+
 (ert-deftest lang-compilation-output-is-plain ()
   "Compilation commands are asked for plain output, so `next-error' finds locations."
   (let* ((dir (make-temp-file "lang-compile" t))

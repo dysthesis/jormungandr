@@ -62,6 +62,13 @@
     (latency--visit file)
     (latency--should (latency--best (lambda () (latency--visit file))))))
 
+(ert-deftest latency-open-markdown ()
+  "Opening a 5,000-line Markdown file stays within budget."
+  (let ((file (latency--file "big.md" 1250
+                             "## Section %d\n\nProse with *emphasis* and a [link](https://x/%d).\n\n")))
+    (latency--visit file)
+    (latency--should (latency--best (lambda () (latency--visit file))))))
+
 (ert-deftest latency-edit-rust ()
   "Typing a character and refontifying stays within budget."
   (let ((file (latency--file "edit.rs" 5000
