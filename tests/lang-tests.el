@@ -9,6 +9,7 @@
 (require 'ert)
 (require 'flymake)
 (require 'compile)
+(require 'project)
 
 (defun lang-tests--backend (report &rest _)
   "Report two diagnostics on line 2 and one on line 3 to REPORT."
@@ -161,5 +162,13 @@
         (kill-buffer (find-file-noselect file)))
       (should (< (- (float-time) start) 0.1)))
     (should (seq-find (lambda (m) (string-match-p "auto save data" m)) messages))))
+
+(ert-deftest base-jujutsu-repository-is-a-project ()
+  "A directory with only .jj is a project root."
+  (let ((root (file-name-as-directory (make-temp-file "base-jj" t))))
+    (make-directory (expand-file-name ".jj/repo" root) t)
+    (make-directory (expand-file-name "src/deep" root) t)
+    (let ((default-directory (expand-file-name "src/deep/" root)))
+      (should (equal (expand-file-name (project-root (project-current))) root)))))
 
 ;;; lang-tests.el ends here

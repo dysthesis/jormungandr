@@ -110,6 +110,15 @@ A line thousands of characters long, as in generated or minified files, makes ev
   :init (+set global-so-long-mode t))
 #+end_src
 
+* Projects
+
+A Jujutsu repository without a Git directory has no marker that =project.el= knows, so =SPC f= fell back to finding any file. Treat =.jj= as a project root, as [[https://github.com/doomemacs/core][Doom]] does. Projects found this way list files by walking the directory, not with Git.
+
+#+begin_src emacs-lisp
+(use-package project :ensure nil :defer t
+  :init (+set project-vc-extra-root-markers '(".jj")))
+#+end_src
+
 * Dired
 
 Names are what you look for in a directory; permissions, owners, sizes
