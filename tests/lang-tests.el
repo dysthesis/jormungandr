@@ -8,6 +8,7 @@
 
 (require 'ert)
 (require 'flymake)
+(require 'compile)
 
 (defun lang-tests--backend (report &rest _)
   "Report two diagnostics on line 2 and one on line 3 to REPORT."
@@ -72,5 +73,26 @@
                  (lambda (beg end) (push (cons beg end) refreshed))))
         (+lang--refresh-visible-hints))
       (should (equal refreshed '((1 . 5)))))))
+
+(ert-deftest lang-compilation-output-is-plain ()
+  "Compilation commands are asked for plain output, so `next-error' finds locations."
+  (let* ((dir (make-temp-file "lang-compile" t))
+         ;; Print colour codes unless NO_COLOR is set, as Cargo does.
+         (command (concat "if [ -n \"$NO_COLOR\" ]; then printf 'warning: unused\\n --> src/main.rs:1:17\\n';"
+                          " else printf '\\033[33mwarning\\033[0m: unused\\n \\033[94m--> \\033[0msrc/main.rs:1:17\\n'; fi"))
+         (buffer (let ((default-directory dir)
+                       (shell-file-name "sh"))
+                   (compilation-start command))))
+    (unwind-protect
+        (with-current-buffer buffer
+          (while (get-buffer-process buffer) (accept-process-output nil 0.05))
+          (compilation--ensure-parse (point-max))
+          (goto-char (point-min))
+          (compilation-next-error 1)
+          (let ((loc (compilation--message->loc
+                      (get-text-property (point) 'compilation-message))))
+            (should (equal (caar (compilation--loc->file-struct loc)) "src/main.rs"))
+            (should (= (compilation--loc->line loc) 1))))
+      (kill-buffer buffer))))
 
 ;;; lang-tests.el ends here

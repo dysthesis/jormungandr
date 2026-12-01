@@ -308,6 +308,19 @@ indents as in real code."
   (should (equal (+rust--quote "a b") "a\\ b"))
   (should (equal (+rust--quote "$HOME") "\\$HOME")))
 
+(ert-deftest rust-run-keeps-shared-environment ()
+  "A run adds the runnable's variables to the shared compilation environment."
+  (let (seen)
+    (cl-letf (((symbol-function 'compilation-start)
+               (lambda (&rest _) (setq seen compilation-environment)
+                 (get-buffer-create " *rust-tests-run*")))
+              ((symbol-function 'save-some-buffers) #'ignore))
+      (let ((+rust-run-history nil) (+rust--last-run nil) (+rust--last-buffer nil))
+        (+rust--start "cargo test" "/ws/" '("RUST_BACKTRACE=short") "/ws/")))
+    (kill-buffer " *rust-tests-run*")
+    (should (equal (car seen) "RUST_BACKTRACE=short"))
+    (should (member "NO_COLOR=1" seen))))
+
 (ert-deftest rust-test-result ()
   "Totals add up over test binaries; failed tests are named."
   (with-temp-buffer

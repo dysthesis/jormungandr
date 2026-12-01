@@ -31,6 +31,15 @@ Flymake checks the line on every command. That is one overlay lookup at the end 
   :init (+set flymake-inline-diagnostics '((current-line . short) (t))))
 #+end_src
 
+* Compilation output
+
+Compilation buffers run commands on a terminal, so Cargo and rustc print ANSI colour codes. Shown raw, the codes hide error locations from the built-in rules: =next-error= found none in =cargo check= output. [[https://github.com/doomemacs/core][Doom]] turns the codes into faces as output arrives. Here, that made the output filter three times slower on long output, and one call took 165 ms: every colour run becomes a text interval that each garbage collection walks. Ask the tools for plain output instead with =NO_COLOR=, which Cargo, rustc and most other tools honour. The compilation faces still mark errors and warnings.
+
+#+begin_src emacs-lisp
+(use-package compile :ensure nil :defer t
+  :init (+set compilation-environment '("NO_COLOR=1")))
+#+end_src
+
 * Language servers
 
 Eglot connects buffers to language servers. Language modules decide
