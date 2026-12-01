@@ -28,6 +28,23 @@
       ];
       packageRequires = [final.compat];
     };
+    # Each text object or motion compared every pair of matches to drop
+    # duplicates: 0.9 s in a file with 2,500 functions.  Text objects
+    # also failed in Tree-sitter modes that the package's own table does
+    # not list, so take the language from the buffer's parser.
+    # The wrapper also put its 230 query directories on load-path, which
+    # made every later library load slower: 18 to 63 ms for find-dired.
+    # The package reads its queries by file name, so hide them.
+    evil-textobj-tree-sitter = prev.evil-textobj-tree-sitter.overrideAttrs (old: {
+      patches = (old.patches or []) ++ [./evil-textobj-tree-sitter.patch];
+      postInstall =
+        (old.postInstall or "")
+        + ''
+          for dir in $out/share/emacs/site-lisp/elpa/*/{queries,treesit-queries}; do
+            touch $dir/.nosearch
+          done
+        '';
+    });
     # Quitting a debug session waited 0.2 s inside a response handler.
     # ELPA packages install from the archive without unpacking it, so
     # patch the archive.
