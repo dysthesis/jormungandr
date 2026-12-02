@@ -87,6 +87,18 @@
     (sleep-for 0.3)
     (should-not (ui-tests--flashes))))
 
+(ert-deftest ui-paste-flashes-text ()
+  "An Evil paste highlights the pasted text."
+  (with-temp-buffer
+    (insert "ab")
+    (goto-char (point-min))
+    (evil-local-mode 1)
+    (let ((kill-ring (list "xyz")) (kill-ring-yank-pointer nil))
+      (setq kill-ring-yank-pointer kill-ring)
+      (evil-paste-after 1))
+    (should (equal (buffer-string) "axyzb"))
+    (should (equal (ui-tests--flashes) '((2 5))))))
+
 (ert-deftest ui-jumps-flash-line ()
   "Consult and Evil jumps flash the line; Consult still recentres."
   (require 'consult)

@@ -10,7 +10,7 @@ The cursor shape already shows Normal and Motion state, so hide their tags.
 (use-package evil
   :demand t
   :functions (evil-jump-forward evil-jump-backward
-              evil-force-normal-state evil-ex-nohighlight)
+              evil-force-normal-state evil-ex-nohighlight evil-get-marker)
   :config
   (+set which-key-allow-evil-operators t)
   (with-eval-after-load 'savehist
@@ -124,9 +124,9 @@ Also clear search highlights, as [[https://github.com/doomemacs/core][Doom]] doe
 (+bind evil-normal-state-map "<escape>" #'+evil-escape)
 #+end_src
 
-* Yank highlight
+* Yank and paste highlight
 
-Yanked text flashes, as with Doom's operator hints and Neovim's =vim.hl.on_yank=, so it is clear what a text object selected. A delete also yanks, but its text is gone, so nothing shows.
+Yanked text flashes, as with Doom's operator hints and Neovim's =vim.hl.on_yank=, so it is clear what a text object selected. A delete also yanks, but its text is gone, so nothing shows. Pasted text flashes too, as in Doom.
 
 #+begin_src emacs-lisp
 (use-package +ui :demand t
@@ -137,6 +137,16 @@ Yanked text flashes, as with Doom's operator hints and Neovim's =vim.hl.on_yank=
   (+ui-flash beg end))
 
 (advice-add 'evil-yank :after #'+evil--flash-yank)
+
+(defun +evil--flash-paste (&rest _)
+  "Briefly highlight the text that a paste inserted.
+Evil marks the pasted text with the [ and ] marks."
+  (when-let* ((beg (evil-get-marker ?\[))
+              (end (evil-get-marker ?\])))
+    (+ui-flash beg (1+ end))))
+
+(advice-add 'evil-paste-after :after #'+evil--flash-paste)
+(advice-add 'evil-paste-before :after #'+evil--flash-paste)
 #+end_src
 
 * Search count
