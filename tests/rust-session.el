@@ -343,6 +343,17 @@ one position; join them as they appear."
                                                    (regexp-quote (car rust-session--popup))
                                                    "$")))))))))
 
+;; :w formats through rust-analyzer before writing, so the file on
+;; disk is formatted too.
+(setq session-scripts
+      (append session-scripts
+              (list (list (rust-session--file "demo/tests/labels.rs")
+                          "G o p u b SPC f n SPC s p a c e d ( ) - > u 8 { 1 } <escape> : w <return> |"
+                          :check (lambda ()
+                                   (with-temp-buffer
+                                     (insert-file-contents (rust-session--file "demo/tests/labels.rs"))
+                                     (search-forward "pub fn spaced() -> u8 {\n    1\n}" nil t)))))))
+
 (defvar session--problems)
 (defun rust-session--cleanup ()
   "Stop every server and record any process that survives."
