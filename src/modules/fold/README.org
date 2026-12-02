@@ -9,17 +9,12 @@ treesit-fold reads the buffer's first parser, which can be an embedded language 
 (require 'colour)
 (use-package treesit-fold :defer t
   :defines treesit-fold-range-alist
-  :functions treesit-fold--foldable-node-at-pos
   :config
   (colour-add-faces
    '(treesit-fold-replacement-face :foreground fg-dim
      :box (:line-width -1 :color border))
    '(treesit-fold-replacement-mouse-face :foreground fg
      :box (:line-width -1 :color border))))
-(use-package hideshow :ensure nil :defer t
-  :functions (hs-already-hidden-p hs-get-first-block-on-line))
-(use-package outline :ensure nil :defer t
-  :functions outline-on-heading-p)
 
 (defvar +fold--valid-rules (make-hash-table :test #'eq)
   "Whether treesit-fold's rules compile, for each major mode, as (VALID).")
@@ -47,48 +42,22 @@ treesit-fold reads the buffer's first parser, which can be an embedded language 
 
 * Keys
 
-[[https://github.com/jamescherti/kirigami.el][Kirigami]] gives every backend the same commands. =TAB= toggles only a fold that starts or is closed on point's line; elsewhere it keeps Evil's forward jump.
+[[https://github.com/jamescherti/kirigami.el][Kirigami]] gives every backend the same commands. In Normal state, the =<tab>= key toggles the fold at point: a fold on point's line, else the block that holds point. =C-i= keeps Evil's forward jump, as in Vim. A terminal cannot tell the two keys apart, so there both jump.
 
 #+begin_src emacs-lisp
 (use-package kirigami :defer t
   :commands (kirigami-open-fold kirigami-open-fold-rec kirigami-close-fold
-             kirigami-toggle-fold kirigami-open-folds kirigami-close-folds)
-  :functions (kirigami--treesit-fold-normalize-point
-              kirigami--treesit-fold-overlay-on-current-line))
+             kirigami-toggle-fold kirigami-open-folds kirigami-close-folds))
 (use-package evil :defer t
-  :functions (evil-jump-forward evil-declare-not-repeat))
+  :functions evil-declare-not-repeat)
 
-(defun +fold-at-line-p ()
-  "Return non-nil if a fold starts on this line, or one is closed on it."
-  (let ((bol (pos-bol)) (eol (pos-eol)))
-    (cond
-     ((bound-and-true-p treesit-fold-mode)
-      ;; Look where `kirigami-toggle-fold' would act.
-      (require 'kirigami)
-      (save-excursion
-        (kirigami--treesit-fold-normalize-point)
-        (or (kirigami--treesit-fold-overlay-on-current-line)
-            (when-let* ((node (treesit-fold--foldable-node-at-pos)))
-              (<= bol (treesit-node-start node) eol)))))
-     ((bound-and-true-p outline-minor-mode)
-      (save-excursion (goto-char bol) (outline-on-heading-p)))
-     ((bound-and-true-p hs-minor-mode)
-      (or (hs-already-hidden-p)
-          (save-excursion (goto-char bol) (hs-get-first-block-on-line)))))))
-
-(defun +fold-toggle-or-jump (count)
-  "Toggle the fold on this line, or jump forward COUNT times.
-See `+fold-at-line-p'."
-  (interactive "p")
-  (if (+fold-at-line-p)
-      (kirigami-toggle-fold)
-    (evil-jump-forward count)))
 ;; `.' repeats the last edit, not a fold.
-(evil-declare-not-repeat #'+fold-toggle-or-jump)
+(mapc #'evil-declare-not-repeat
+      '(kirigami-toggle-fold kirigami-open-fold kirigami-open-fold-rec
+        kirigami-close-fold kirigami-open-folds kirigami-close-folds))
 
 (+bind evil-normal-state-map
-  "<tab>" #'+fold-toggle-or-jump
-  "TAB" #'+fold-toggle-or-jump
+  "<tab>" #'kirigami-toggle-fold
   "z a" #'kirigami-toggle-fold
   "z o" #'kirigami-open-fold
   "z O" #'kirigami-open-fold-rec
