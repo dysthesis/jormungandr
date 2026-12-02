@@ -49,7 +49,7 @@
   (+bind vertico-map "M-DEL" #'vertico-directory-delete-word))
 #+end_src
 
-Show the mode line's buffer marks instead of Marginalia's =---= flags, so a clean buffer has none.
+Show =+ui='s buffer marks instead of Marginalia's =---= flags, so a clean buffer has none.
 
 #+begin_src emacs-lisp
 (use-package +ui :demand t

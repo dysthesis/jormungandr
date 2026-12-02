@@ -120,7 +120,10 @@
     ;; buffers when they load.
     evil-emacs-state-modes
     ;; Magit and Majutsu exclude their message files when they load.
-    recentf-exclude)
+    recentf-exclude
+    ;; doom-modeline replaces the mode line and Flymake's lighter when
+    ;; it starts.
+    mode-line-format flymake-mode-line-format)
   "Options that may differ from their standard value without an owner.
 Emacs, the wrapper or a package sets each one.")
 
@@ -333,6 +336,9 @@ Check a global key in each Evil state, where state maps can hide it."
     gcmh-set-high-threshold gcmh-register-idle-gc
     ;; Magit: one `setq'.
     magit-pre-command-hook
+    ;; doom-modeline: one `setq', an idle timer, window parameters.
+    doom-modeline-refresh-bars doom-modeline-invalidate-huds
+    doom-modeline-refresh-buffer-file-state-icon
     ;; Framework
     latency--pre-command latency--post-command)
   "Functions reviewed to run on every command or redisplay.
