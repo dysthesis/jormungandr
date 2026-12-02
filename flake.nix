@@ -127,6 +127,7 @@
           latency = ert "latency" ./tests/latency-tests.el;
           defer = ert "defer" ./tests/defer-tests.el;
           claude = ert "claude" ./tests/claude-tests.el;
+          ui = ert "ui" ./tests/ui-tests.el;
 
           # Against real Git and Jujutsu repositories.
           vc = pkgs.runCommand "jormungandr-vc-check" {nativeBuildInputs = [pkgs.git pkgs.jujutsu];} ''
