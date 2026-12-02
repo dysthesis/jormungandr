@@ -50,4 +50,18 @@
                          (overlay-end pulse-momentary-overlay))
                    '(1 6)))))
 
+(ert-deftest ui-jumps-flash-line ()
+  "Consult and Evil jumps flash the line; Consult still recentres."
+  (require 'consult)
+  (should (memq 'recenter consult-after-jump-hook))
+  (should (memq '+ui-flash-line evil-jumps-post-jump-hook))
+  (with-temp-buffer
+    (switch-to-buffer (current-buffer))
+    (insert "one\ntwo\nthree\n")
+    (pulse-momentary-unhighlight)
+    (consult--jump 5)
+    (should (equal (list (overlay-start pulse-momentary-overlay)
+                         (overlay-end pulse-momentary-overlay))
+                   '(5 9)))))
+
 ;;; ui-tests.el ends here
