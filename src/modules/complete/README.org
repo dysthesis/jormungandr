@@ -18,6 +18,13 @@
 (add-hook 'minibuffer-setup-hook #'cursor-intangible-mode)
 #+end_src
 
+A nested prompt shows its depth, such as =[2]=, so it is clear that the outer prompt is still open.
+
+#+begin_src emacs-lisp
+(use-package mb-depth :ensure nil :defer t
+  :init (+set minibuffer-depth-indicate-mode t))
+#+end_src
+
 * Incremental search
 
 #+begin_src emacs-lisp
