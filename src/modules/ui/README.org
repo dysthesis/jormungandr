@@ -55,7 +55,9 @@ Resize in pixels to fill a tiling compositor's tile.
 #+begin_src emacs-lisp
 (use-package emacs :ensure nil
   :init
-  (+set inhibit-startup-screen t
+  ;; Emacs adds this fraction of the font height between lines.
+  (+set line-spacing 0.3
+        inhibit-startup-screen t
         initial-major-mode 'fundamental-mode
         use-short-answers t
         blink-cursor-mode nil

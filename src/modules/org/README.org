@@ -210,7 +210,7 @@ Disable this mode to restore the previous local display settings."
         (when (fboundp 'global-hl-line-unhighlight)
           (global-hl-line-unhighlight))
         (setq-local olivetti-body-width 80
-                    line-spacing nil
+                    line-spacing (default-value 'line-spacing)
                     display-line-numbers nil
                     indicate-buffer-boundaries nil
                     global-hl-line-mode nil)
