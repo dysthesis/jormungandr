@@ -36,6 +36,14 @@
        (lambda () (setq seen (list (bound-and-true-p pgtk-wait-for-event-timeout))))))
     (should (equal seen '(nil)))))
 
+(ert-deftest complete-popup-kind-icons ()
+  "A candidate with a kind gets that kind's icon in the margin."
+  (let* ((completion-extra-properties (list :company-kind (lambda (_) 'function)))
+         (formatter (run-hook-with-args-until-success 'corfu-margin-formatters nil))
+         (icon (and formatter (funcall formatter "car"))))
+    (should (string-search (nerd-icons-codicon "nf-cod-symbol_method")
+                           (substring-no-properties icon)))))
+
 (ert-deftest complete-references-in-picker ()
   "References open in the picker with preview, not in an *xref* window."
   (require 'xref)

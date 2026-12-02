@@ -115,6 +115,14 @@ In the pgtk build of Emacs 31.1, hiding a frame always waits the full =pgtk-wait
   (advice-add 'corfu--hide-frame-deferred :around #'+complete--hide-without-wait))
 #+end_src
 
+The popup marks each candidate with an icon of its kind, such as function, field or keyword, as Doom's =+icons= does. Unlike files, kinds differ from row to row.
+
+#+begin_src emacs-lisp
+(use-package nerd-icons-corfu :defer t)
+(use-package corfu :defer t
+  :init (+set corfu-margin-formatters '(nerd-icons-corfu-formatter)))
+#+end_src
+
 * Embark
 
 Loading Embark takes 20 to 60 ms, mostly in =ffap=, which runs the C compiler when one is on =PATH=. Preload both in idle time.
