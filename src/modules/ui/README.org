@@ -79,18 +79,20 @@ Resize in pixels to fill a tiling compositor's tile.
   (+set show-paren-delay 0
         show-paren-context-when-offscreen 'overlay))
 (use-package display-line-numbers :ensure nil :defer t
-  :hook (prog-mode . display-line-numbers-mode)
+  :hook ((prog-mode conf-mode) . display-line-numbers-mode)
   :init (+set display-line-numbers-width 3))
 #+end_src
 
-Org has its own reading view.
+Org has its own reading view. YAML and TOML derive from Text mode but hold data, so they display as code.
 
 #+begin_src emacs-lisp
 (defun +ui-measure ()
-  "Wrap prose at a readable measure, except in Org."
-  (visual-line-mode 1)
-  (unless (derived-mode-p 'org-mode)
-    (olivetti-mode 1)))
+  "Wrap prose at a readable measure, except in Org and data files."
+  (if (derived-mode-p 'yaml-mode 'toml-mode)
+      (display-line-numbers-mode 1)
+    (visual-line-mode 1)
+    (unless (derived-mode-p 'org-mode)
+      (olivetti-mode 1))))
 
 (use-package olivetti :defer t
   :hook (text-mode . +ui-measure)

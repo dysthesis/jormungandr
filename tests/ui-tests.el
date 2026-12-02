@@ -1,0 +1,32 @@
+;;; ui-tests.el --- Display behaviour  -*- lexical-binding: t -*-
+
+;;; Commentary:
+
+;; Run after startup with the default modules.
+
+;;; Code:
+
+(require 'ert)
+
+(defun ui-tests--display (mode)
+  "Return which display modes MODE turns on, as a plist."
+  (with-temp-buffer
+    (funcall mode)
+    (list :numbers (bound-and-true-p display-line-numbers-mode)
+          :wrap (bound-and-true-p visual-line-mode)
+          :measure (bound-and-true-p olivetti-mode))))
+
+(ert-deftest ui-data-displays-as-code ()
+  "YAML, TOML and conf files get line numbers, not a prose measure."
+  (dolist (mode '(yaml-ts-mode toml-ts-mode conf-unix-mode))
+    (should (equal (ui-tests--display mode)
+                   '(:numbers t :wrap nil :measure nil)))))
+
+(ert-deftest ui-prose-and-code-display ()
+  "Prose wraps at a measure; code has line numbers."
+  (should (equal (ui-tests--display 'text-mode)
+                 '(:numbers nil :wrap t :measure t)))
+  (should (equal (ui-tests--display 'prog-mode)
+                 '(:numbers t :wrap nil :measure nil))))
+
+;;; ui-tests.el ends here
