@@ -5,6 +5,7 @@
   makeWrapper,
   runCommand,
   fetchFromGitHub,
+  fetchurl,
   symlinkJoin,
   parsePackagesFromUsePackage,
   fonts ? [],
@@ -52,6 +53,20 @@
       patches = [./claude-code-ide-tools-type.patch];
       packageRequires = with final; [transient web-server websocket];
     };
+    # diff-hl calls the 0.6 process helper, which 0.5 lacks.  0.6 also
+    # keeps jj warnings out of project file lists.
+    vc-jj = prev.vc-jj.overrideAttrs (_: rec {
+      version = "0.6";
+      src = fetchurl {
+        url = "https://elpa.gnu.org/packages/vc-jj-${version}.tar";
+        hash = "sha256-awNB54TikXtvH3BlMxc85MNMAhbvBALg0oMO1AhHGVA=";
+      };
+    });
+    # A jj warning on stderr, such as a deprecated configuration key,
+    # became part of the workspace root and broke every command.
+    majutsu = prev.majutsu.overrideAttrs (old: {
+      patches = (old.patches or []) ++ [./majutsu-jj-stderr.patch];
+    });
     # ELPA packages install from the archive without unpacking it.
     dape = prev.dape.overrideAttrs (old: {
       src = runCommand old.src.name {} ''

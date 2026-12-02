@@ -1,0 +1,333 @@
+#+title: Git and Jujutsu
+
+Git and Jujutsu are both first-class. One set of keys acts on the repository at point: [[https://github.com/0WD0/majutsu][Majutsu]] for Jujutsu, [[https://magit.vc][Magit]] for Git. The built-in VC commands, the change gutter and project.el know both systems.
+
+The =git= and =jj= commands come from =PATH=.
+
+* Repositories
+
+The nearest root decides. A colocated workspace has both =.jj= and =.git= in one directory; Jujutsu owns its history, so it counts as Jujutsu. A Git repository inside a Jujutsu workspace counts as Git. Without a =jj= executable, nothing counts as Jujutsu.
+
+#+begin_src emacs-lisp
+(defun +vc-jj-p (&optional directory)
+  "Return non-nil if DIRECTORY is in a Jujutsu workspace.
+DIRECTORY defaults to `default-directory'.  See the module
+documentation for colocated and nested repositories."
+  (let* ((default-directory (or directory default-directory))
+         (jj (locate-dominating-file default-directory ".jj"))
+         (git (locate-dominating-file default-directory ".git")))
+    (and jj
+         (or (not git) (file-in-directory-p jj git))
+         (executable-find "jj" t))))
+#+end_src
+
+* Built-in VC
+
+vc-jj lets =vc-diff=, =vc-annotate=, the log and diff-hl work in Jujutsu workspaces. Its autoloads append =JJ= to the backends, which this module owns, and to project.el's backend markers.
+
+=Git= stays before =JJ=, so a colocated workspace uses Git for built-in VC. Each =jj= command snapshots the working copy, and Emacs asks for the VC state of every buffer when it opens or reverts. Git reads the same files without writing an operation. In a colocated workspace, Git's =HEAD= is the parent of =@=, so Git diffs show the same change as Jujutsu. Project file lists keep =git ls-files=, which the Rust module relies on.
+
+#+begin_src emacs-lisp
+(use-package vc-jj :defer t)
+(use-package vc :ensure nil :defer t
+  :init
+  (+set vc-handled-backends '(RCS CVS SVN SCCS SRC Bzr Git Hg JJ)
+        ;; Edit the file a symbolic link points to, without asking.
+        vc-follow-symlinks t))
+#+end_src
+
+* Magit
+
+Magit and Majutsu keep their default display: from a file, their buffers open in another window, split from the selected one when it is large enough, so the file stays visible. From one of their own buffers, most replace it; the main view (Magit status, Majutsu log), diffs and process output still open in the other window.
+
+#+begin_src emacs-lisp
+(use-package magit :defer t
+  :init
+  (+set magit-save-repository-buffers 'dontask
+        magit-diff-refine-hunk t
+        magit-format-file-function 'magit-format-file-nerd-icons))
+(use-package git-commit :ensure magit :defer t
+  :init
+  (+set git-commit-summary-max-length 50))
+#+end_src
+
+A new commit message starts in Insert state. Amending or rewording keeps Normal state, because the message already exists.
+
+#+begin_src emacs-lisp
+(declare-function evil-insert-state "evil-states")
+
+(defun +vc-insert-if-empty ()
+  "Enter Insert state if the message before the comments is empty."
+  (when (and (bound-and-true-p evil-local-mode)
+             (save-excursion
+               (goto-char (point-min))
+               (looking-at-p "[ \t]*\\(?:\n\\|\\'\\)")))
+    (evil-insert-state)))
+
+(add-hook 'git-commit-setup-hook #'+vc-insert-if-empty)
+#+end_src
+
+[[https://github.com/magit/forge][Forge]] adds pull requests and issues. It reads a token from =auth-source= only when a command needs one, and talks to the forge only when asked to.
+
+Forge adds its entry to Magit's dispatch menu next to =o=, which evil-collection moves to ='=. So it loads with Magit, just before the Evil keys; see [[*Evil][Evil]].
+
+#+begin_src emacs-lisp
+(use-package forge :defer t)
+#+end_src
+
+To-do comments of tracked files appear in the status buffer. A search process, ripgrep where it exists, finds them, so a refresh does not wait.
+
+#+begin_src emacs-lisp
+(use-package magit-todos :defer t)
+(with-eval-after-load 'magit
+  (+set magit-todos-mode t))
+#+end_src
+
+* Majutsu
+
+#+begin_src emacs-lisp
+(use-package majutsu :defer t
+  :init
+  (+set majutsu-diff-refine-hunk t))
+#+end_src
+
+Jujutsu writes conflicts into files in its own marker style. Majutsu's conflict mode reads it, and falls back to =smerge-mode= for Git markers. VC already starts =smerge-mode= for files Git reports as conflicted.
+
+#+begin_src emacs-lisp
+(declare-function majutsu-conflict-check-enable "majutsu-conflict")
+
+(defun +vc-conflict-check ()
+  "Start conflict resolution if this Jujutsu file has conflict markers."
+  (when (and buffer-file-name
+             (not (file-remote-p buffer-file-name))
+             (save-excursion
+               (goto-char (point-min))
+               (re-search-forward "^<<<<<<< " nil t))
+             (+vc-jj-p))
+    (majutsu-conflict-check-enable)))
+
+(add-hook 'find-file-hook #'+vc-conflict-check)
+#+end_src
+
+* Change gutter
+
+diff-hl marks changed lines in the fringe for Git and Jujutsu, and for unsaved edits. It calls the version control program asynchronously, so a save or an idle pause does not wait for it.
+
+Loading diff-hl adds about 50 ms to startup, so turn it on in idle time. Buffers that are already open get the gutter then.
+
+#+begin_src emacs-lisp
+(use-package diff-hl :defer t
+  :functions (diff-hl-update)
+  :hook (dired-mode . diff-hl-dired-mode)
+  :init
+  (+set diff-hl-draw-borders nil
+        diff-hl-update-async t)
+  (+defer enable-change-gutter :atomic
+    (+set global-diff-hl-mode t
+          diff-hl-flydiff-mode t)))
+#+end_src
+
+Draw the gutter as [[https://github.com/doomemacs/doomemacs/tree/master/modules/ui/vc-gutter][Doom Emacs]] does: a thin bar beside added and changed lines, and a small wedge at the top of the line after deleted ones. Colour only the mark, not the whole fringe cell.
+
+#+begin_src emacs-lisp
+(require 'colour)
+
+(defun +vc-gutter-bitmap (type _position)
+  "Return the fringe bitmap for a change of TYPE."
+  (if (eq type 'delete) '+vc-gutter-wedge '+vc-gutter-bar))
+
+(use-package diff-hl :defer t
+  :init (+set diff-hl-fringe-bmp-function #'+vc-gutter-bitmap)
+  :config
+  ;; The high bits are the left pixels: a bar three pixels wide at the
+  ;; outer edge of the left fringe, as in Doom.
+  (define-fringe-bitmap '+vc-gutter-bar [224] nil nil '(center repeated))
+  (define-fringe-bitmap '+vc-gutter-wedge [240 224 192 128] nil nil 'top)
+  (colour-add-faces
+   '(diff-hl-insert :foreground added :background unspecified)
+   '(diff-hl-change :foreground changed :background unspecified)
+   '(diff-hl-delete :foreground removed :background unspecified)))
+#+end_src
+
+A Magit or Majutsu command can change the revision that a file is compared with, without changing the file.
+
+#+begin_src emacs-lisp
+(declare-function diff-hl-magit-post-refresh "diff-hl")
+
+(defun +vc-refresh-gutter (root)
+  "Update the change gutter of each file buffer under ROOT."
+  (dolist (buffer (buffer-list))
+    (with-current-buffer buffer
+      (when (and (bound-and-true-p diff-hl-mode)
+                 buffer-file-name
+                 (file-in-directory-p buffer-file-name root))
+        (diff-hl-update)))))
+
+(defun +vc-refresh-gutter-majutsu ()
+  "Update the change gutters of the workspace this Majutsu buffer shows.
+A Majutsu buffer's directory is the workspace root."
+  (+vc-refresh-gutter default-directory))
+
+(with-eval-after-load 'diff-hl
+  (add-hook 'magit-post-refresh-hook #'diff-hl-magit-post-refresh)
+  (add-hook 'majutsu-refresh-buffer-hook #'+vc-refresh-gutter-majutsu))
+#+end_src
+
+* Evil
+
+evil-collection supplies the Magit keys. Call its Magit setup alone: =evil-collection-init= would need =evil-want-keybinding= off, which removes Evil's own Dired, Info and Ibuffer keys. Majutsu supplies its own Evil keys.
+
+evil-collection makes Magit's keymaps override Evil's state maps, so Magit's =SPC= scroll commands hid the leader. Bind =SPC= there to the Normal-state leader, in every state; evil-collection moves Magit's command to =S-SPC=.
+
+Both packages bind =C-j= and =C-k= to section motions. Keep =C-h/j/k/l= for windows there, as in every other buffer; =g j= and =g k= move between sections.
+
+#+begin_src emacs-lisp
+(use-package evil :defer t
+  :functions (evil-get-auxiliary-keymap))
+(use-package evil-collection :defer t
+  :commands (evil-collection-require)
+  :functions (evil-collection-magit-setup))
+
+(defvar magit-mode-map)
+(defvar magit-diff-mode-map)
+(defvar magit-blame-read-only-mode-map)
+(defvar git-rebase-mode-map)
+(defvar majutsu-mode-map)
+(defvar +vc-magit-normal-map nil
+  "Evil's Normal-state keymap for `magit-mode-map'.")
+(defvar +vc-magit-visual-map nil
+  "Evil's Visual-state keymap for `magit-mode-map'.")
+(defvar +vc-majutsu-normal-map nil
+  "Evil's Normal-state keymap for `majutsu-mode-map'.")
+(defvar +vc-majutsu-visual-map nil
+  "Evil's Visual-state keymap for `majutsu-mode-map'.")
+
+(defmacro +vc--window-keys (&rest maps)
+  "Bind window motion keys in each keymap variable of MAPS."
+  `(+bind ,maps
+     "C-h" #'windmove-left
+     "C-j" #'windmove-down
+     "C-k" #'windmove-up
+     "C-l" #'windmove-right))
+
+(with-eval-after-load 'magit
+  (with-eval-after-load 'evil
+    ;; Before evil-collection moves the key Forge inserts its entry next to.
+    (require 'forge)
+    ;; The per-mode files are not on `load-path'.
+    (evil-collection-require 'magit)
+    (evil-collection-magit-setup)
+    (+bind (magit-mode-map magit-diff-mode-map magit-blame-read-only-mode-map)
+      "SPC" (keymap-lookup evil-normal-state-map "SPC"))
+    (setq +vc-magit-normal-map (evil-get-auxiliary-keymap magit-mode-map 'normal t)
+          +vc-magit-visual-map (evil-get-auxiliary-keymap magit-mode-map 'visual t))
+    (+vc--window-keys +vc-magit-normal-map +vc-magit-visual-map)))
+
+(with-eval-after-load 'git-rebase
+  (with-eval-after-load 'evil
+    (+bind git-rebase-mode-map "SPC" (keymap-lookup evil-normal-state-map "SPC"))))
+
+;; Majutsu installs its Evil keys when it loads.
+(with-eval-after-load 'majutsu
+  (with-eval-after-load 'evil
+    (setq +vc-majutsu-normal-map (evil-get-auxiliary-keymap majutsu-mode-map 'normal t)
+          +vc-majutsu-visual-map (evil-get-auxiliary-keymap majutsu-mode-map 'visual t))
+    (+vc--window-keys +vc-majutsu-normal-map +vc-majutsu-visual-map)))
+#+end_src
+
+* Commands for either system
+
+Each command acts on the repository at point; see [[*Repositories][Repositories]].
+
+#+begin_src emacs-lisp
+(defmacro +vc-define-command (name jj git doc)
+  "Define command NAME to call JJ in a Jujutsu workspace, or else GIT.
+DOC describes what the command does."
+  `(defun ,name ()
+     ,(format "%s\nIn a Jujutsu workspace, call `%s'.\nOtherwise call `%s'." doc jj git)
+     (interactive)
+     (call-interactively (if (+vc-jj-p) #',jj #',git))))
+
+(+vc-define-command +vc-status majutsu-log magit-status
+  "Show the state of the repository.")
+(+vc-define-command +vc-dispatch majutsu-dispatch magit-dispatch
+  "Offer every version control command.")
+(+vc-define-command +vc-blame majutsu-annotate-addition magit-blame-addition
+  "Show the change that added each line of this file.")
+(+vc-define-command +vc-find-file majutsu-find-file magit-find-file
+  "Visit a file as it was in a revision.")
+#+end_src
+
+Magit with Forge takes about 700 ms to load and Majutsu about 550 ms. When a file in a repository opens, load the matching one in idle time, in two steps, so the first status command does not wait.
+
+#+begin_src emacs-lisp
+(defvar +vc--preloading nil
+  "Features queued for loading in idle time.")
+
+(defun +vc--preload (&rest features)
+  "Load each of FEATURES in its own idle step, unless loaded or queued."
+  (dolist (feature features)
+    (unless (or (featurep feature) (memq feature +vc--preloading))
+      (push feature +vc--preloading)
+      (+defer load-vc-porcelain :atomic (require feature)))))
+
+(defun +vc-preload-porcelain ()
+  "Queue loading the porcelain for the repository of this file."
+  (unless (file-remote-p default-directory)
+    (cond ((+vc-jj-p) (+vc--preload 'majutsu-core 'majutsu))
+          ((locate-dominating-file default-directory ".git")
+           (+vc--preload 'magit-core 'magit)))))
+
+(add-hook 'find-file-hook #'+vc-preload-porcelain)
+#+end_src
+
+Projects offer the status of either system on =v=, in place of =vc-dir=.
+
+#+begin_src emacs-lisp
+(use-package project :ensure nil :defer t
+  :init
+  (+set project-switch-commands
+        '((project-find-file "Find file")
+          (project-find-regexp "Find regexp")
+          (project-find-dir "Find directory")
+          (+vc-project-status "Version control" ?v)
+          (project-eshell "Eshell")
+          (project-any-command "Other"))))
+
+(defun +vc-project-status ()
+  "Show the state of the current project's repository."
+  (interactive)
+  (let ((default-directory (project-root (project-current t))))
+    (+vc-status)))
+#+end_src
+
+=git-link= copies the forge URL of the current line or region. git-modes edits =.gitignore=, =.gitattributes= and Git configuration files.
+
+#+begin_src emacs-lisp
+(use-package git-link :defer t)
+(use-package git-modes :defer t)
+#+end_src
+
+* Keys
+
+#+begin_src emacs-lisp
+(use-package +evil :demand t)
+(use-package diff-hl :defer t
+  :commands (diff-hl-show-hunk diff-hl-revert-hunk
+             diff-hl-next-hunk diff-hl-previous-hunk))
+
+(+bind (evil-normal-state-map evil-visual-state-map)
+  "SPC g g" #'+vc-status
+  "SPC g G" #'magit-status
+  "SPC g ?" #'+vc-dispatch
+  "SPC g d" #'vc-diff
+  "SPC g b" #'+vc-blame
+  "SPC g f" #'+vc-find-file
+  "SPC g h" #'diff-hl-show-hunk
+  "SPC g r" #'diff-hl-revert-hunk
+  "SPC g y" #'git-link)
+
+(+bind evil-normal-state-map
+  "] h" #'diff-hl-next-hunk
+  "[ h" #'diff-hl-previous-hunk)
+#+end_src

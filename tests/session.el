@@ -25,6 +25,17 @@
       (dotimes (i session-lines) (insert (format template i i))))
     file))
 
+(defun session--commit (file)
+  "Commit FILE in a new Git repository in its directory, and return FILE."
+  (let ((default-directory (file-name-directory file)))
+    (dolist (args `(("init" "--quiet")
+                    ("add" ,(file-name-nondirectory file))
+                    ("-c" "user.name=Session" "-c" "user.email=session@example.org"
+                     "commit" "--quiet" "--message=Add")))
+      (unless (zerop (apply #'process-file "git" nil nil nil args))
+        (error "git %s failed" (car args))))
+    file))
+
 (defvar session-scripts
   (let ((rust (session--file "main.rs" "fn f%d(x: i32) -> i32 {\n    if x > %d { return x; }\n    x\n}\n"))
         (python (session--file "main.py" "def f%d(x):\n    if x > %d:\n        return x\n    return x\n"))
@@ -43,7 +54,18 @@
             (org (session--file
                   "reading.org"
                   "* TODO Section %d :notes:\nProse %d with *emphasis* and a [[https://orgmode.org][link]].\n- [ ] An item\n\n#+begin_src emacs-lisp\n(+ 1 2)\n#+end_src\n\n")))
-       (list (list org "j j o More prose <escape> u | g g <tab> <tab> <backtab> <backtab> | G g g C-d C-u | C-c v C-c v")))))
+       (list (list org "j j o More prose <escape> u | g g <tab> <tab> <backtab> <backtab> | G g g C-d C-u | C-c v C-c v")))
+     ;; The change gutter in a Git repository, updated while typing.
+     (let ((file (session--commit (session--file "repo.py" "def f%d(x):\n    if x > %d:\n        return x\n    return x\n"))))
+       (list (list file "j j o x = 1 <escape> | 4000 G o y = 2 <escape> | g g ] h ] h [ h | d d"
+                   :ready (lambda () (bound-and-true-p diff-hl-mode))
+                   ;; Doom-style bars in a real frame, not margin text.
+                   :check (lambda ()
+                            (seq-find (lambda (ov)
+                                        (when-let* ((string (overlay-get ov (quote before-string))))
+                                          (eq (nth 1 (car (get-text-property 0 (quote display) string)))
+                                              (quote +vc-gutter-bar))))
+                                      (overlays-in (point-min) (point-max)))))))))
   "Files and the keys to type in each.")
 
 (defvar session-chunk-budget 0.05

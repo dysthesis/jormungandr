@@ -196,16 +196,18 @@
 
 (defmacro lang-tests--connecting (tools &rest body)
   "Run BODY with TOOLS on PATH and a stub queue and Eglot.
-Bind `queued' to deferred work, `started' to `eglot' calls and
-`messages' to messages."
+Bind `queued' to the deferred work of `+lang', `started' to `eglot'
+calls and `messages' to messages.  Other modules' deferred work, such
+as loading Magit for a file in a Git repository, does not run."
   (declare (indent 1))
   `(let ((+lang--attempted nil) queued started messages)
      (require 'eglot)
      (cl-letf (((symbol-function 'executable-find)
                 (lambda (name &rest _) (and (member name ,tools) name)))
                ((symbol-function 'plus-defer-function)
-                (lambda (_owner _name function &optional _atomic)
-                  (push function queued)))
+                (lambda (owner _name function &optional _atomic)
+                  (when (eq owner '+lang)
+                    (push function queued))))
                ((symbol-function 'eglot)
                 (lambda (modes _project _class contact ids &rest _)
                   (push (list modes contact ids) started)))

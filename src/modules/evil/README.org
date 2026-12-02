@@ -88,7 +88,6 @@ Elsewhere, pick from the symbols of open project buffers."
  "SPC e" #'dired
  "SPC b" #'consult-buffer
  "SPC d" #'consult-flymake
- "SPC g" #'vc-diff
  "SPC s" #'consult-imenu
  "SPC S" #'+evil-find-symbol
  "SPC r" #'xref-find-references
