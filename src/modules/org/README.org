@@ -37,13 +37,58 @@
         org-modern-table nil
         org-modern-block-fringe nil
         org-modern-todo nil
-        org-modern-priority nil
+        org-modern-priority '((?A . "⚑") (?B . "⬆") (?C . "■")
+                              (?D . "⬇") (?E . "❓"))
         org-modern-tag nil
         org-modern-timestamp nil
         org-modern-progress nil
-        org-modern-keyword '(("title" . "") ("subtitle" . "") (t . t))
-        org-modern-block-name '(("src" "" "") ("example" "example" "")
-                                ("quote" "" "") (t . t))))
+        org-modern-list '((?+ . "➤") (?- . "–") (?* . "•"))
+        org-modern-block-name '((t . t)
+                                ("src" "»" "«")
+                                ("example" "»–" "–«")
+                                ("quote" "❝" "❞")
+                                ("export" "⏩" "⏪"))
+        ;; Nerd Font glyphs are escaped because editors can drop them.
+        org-modern-keyword
+        '((t . t)
+          ("title" . "𝙏")
+          ("subtitle" . "𝙩")
+          ("author" . "𝘼")
+          ("email" . "\uf42f")
+          ("date" . "𝘿")
+          ("property" . "\U000f0833")
+          ("options" . "\U000f0635")
+          ("startup" . "⏻")
+          ("macro" . "𝓜")
+          ("bind" . "\U000f0337")
+          ("bibliography" . "\uf405")
+          ("print_bibliography" . "\U000f0331")
+          ("cite_export" . "\uf405⮭")
+          ("print_glossary" . "\U000f0331ᴬᶻ")
+          ("glossary_sources" . "\U000f04bb")
+          ("include" . "⇤")
+          ("setupfile" . "⇚")
+          ("html_head" . "🅷")
+          ("html" . "🅗")
+          ("accent_color" . "\ue22b")
+          ("latex_class" . "🄻")
+          ("latex_class_options" . "🄻\U000f0493")
+          ("latex_header" . "🅻")
+          ("latex_header_extra" . "🅻⁺")
+          ("latex" . "🅛")
+          ("beamer_theme" . "🄱")
+          ("beamer_color_theme" . "🄱\U000f03d8")
+          ("beamer_font_theme" . "🄱𝐀")
+          ("beamer_header" . "🅱")
+          ("beamer" . "🅑")
+          ("attr_latex" . "🄛")
+          ("attr_html" . "🄗")
+          ("attr_org" . "⒪")
+          ("call" . "\U000f070e")
+          ("name" . "⁍")
+          ("header" . "›")
+          ("caption" . "☰")
+          ("results" . "🠶"))))
 (use-package org-modern-indent :defer t
   :functions (org-modern-indent-init)
   :defines (org-modern-indent-mode org-modern-indent--init))
@@ -51,8 +96,6 @@
   :functions (svg-create svg-rectangle svg-image))
 (use-package olivetti :defer t
   :functions (olivetti-set-buffer-windows))
-(use-package mixed-pitch :defer t
-  :init (+set mixed-pitch-variable-pitch-cursor nil))
 #+end_src
 
 * Loading
@@ -123,7 +166,7 @@ The default =org-modules= load mail, news and web clients: 300 ms on the first O
 
 * Reading view
 
-Font remaps are buffer-local and restored when the view stops.
+All text uses the default fixed-pitch font at one size, as in a terminal. Font remaps are buffer-local and restored when the view stops.
 
 #+begin_src emacs-lisp
 (defvar-local +org--reading-state nil
@@ -134,8 +177,8 @@ Font remaps are buffer-local and restored when the view stops.
 (defconst +org--reading-variables
   '(org-hide-emphasis-markers line-spacing
     display-line-numbers indicate-buffer-boundaries
-    global-hl-line-mode mode-line-modes mixed-pitch-fixed-pitch-faces
-    olivetti-body-width)
+    global-hl-line-mode mode-line-modes
+    olivetti-body-width prettify-symbols-alist)
   "Local settings restored when the reading view stops.")
 
 (defun +org--reading-save ()
@@ -146,8 +189,8 @@ Font remaps are buffer-local and restored when the view stops.
                    (and (boundp variable) (symbol-value variable))))
            +org--reading-variables)
    (mapcar (lambda (mode) (cons mode (+org--enabled-p mode)))
-           '(olivetti-mode mixed-pitch-mode
-             org-modern-mode org-modern-indent-mode))))
+           '(olivetti-mode org-modern-mode org-modern-indent-mode
+             prettify-symbols-mode))))
 
 (defun +org--enabled-p (symbol)
   "Return SYMBOL's value if it is bound."
@@ -163,7 +206,6 @@ Disable this mode to restore the previous local display settings."
   (if +org-reading-mode
       (unless +org--reading-state
         (require 'olivetti)
-        (require 'mixed-pitch)
         (setq +org--reading-state (+org--reading-save))
         (when (fboundp 'global-hl-line-unhighlight)
           (global-hl-line-unhighlight))
@@ -179,31 +221,19 @@ Disable this mode to restore the previous local display settings."
           (+ui-set-fonts)
           (require 'org-modern)
           (require 'org-modern-indent)
+          ;; Org Modern does not draw drawers.
           (setq-local org-hide-emphasis-markers t
-                      mixed-pitch-fixed-pitch-faces
-                      (append '(org-special-keyword org-drawer
-                                org-property-value)
-                              mixed-pitch-fixed-pitch-faces))
-          (mixed-pitch-mode 1)
-          ;; Scale content once. Scaling syntax faces too would compound
-          ;; with org-block and make keywords smaller than ordinary code.
-          (dolist (face '(org-block org-code org-verbatim org-table org-indent
-                          org-block-begin-line org-block-end-line))
-            (push (face-remap-add-relative face :height 0.9)
-                  +org--reading-faces))
+                      prettify-symbols-alist '((":PROPERTIES:" . "⚙")
+                                               (":END:" . "∎")))
+          (prettify-symbols-mode 1)
           (org-modern-mode 1)
           (when org-indent-mode (org-modern-indent-mode 1))
-          ;; Keep prose ahead of Solaire's default-face remap in non-file
-          ;; buffers, including capture buffers.
-          (push (face-remap-add-relative
-                 'default :height 1.1
-                 :family (face-attribute 'variable-pitch :family)
-                 :weight (face-attribute 'variable-pitch :weight))
-                +org--reading-faces)
+          ;; Headings keep their weight but not a larger size.
+          ;; Org Modern draws block names smaller by default.
           (dolist (spec '((org-modern-block-name :height 1.0)
-                          (org-document-title :height 1.5 :weight bold)
-                          (org-level-1 :height 1.2 :weight bold)
-                          (org-level-2 :height 1.1 :weight bold)
+                          (org-document-title :height 1.0 :weight bold)
+                          (org-level-1 :height 1.0 :weight bold)
+                          (org-level-2 :height 1.0 :weight bold)
                           (org-level-3 :height 1.0 :weight bold)
                           (org-modern-symbol :family "IosevkaCadmusEmacs Nerd Font")))
             (push (apply #'face-remap-add-relative spec)

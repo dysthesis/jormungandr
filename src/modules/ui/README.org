@@ -267,7 +267,7 @@ Reapply the fonts, because the theme reload resets face attributes.
 
 * Non-file buffers
 
-=solaire-default-face= must not inherit a font from =default=, which would override Mixed Pitch and text zoom in non-file Org buffers.
+=solaire-default-face= must not inherit a font from =default=, which would override text zoom in non-file Org buffers.
 
 The colours come from the palette, and Emacs 31's Modus themes lack the =theme-feature= metadata that Solaire checks, so mark the theme as supported.
 
