@@ -373,3 +373,20 @@ An error or a failed motion flashes the mode line, as in Doom, not a beep that a
         flash-face-attributes '(:inherit +ui-bell)
         pulse-face-duration 0.15))
 #+end_src
+
+* Jumps
+
+After a jump, the line at point flashes, as with Doom's =nav-flash=. Xref already does this. Consult also jumps to preview each candidate, but highlights those itself.
+
+#+begin_src emacs-lisp
+(defun +ui-flash-line ()
+  "Briefly highlight the line at point, unless a picker is open."
+  (unless (active-minibuffer-window)
+    (pulse-momentary-highlight-one-line)))
+
+;; Add after loading, or the options would lose their default functions.
+(with-eval-after-load 'consult
+  (add-hook 'consult-after-jump-hook #'+ui-flash-line))
+(with-eval-after-load 'evil-jumps
+  (add-hook 'evil-jumps-post-jump-hook #'+ui-flash-line))
+#+end_src
