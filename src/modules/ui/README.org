@@ -97,7 +97,7 @@ Org has its own reading view.
   :init (+set olivetti-body-width 80))
 #+end_src
 
-Replace the =-:---= flags with marks that appear only for unusual states.
+Marginalia shows these marks in buffer lists instead of its =---= flags.
 
 #+begin_src emacs-lisp
 (defun +ui-glyph (string)
@@ -124,38 +124,6 @@ BUFFER defaults to the current buffer."
                                   1)
                               "CRLF" "CR"))))))
     (if marks (concat (string-join marks " ") " ") ""))))
-
-(use-package emacs :ensure nil
-  :init
-  (+set mode-line-format
-        (let* ((format (eval (car (get 'mode-line-format 'standard-value)) t))
-               (tail (memq 'mode-line-position format))
-               (head (seq-take format (- (length format) (length tail)))))
-          (append '(" ")
-                  (mapcan (lambda (e)
-                            (pcase e
-                              ((or 'mode-line-mule-info 'mode-line-modified
-                                   'mode-line-remote 'mode-line-front-space
-                                   'mode-line-frame-identification)
-                               nil)
-                              ('mode-line-buffer-identification
-                               (list '(:eval (+ui-buffer-status)) e))
-                              (_ (list e))))
-                          head)
-                  '(mode-line-format-right-align)
-                  (remq 'mode-line-end-spaces tail)
-                  '(" ")))))
-#+end_src
-
-Hide lighters of modes that are always on.
-
-#+begin_src emacs-lisp
-(use-package emacs :ensure nil
-  :init
-  (+set mode-line-collapse-minor-modes '(gcmh-mode which-key-mode eldoc-mode
-                                         olivetti-mode visual-line-mode
-                                         nerd-icons-dired-mode)
-        mode-line-collapse-minor-modes-to ""))
 #+end_src
 
 * Theme
@@ -375,10 +343,14 @@ Uncoloured icons take the colour of the adjacent text, so dim them.
         nerd-icons-dired-file-icon-function #'+ui-icons-for-file
         nerd-icons-dired-dir-icon-function #'+ui-icons-for-dir))
 #+end_src
-* Modeline
+* Mode line
+
+[[https://github.com/seagle0128/doom-modeline][doom-modeline]], as in Doom. It shows no minor modes. Show the encoding only when it is unusual. The cursor shape shows Normal and Motion state, so show Evil's tag, which is empty there, not an icon.
 
 #+begin_src emacs-lisp
-  (use-package doom-modeline
-  :ensure t
-  :init (doom-modeline-mode 1))
+(use-package doom-modeline :defer t
+  :init
+  (+set doom-modeline-buffer-encoding 'nondefault
+        doom-modeline-modal-icon nil
+        doom-modeline-mode t))
 #+end_src

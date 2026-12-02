@@ -177,7 +177,7 @@ All text uses the default fixed-pitch font at one size, as in a terminal. Font r
 (defconst +org--reading-variables
   '(org-hide-emphasis-markers line-spacing
     display-line-numbers indicate-buffer-boundaries
-    global-hl-line-mode mode-line-modes
+    global-hl-line-mode
     olivetti-body-width prettify-symbols-alist)
   "Local settings restored when the reading view stops.")
 
@@ -213,8 +213,7 @@ Disable this mode to restore the previous local display settings."
                     line-spacing nil
                     display-line-numbers nil
                     indicate-buffer-boundaries nil
-                    global-hl-line-mode nil
-                    mode-line-modes '(" %[" mode-name mode-line-process "%n%]"))
+                    global-hl-line-mode nil)
         (olivetti-mode 1)
         (when (display-graphic-p)
           ;; File arguments can open Org before window-setup-hook sets fonts.
