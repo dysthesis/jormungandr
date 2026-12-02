@@ -210,6 +210,10 @@ indents as in real code."
   (rust-tests--typing "fn f() {\n    let v: " "Vec<" "    let v: Vec<|>")
   (rust-tests--typing "fn f() {\n    let v: " "Vec<u32>" "    let v: Vec<u32>|")
   (rust-tests--typing "fn f() {\n    " "iter.collect::<" "    iter.collect::<|>")
+  ;; Each `>' of nested lists steps over its own closer.
+  (rust-tests--typing "fn f() {\n    " "let x: Option<Vec<u8>> = None;"
+                      "    let x: Option<Vec<u8>> = None;|")
+  (rust-tests--typing "" "fn f<T: Into<String>>(x: T) {}" "fn f<T: Into<String>>(x: T) {}|")
   (rust-tests--typing "" "impl<" "impl<|>")
   (rust-tests--typing "" "fn map<" "fn map<|>")
   (rust-tests--typing "" "struct Wrap<" "struct Wrap<|>")
@@ -218,7 +222,8 @@ indents as in real code."
   (rust-tests--typing "fn f() {\n    " "if a <" "    if a <|")
   (rust-tests--typing "fn f() {\n    " "if count<" "    if count<|")
   (rust-tests--typing "fn f() {\n    " "x < MAX<" "    x < MAX<|")
-  (rust-tests--typing "fn f() {\n    " "\"Vec<" "    \"Vec<|")
+  ;; +pair closes the string, not the bracket.
+  (rust-tests--typing "fn f() {\n    " "\"Vec<" "    \"Vec<|\"")
   ;; An existing closing bracket is not doubled.
   (with-temp-buffer
     (rust-ts-mode)
@@ -234,7 +239,7 @@ indents as in real code."
   (rust-tests--typing "" "//! Crate\n" "//! Crate\n//! |")
   (rust-tests--typing "" "//\n" "//\n|")
   (rust-tests--typing "fn f() {\n    " "let x = 1; // note\n" "    let x = 1; // note\n    |")
-  (rust-tests--typing "" "let s = \"// no\n" "let s = \"// no\n|"))
+  (rust-tests--typing "" "let s = \"// no\n" "let s = \"// no\n|\""))
 
 (defconst rust-tests--runnables
   '((:label "test-mod counter::tests" :kind "cargo"

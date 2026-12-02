@@ -287,7 +287,8 @@ rust-analyzer runs rustfmt with the crate's edition and the project's =rustfmt.t
 
 #+begin_src emacs-lisp
 (defvar-local +rust--closing nil
-  "Marker before a `>' that `+rust--after-insert' added, or nil.")
+  "Markers before the `>'s that `+rust--after-insert' added.
+Nested lists, as in Option<Vec<u8>>, have one each.")
 
 (defun +rust--angle-wanted-p ()
   "Return non-nil if the `<' just typed opens a generic list."
@@ -339,13 +340,18 @@ rust-analyzer runs rustfmt with the crate's edition and the project's =rustfmt.t
      (when (+rust--angle-wanted-p)
        (insert ">")
        (backward-char)
-       (setq +rust--closing (copy-marker (point) t))))
+       ;; Forget brackets that were deleted or moved away from.
+       (setq +rust--closing
+             (cons (copy-marker (point) t)
+                   (seq-filter (lambda (marker) (eq (char-after marker) ?>))
+                               +rust--closing)))))
     (?>
-     (when (and +rust--closing (eql (point) (marker-position +rust--closing))
-                (eq (char-after) ?>))
+     (when-let* (((eq (char-after) ?>))
+                 (marker (seq-find (lambda (marker) (eql (marker-position marker) (point)))
+                                   +rust--closing)))
        (delete-char 1)
-       (set-marker +rust--closing nil)
-       (setq +rust--closing nil)))
+       (set-marker marker nil)
+       (setq +rust--closing (delq marker +rust--closing))))
     (?\n
      (when-let* (((looking-back "^[ \t]*" (line-beginning-position)))
                  (prefix (+rust--comment-prefix)))
