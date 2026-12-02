@@ -7,10 +7,15 @@
   fetchFromGitHub,
   fetchurl,
   symlinkJoin,
+  ripgrep,
+  fd,
   parsePackagesFromUsePackage,
   fonts ? [],
 }: let
   epkgs = (emacsPackagesFor emacs).overrideScope (final: prev: {
+    # Emacs 31 includes xref 1.7.0, with edit mode; the ELPA copy of the
+    # same version lacks it and would shadow it.  ELPA project requires it.
+    xref = null; # builtin
     # Not in the pinned ELPA/MELPA set.
     org-modern-indent = final.melpaBuild {
       pname = "org-modern-indent";
@@ -140,7 +145,9 @@ in
     paths = [withModules];
     nativeBuildInputs = [makeWrapper];
     postBuild = ''
-      wrapProgram $out/bin/emacs --add-flags --init-directory=${init}
+      # Searches use ripgrep and fd; a version on PATH takes precedence.
+      wrapProgram $out/bin/emacs --add-flags --init-directory=${init} \
+        --suffix PATH : ${lib.makeBinPath [ripgrep fd]}
     '';
     passthru = {inherit epkgs init mods plus discovered;};
     meta.mainProgram = "emacs";

@@ -214,4 +214,46 @@ C-i still jumps forward."
     (execute-kbd-macro (kbd "<tab>"))
     (should (keys-tests--folded-p))))
 
+(ert-deftest keys-leader-search-and-resume ()
+  "SPC F finds files with fd; SPC ' reopens the last picker."
+  (with-temp-buffer
+    (text-mode)
+    (evil-normal-state)
+    (should (eq (key-binding (kbd "SPC F")) #'consult-fd))
+    (should (eq (key-binding (kbd "SPC '")) #'vertico-repeat))))
+
+(ert-deftest keys-edit-exported-references ()
+  "In exported references, i edits the matches and ZZ ends editing.
+Each edit changes the file's buffer."
+  (let* ((dir (make-temp-file "keys-xref" t))
+         (file (expand-file-name "a.txt" dir)))
+    (with-temp-file file (insert "old one\nold two\n"))
+    (save-window-excursion
+      (let ((xrefs (xref-matches-in-files "old" (list file))))
+        (with-current-buffer (xref--show-xref-buffer (lambda () xrefs) nil)
+          (unwind-protect
+              (progn
+                (evil-normal-state)
+                (execute-kbd-macro "i")
+                (should (eq major-mode 'xref-edit-mode))
+                (goto-char (point-min))
+                (re-search-forward "old one")
+                (replace-match "new one")
+                (execute-kbd-macro "ZZ")
+                (should (eq major-mode 'xref--xref-buffer-mode))
+                (with-current-buffer (find-buffer-visiting file)
+                  (should (equal (buffer-string) "new one\nold two\n"))
+                  (set-buffer-modified-p nil)
+                  (kill-buffer)))
+            (kill-buffer)))))))
+
+(ert-deftest keys-edit-exported-matches ()
+  "In exported ripgrep matches, i edits them and ZZ ends editing."
+  (with-temp-buffer
+    (grep-mode)
+    (evil-normal-state)
+    (should (eq (key-binding "i") #'grep-change-to-grep-edit-mode))
+    (grep-change-to-grep-edit-mode)
+    (should (eq (key-binding (kbd "ZZ")) #'grep-edit-save-changes))))
+
 ;;; keys-tests.el ends here
