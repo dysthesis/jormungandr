@@ -115,7 +115,12 @@
     tramp-completion-multi-hop-methods tramp-default-host-alist
     tramp-default-method-alist tramp-default-user-alist tramp-remote-path
     ;; evil-ghostel sets the initial state of terminals when it loads.
-    evil-insert-state-modes)
+    evil-insert-state-modes
+    ;; evil-collection-magit and Majutsu set the initial states of their
+    ;; buffers when they load.
+    evil-emacs-state-modes
+    ;; Magit and Majutsu exclude their message files when they load.
+    recentf-exclude)
   "Options that may differ from their standard value without an owner.
 Emacs, the wrapper or a package sets each one.")
 
@@ -165,7 +170,15 @@ ownership checks.  Hooks are exempt because modes add to them."
     (+org-evil-visual-map check--org-visual)
     (+org-evil-insert-map check--org-insert)
     (+org-evil-agenda-map check--org-agenda)
-    (evil-ghostel-mode-map check--ghostel-insert))
+    (evil-ghostel-mode-map check--ghostel-insert)
+    (magit-mode-map check--magit-normal)
+    (magit-diff-mode-map check--magit-diff-normal)
+    (magit-blame-read-only-mode-map check--magit-blame-normal)
+    (git-rebase-mode-map check--git-rebase-normal)
+    (+vc-magit-normal-map check--magit-normal)
+    (+vc-magit-visual-map check--magit-visual)
+    (+vc-majutsu-normal-map check--majutsu-normal)
+    (+vc-majutsu-visual-map check--majutsu-visual))
   "Where to look up a key bound in a keymap, as (KEYMAP ENTER).
 ENTER is a function that makes KEYMAP active in a text buffer, or
 `minibuffer' for maps active during completion.  A global key is
@@ -201,6 +214,34 @@ Evil's state maps reach it through the `a' prefix, which they all share."
   (require 'ghostel)
   (ghostel-mode)
   (evil-insert-state))
+(defun check--magit-normal ()
+  "Enter a Magit buffer's Normal state for binding checks."
+  (magit-mode)
+  (evil-normal-state))
+(defun check--magit-visual ()
+  "Enter a Magit buffer's Visual state for binding checks."
+  (magit-mode)
+  (evil-visual-state))
+(defun check--magit-diff-normal ()
+  "Enter a Magit diff buffer's Normal state for binding checks."
+  (magit-diff-mode)
+  (evil-normal-state))
+(defun check--magit-blame-normal ()
+  "Enter Normal state in a file that Magit blames, for binding checks."
+  (magit-blame-read-only-mode)
+  (evil-normal-state))
+(defun check--git-rebase-normal ()
+  "Enter a rebase list's Normal state for binding checks."
+  (git-rebase-mode)
+  (evil-normal-state))
+(defun check--majutsu-normal ()
+  "Enter a Majutsu buffer's Normal state for binding checks."
+  (majutsu-mode)
+  (evil-normal-state))
+(defun check--majutsu-visual ()
+  "Enter a Majutsu buffer's Visual state for binding checks."
+  (majutsu-mode)
+  (evil-visual-state))
 (defun check--lookup (key enter)
   "Return the effective binding of KEY after calling ENTER.
 Start in a fresh `text-mode' buffer.  For `minibuffer', use
@@ -290,6 +331,8 @@ Check a global key in each Evil state, where state maps can hide it."
     evil-insert-repeat-hook evil-maybe-remove-spaces
     which-key--hide-popup repeat-post-hook
     gcmh-set-high-threshold gcmh-register-idle-gc
+    ;; Magit: one `setq'.
+    magit-pre-command-hook
     ;; Framework
     latency--pre-command latency--post-command)
   "Functions reviewed to run on every command or redisplay.
@@ -321,10 +364,13 @@ read files.")
 ;;;; Dependencies
 
 (defvar check-indirect-needs
-  '((+complete embark-consult))
+  '((+complete embark-consult)
+    (+vc vc-jj) (+vc git-modes))
   "Dependencies a module needs only for their side effects, as
-\(MODULE PACKAGE).  `embark-consult' integrates Embark with Consult
-when both load; no symbol in `+complete' names it.")
+\(MODULE PACKAGE).  No symbol in the module names them:
+`embark-consult' integrates Embark with Consult when both load;
+`vc-jj' registers a VC backend from its autoloads; `git-modes'
+registers file modes from its autoloads.")
 
 (defun check--symbols (file)
   "Return a hash table of every symbol read from FILE."

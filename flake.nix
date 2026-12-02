@@ -62,7 +62,8 @@
             emacs -Q --batch -l ${./tests/tangle-tests.el} -f ert-run-tests-batch-and-exit
             touch $out
           '';
-          default = pkgs.runCommand "jormungandr-check" {} ''
+          # Magit runs git when it loads; the check loads it to validate options.
+          default = pkgs.runCommand "jormungandr-check" {nativeBuildInputs = [pkgs.git pkgs.jujutsu];} ''
             export HOME=$TMPDIR XDG_STATE_HOME=$TMPDIR/state
             ${emacs} --fg-daemon=check -l ${./tests/check.el}
             touch $out
@@ -82,7 +83,7 @@
           '';
 
           # Fail if any command in a real frame takes over 100 ms.
-          session = pkgs.runCommand "jormungandr-session-check" {} ''
+          session = pkgs.runCommand "jormungandr-session-check" {nativeBuildInputs = [pkgs.git];} ''
             export HOME=$TMPDIR XDG_STATE_HOME=$TMPDIR/state
             export XDG_RUNTIME_DIR=$TMPDIR/run WAYLAND_DISPLAY=wayland-check
             mkdir -m 700 $XDG_RUNTIME_DIR
@@ -126,6 +127,14 @@
           latency = ert "latency" ./tests/latency-tests.el;
           defer = ert "defer" ./tests/defer-tests.el;
           claude = ert "claude" ./tests/claude-tests.el;
+
+          # Against real Git and Jujutsu repositories.
+          vc = pkgs.runCommand "jormungandr-vc-check" {nativeBuildInputs = [pkgs.git pkgs.jujutsu];} ''
+            export HOME=$TMPDIR XDG_STATE_HOME=$TMPDIR/state
+            ${emacs} --fg-daemon=vc-check -l ${./tests/vc-tests.el} \
+              --eval "(let ((noninteractive t)) (ert-run-tests-batch-and-exit))"
+            touch $out
+          '';
         };
 
         devShells.default = pkgs.mkShell {
