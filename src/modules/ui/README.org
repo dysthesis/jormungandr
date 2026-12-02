@@ -63,7 +63,10 @@ Resize in pixels to fill a tiling compositor's tile.
         indicate-buffer-boundaries 'left
         ;; Scroll line by line past the window edge, as in Vim.  Recentre
         ;; only after a jump of more than 10 lines, as Doom does.
-        scroll-conservatively 10))
+        scroll-conservatively 10
+        ;; Draw underlines below descenders, not through them, as Doom
+        ;; and NANO do.
+        x-underline-at-descent-line t))
 (use-package pixel-scroll :ensure nil :defer t
   :init (+set pixel-scroll-precision-mode t))
 (use-package hl-line :ensure nil :defer t
