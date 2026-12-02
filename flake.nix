@@ -105,7 +105,7 @@
           # Against a live rust-analyzer, with tools on PATH as in a devshell.
           rust-session =
             pkgs.runCommand "jormungandr-rust-session-check" {
-              nativeBuildInputs = with pkgs; [cargo rustc rust-analyzer stdenv.cc lldb];
+              nativeBuildInputs = with pkgs; [cargo rustc rustfmt rust-analyzer stdenv.cc lldb];
               RUST_SRC_PATH = "${pkgs.rustPlatform.rustLibSrc}";
             } ''
               export HOME=$TMPDIR XDG_STATE_HOME=$TMPDIR/state

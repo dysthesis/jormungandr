@@ -393,6 +393,38 @@ indents as in real code."
   (let ((+rust--last-run nil))
     (should-error (+rust-run-last) :type 'user-error)))
 
+(ert-deftest rust-format-on-save-follows-eglot ()
+  "Only a Rust buffer that Eglot manages formats before saving."
+  (with-temp-buffer
+    (rust-ts-mode)
+    (let ((eglot--managed-mode t))
+      (+rust--use-format-on-save))
+    (should (memq #'+rust--format-before-save before-save-hook))
+    (let ((eglot--managed-mode nil))
+      (+rust--use-format-on-save))
+    (should-not (memq #'+rust--format-before-save before-save-hook)))
+  (with-temp-buffer
+    (let ((eglot--managed-mode t))
+      (+rust--use-format-on-save))
+    (should-not (memq #'+rust--format-before-save before-save-hook))))
+
+(ert-deftest rust-format-failure-does-not-stop-save ()
+  "A failed format is a message, and the option turns formatting off."
+  (rust-tests--with nil
+    (let ((calls 0))
+      (cl-letf (((symbol-function 'eglot-format-buffer)
+                 (lambda ()
+                   (setq calls (1+ calls))
+                   (signal 'jsonrpc-error
+                           '("request id=3 failed:" (jsonrpc-error-code . -32603)
+                             (jsonrpc-error-message . "Failed to spawn rustfmt"))))))
+        (with-temp-buffer
+          (+rust--format-before-save)
+          (should (equal messages '("rust: not formatted: Failed to spawn rustfmt")))
+          (setq-local +rust-format-on-save nil)
+          (+rust--format-before-save)
+          (should (= calls 1)))))))
+
 (ert-deftest rust-eglot-policy ()
   "Shared Eglot settings keep Tree-sitter faces, the index and fast keys."
   (require 'eglot)

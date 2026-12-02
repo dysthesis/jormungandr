@@ -250,6 +250,37 @@ ARGS are passed on."
 (add-hook 'eglot-managed-mode-hook #'+rust--use-flymake-backend)
 #+end_src
 
+** Format on save
+
+rust-analyzer runs rustfmt with the crate's edition and the project's =rustfmt.toml=. rustfmt alone reads neither edition source, so it rejects =async fn= as Rust 2015; that is why apheleia's =rustfmt= command does not suit. A request takes about 20 ms for a 40-line file and 115 ms for 15,000 lines, nearly all of it in rustfmt, so format synchronously before the save. A file with a syntax error gets no edits. A failed request, such as one with no =rustfmt= on PATH, must not stop the save, so report it and save as is. Set =+rust-format-on-save= to nil in =.dir-locals.el= for projects that do not use rustfmt.
+
+#+begin_src emacs-lisp
+(use-package eglot :ensure nil :defer t
+  :functions (eglot-format-buffer))
+
+(defvar-local +rust-format-on-save t
+  "Non-nil means saving a Rust buffer that Eglot manages runs rustfmt first.")
+(put '+rust-format-on-save 'safe-local-variable #'booleanp)
+
+(defun +rust--format-before-save ()
+  "Format the buffer through rust-analyzer, reporting a failure."
+  (when +rust-format-on-save
+    (condition-case err
+        (eglot-format-buffer)
+      (error (message "rust: not formatted: %s"
+                      (or (alist-get 'jsonrpc-error-message (cdr-safe err))
+                          (error-message-string err)))))))
+
+(defun +rust--use-format-on-save ()
+  "Format before each save while Eglot manages this Rust buffer."
+  (when (derived-mode-p 'rust-ts-mode)
+    (if (bound-and-true-p eglot--managed-mode)
+        (add-hook 'before-save-hook #'+rust--format-before-save nil t)
+      (remove-hook 'before-save-hook #'+rust--format-before-save t))))
+
+(add-hook 'eglot-managed-mode-hook #'+rust--use-format-on-save)
+#+end_src
+
 * Typing
 
 =<= also means "less than", so close it only where a generic list is likely, and not when the statement already balances it. An empty comment line does not continue, so a second =RET= ends the comment.
