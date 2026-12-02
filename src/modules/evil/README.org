@@ -119,11 +119,14 @@ Also clear search highlights, as [[https://github.com/doomemacs/core][Doom]] doe
 Yanked text flashes, as with Doom's operator hints and Neovim's =vim.hl.on_yank=, so it is clear what a text object selected. A delete also yanks, but its text is gone, so nothing shows.
 
 #+begin_src emacs-lisp
-(defun +evil--pulse-yank (beg end &rest _)
-  "Briefly highlight the yanked text from BEG to END."
-  (pulse-momentary-highlight-region beg end))
+(use-package +ui :demand t
+  :functions (+ui-flash))
 
-(advice-add 'evil-yank :after #'+evil--pulse-yank)
+(defun +evil--flash-yank (beg end &rest _)
+  "Briefly highlight the yanked text from BEG to END."
+  (+ui-flash beg end))
+
+(advice-add 'evil-yank :after #'+evil--flash-yank)
 #+end_src
 
 * Search count

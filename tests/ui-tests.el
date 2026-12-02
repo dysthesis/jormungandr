@@ -39,16 +39,22 @@
     (sleep-for 0.3)
     (should-not (alist-get 'mode-line-active face-remapping-alist))))
 
+(defun ui-tests--flashes ()
+  "Return the flashed spans in this buffer, as (START END)."
+  (mapcar (lambda (o) (list (overlay-start o) (overlay-end o)))
+          (seq-filter (lambda (o) (eq (overlay-get o 'face) '+ui-flash))
+                      (overlays-in (point-min) (point-max)))))
+
 (ert-deftest ui-yank-flashes-text ()
-  "An Evil yank highlights the yanked text."
+  "An Evil yank highlights the yanked text briefly."
   (with-temp-buffer
     (insert "hello world")
     (evil-local-mode 1)
     (let ((kill-ring nil))
       (evil-yank 1 6))
-    (should (equal (list (overlay-start pulse-momentary-overlay)
-                         (overlay-end pulse-momentary-overlay))
-                   '(1 6)))))
+    (should (equal (ui-tests--flashes) '((1 6))))
+    (sleep-for 0.3)
+    (should-not (ui-tests--flashes))))
 
 (ert-deftest ui-jumps-flash-line ()
   "Consult and Evil jumps flash the line; Consult still recentres."
@@ -58,11 +64,8 @@
   (with-temp-buffer
     (switch-to-buffer (current-buffer))
     (insert "one\ntwo\nthree\n")
-    (pulse-momentary-unhighlight)
     (consult--jump 5)
-    (should (equal (list (overlay-start pulse-momentary-overlay)
-                         (overlay-end pulse-momentary-overlay))
-                   '(5 9)))))
+    (should (equal (ui-tests--flashes) '((5 9))))))
 
 (ert-deftest ui-search-count ()
   "A search records the match number and total for this buffer only."
