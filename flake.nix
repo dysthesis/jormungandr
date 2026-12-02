@@ -132,6 +132,7 @@
           colours = ert "colour" ./tests/colour-tests.el;
           latency = ert "latency" ./tests/latency-tests.el;
           defer = ert "defer" ./tests/defer-tests.el;
+          claude = ert "claude" ./tests/claude-tests.el;
         };
 
         devShells.default = pkgs.mkShell {

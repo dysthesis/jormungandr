@@ -113,7 +113,12 @@
     org-link-parameters
     savehist-additional-variables
     ;; envrc adds its menu to this keymap option when it loads.
-    envrc-command-map)
+    envrc-command-map
+    ;; Ghostel loads Tramp, which reads these from the host.
+    tramp-completion-multi-hop-methods tramp-default-host-alist
+    tramp-default-method-alist tramp-default-user-alist tramp-remote-path
+    ;; evil-ghostel sets the initial state of terminals when it loads.
+    evil-insert-state-modes)
   "Options that may differ from their standard value without an owner.
 Emacs, the wrapper or a package sets each one.")
 
@@ -162,7 +167,8 @@ ownership checks.  Hooks are exempt because modes add to them."
     (+org-evil-normal-map check--org-normal)
     (+org-evil-visual-map check--org-visual)
     (+org-evil-insert-map check--org-insert)
-    (+org-evil-agenda-map check--org-agenda))
+    (+org-evil-agenda-map check--org-agenda)
+    (evil-ghostel-mode-map check--ghostel-insert))
   "Where to look up a key bound in a keymap, as (KEYMAP ENTER).
 ENTER is a function that makes KEYMAP active in a text buffer, or
 `minibuffer' for maps active during completion.  A global key is
@@ -193,6 +199,11 @@ Evil's state maps reach it through the `a' prefix, which they all share."
   "Enter Agenda's Motion state for binding checks."
   (org-agenda-mode)
   (evil-motion-state))
+(defun check--ghostel-insert ()
+  "Enter a ghostel terminal's Insert state for binding checks."
+  (require 'ghostel)
+  (ghostel-mode)
+  (evil-insert-state))
 (defun check--lookup (key enter)
   "Return the effective binding of KEY after calling ENTER.
 Start in a fresh `text-mode' buffer.  For `minibuffer', use
