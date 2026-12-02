@@ -1,0 +1,18 @@
+The tools option holds plists from `claude-code-ide-make-tool', or the
+older (FUNCTION . PLIST) entries, but its type declared only the older
+form, and the widget matcher signals on a plist entry.  Declare both.
+
+--- a/claude-code-ide-mcp-server.el
++++ b/claude-code-ide-mcp-server.el
+@@ -72,9 +72,8 @@
+     :type - Parameter type (string, number, boolean)
+     :required - Whether parameter is required
+     :description - Parameter description"
+-  :type '(alist :key-type symbol
+-                :value-type (plist :key-type keyword
+-                                   :value-type sexp))
++  :type '(repeat (choice (plist :value-type sexp)
++                         (cons symbol (plist :value-type sexp))))
+   :group 'claude-code-ide-mcp-server)
+ 
+ ;;; State Management
