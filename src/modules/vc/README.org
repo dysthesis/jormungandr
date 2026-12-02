@@ -326,6 +326,7 @@ Projects offer the status of either system on =v=, in place of =vc-dir=.
   "SPC g h" #'diff-hl-show-hunk
   "SPC g r" #'diff-hl-revert-hunk
   "SPC g y" #'git-link)
+(+evil-name-prefix "SPC g" "vc")
 
 (+bind evil-normal-state-map
   "] h" #'diff-hl-next-hunk

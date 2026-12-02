@@ -136,6 +136,8 @@ in a temporary binding and register each one."
 * Keys
 
 #+begin_src emacs-lisp
+(use-package +evil :demand t
+  :functions (+evil-name-prefix))
 (use-package evil :defer t
   :defines (evil-normal-state-map evil-visual-state-map)
   :config
@@ -148,5 +150,6 @@ in a temporary binding and register each one."
     "SPC c s" #'claude-code-ide-send-prompt
     "SPC c i" #'claude-code-ide-insert-at-mentioned
     "SPC c q" #'claude-code-ide-stop
-    "SPC c m" #'claude-code-ide-menu))
+    "SPC c m" #'claude-code-ide-menu)
+  (+evil-name-prefix "SPC c" "claude"))
 #+end_src

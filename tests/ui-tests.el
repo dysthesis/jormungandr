@@ -44,6 +44,22 @@
       (mapc #'kill-buffer buffers)
       (delete-directory root t))))
 
+(ert-deftest ui-leader-prefix-names ()
+  "which-key names the leader prefixes, and their keys still work."
+  (with-temp-buffer
+    (switch-to-buffer (current-buffer))
+    (text-mode)
+    (evil-local-mode 1)
+    (dolist (state '(evil-normal-state evil-visual-state))
+      (funcall state)
+      (let ((names (mapcar (lambda (b) (cons (substring-no-properties (car b))
+                                             (substring-no-properties (nth 2 b))))
+                           (which-key--get-bindings (kbd "SPC")))))
+        (should (equal (assoc "g" names) '("g" . "+vc")))
+        (should (equal (assoc "c" names) '("c" . "+claude"))))
+      (should (eq (key-binding (kbd "SPC g g")) '+vc-status))
+      (should (eq (key-binding (kbd "SPC c c")) 'claude-code-ide)))))
+
 (ert-deftest ui-bell-flashes-mode-line ()
   "The bell remaps the mode line to the bell face, then restores it."
   (with-temp-buffer

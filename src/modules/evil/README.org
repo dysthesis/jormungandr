@@ -93,6 +93,16 @@ Elsewhere, pick from the symbols of open project buffers."
  "SPC r" #'xref-find-references
  "SPC a" #'eglot-code-actions)
 
+(defun +evil-name-prefix (key name)
+  "Show NAME for the leader prefix KEY in which-key, not +prefix.
+KEY is bound in Normal and Visual state, such as \"SPC g\"."
+  (dolist (map (list evil-normal-state-map evil-visual-state-map))
+    (let ((prefix (keymap-lookup map key)))
+      (unless (keymapp prefix)
+        (error "+evil-name-prefix: %s is not a prefix" key))
+      ;; Key lookup skips the name of a (NAME . KEYMAP) binding.
+      (keymap-set map key (cons name prefix)))))
+
 (use-package vertico :defer t
   :config
   (+bind vertico-map
