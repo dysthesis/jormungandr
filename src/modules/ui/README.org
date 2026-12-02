@@ -378,11 +378,24 @@ An error or a failed motion flashes the mode line, as in Doom, not a beep that a
 
 After a jump, the line at point flashes, as with Doom's =nav-flash=. Xref already does this. Consult also jumps to preview each candidate, but highlights those itself.
 
+A flash is an overlay that a timer deletes. A =pulse= fade sets a global face ten times, and each set makes Emacs redisplay every frame.
+
 #+begin_src emacs-lisp
+(defface +ui-flash '((t :inherit highlight :extend t))
+  "Brief highlight of a jump target or yanked text."
+  :group 'pulse)
+(colour-add-faces '(+ui-flash :background (blend accent bg 0.45) :extend t))
+
+(defun +ui-flash (beg end)
+  "Highlight the text from BEG to END for 0.2 seconds."
+  (let ((overlay (make-overlay beg end)))
+    (overlay-put overlay 'face '+ui-flash)
+    (run-with-timer 0.2 nil #'delete-overlay overlay)))
+
 (defun +ui-flash-line ()
   "Briefly highlight the line at point, unless a picker is open."
   (unless (active-minibuffer-window)
-    (pulse-momentary-highlight-one-line)))
+    (+ui-flash (line-beginning-position) (line-beginning-position 2))))
 
 ;; Add after loading, or the options would lose their default functions.
 (with-eval-after-load 'consult
