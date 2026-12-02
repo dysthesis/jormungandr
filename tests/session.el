@@ -10,6 +10,10 @@
 ;; Fail if any command exceeds `latency-budget', or any timer exceeds
 ;; `session-chunk-budget', because a key that arrives during a timer
 ;; waits for it.
+;;
+;; A garbage collection lands wherever allocation crosses the
+;; threshold, so unrelated changes move it between commands and timers.
+;; Charge its pause to neither; fail if a pause exceeds `latency-budget'.
 
 ;;; Code:
 
@@ -98,9 +102,22 @@
   "Return a printable name for FUNCTION."
   (if (symbolp function) function (format "%.40S" function)))
 
+(defvar session--gc-pauses nil
+  "Garbage collection pauses in seconds, newest first.")
+
+(defvar session--gc-elapsed gc-elapsed
+  "`gc-elapsed' after the last garbage collection.")
+
+(defun session--record-gc ()
+  "Record the pause of the garbage collection that just finished."
+  (push (- gc-elapsed session--gc-elapsed) session--gc-pauses)
+  (setq session--gc-elapsed gc-elapsed))
+
 (defun session--time-timer (handler timer)
-  "Run HANDLER on TIMER and record how long the timer's function ran."
-  (let ((start (float-time)))
+  "Run HANDLER on TIMER and record how long the timer's function ran.
+Garbage collection time is not counted."
+  (let ((start (float-time))
+        (gc gc-elapsed))
     (prog1 (funcall handler timer)
       ;; The driver's own timers visit files and type keys.
       (unless (let ((function (timer--function timer)))
@@ -109,7 +126,7 @@
         (setq session--timers
               (session--max session--timers
                             (session--name (timer--function timer))
-                            (- (float-time) start)))))))
+                            (- (float-time) start (- gc-elapsed gc))))))))
 
 (defun session--wrap-hooks ()
   "Time every function on the per-command hooks."
@@ -125,15 +142,25 @@
                                 (session--max session--hooks function
                                               (- (float-time) start)))))))))))
 
+(defvar session--command-gc 0.0
+  "`gc-elapsed' when the measured command's input arrived.")
+
 (defun session--record (command seconds)
-  "Record COMMAND, which took SECONDS."
-  (push (list session--file command seconds) session--results))
+  "Record COMMAND, which took SECONDS including garbage collection."
+  (push (list session--file command
+              (- seconds (- gc-elapsed session--command-gc)))
+        session--results))
 
 (defvar session--input-time nil
   "When the last key was injected, or nil once a command consumed it.")
 
+(defvar session--input-gc nil
+  "`gc-elapsed' when the last key was injected, or nil.")
+
 (defun session--input-time ()
   "Return when the key that started this command was injected."
+  (setq session--command-gc (or session--input-gc gc-elapsed)
+        session--input-gc nil)
   (prog1 session--input-time (setq session--input-time nil)))
 
 (defvar session-pause 1.5
@@ -156,7 +183,8 @@ A `|' in KEYS stands for a pause, as before reaching for a picker."
                         (if (eq event 'pause)
                             (run-with-timer session-pause nil (session--driver #'next))
                           (push event unread-command-events)
-                          (setq session--input-time (float-time))
+                          (setq session--input-time (float-time)
+                                session--input-gc gc-elapsed)
                           (run-with-timer session-key-interval nil (session--driver #'next))))
                     (run-with-timer 0.5 nil (session--driver then)))))
       (run-with-timer 0.5 nil (session--driver #'next)))))
@@ -240,7 +268,8 @@ Wait for :ready before typing and :check after it."
          (steps (seq-filter (lambda (e) (and (> (nth 2 e) (* 2 plus-chunk-limit))
                                               (not (nth 3 e))))
                             plus-deferred-log))
-         (long (seq-remove (lambda (e) (eq (car e) 'plus--run-queue)) long)))
+         (long (seq-remove (lambda (e) (eq (car e) 'plus--run-queue)) long))
+         (pauses (seq-filter (lambda (s) (> s latency-budget)) session--gc-pauses)))
     (dolist (r (seq-take sorted 10))
       (princ (format "session: %-10s %-28s %5.1f ms\n"
                      (nth 0 r) (nth 1 r) (* 1000 (nth 2 r)))
@@ -257,12 +286,17 @@ Wait for :ready before typing and :check after it."
              #'external-debugging-output))
     (dolist (problem (reverse session--problems))
       (princ (format "session: problem %s\n" problem) #'external-debugging-output))
-    (princ (format "session: %d commands, %d over %.0f ms; %d timers over %.0f ms; %d deferred steps over %.0f ms\n"
+    (princ (format "session: %d GC pauses, longest %.1f ms\n"
+                   (length session--gc-pauses)
+                   (* 1000 (apply #'max 0 session--gc-pauses)))
+           #'external-debugging-output)
+    (princ (format "session: %d commands, %d over %.0f ms; %d timers over %.0f ms; %d GC pauses over %.0f ms; %d deferred steps over %.0f ms\n"
                    (length sorted) (length slow) (* 1000 latency-budget)
                    (length long) (* 1000 session-chunk-budget)
+                   (length pauses) (* 1000 latency-budget)
                    (length steps) (* 2000 plus-chunk-limit))
            #'external-debugging-output)
-    (kill-emacs (if (or slow long steps session--problems) 1 0))))
+    (kill-emacs (if (or slow long pauses steps session--problems) 1 0))))
 
 ;; Headless Weston has no clipboard; owning the selection crashes pgtk.
 (setq select-enable-clipboard nil select-enable-primary nil)
@@ -271,6 +305,7 @@ Wait for :ready before typing and :check after it."
 (advice-add 'timer-event-handler :around #'session--time-timer)
 (session--wrap-hooks)
 (add-hook 'latency-functions #'session--record)
+(add-hook 'post-gc-hook #'session--record-gc)
 (latency-mode 1)
 (run-with-timer 1 nil (session--driver (lambda () (session--run session-scripts))))
 
