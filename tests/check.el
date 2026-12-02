@@ -13,6 +13,8 @@
 
 (require 'help-fns)
 (require 'wid-edit)
+;; Defines Custom types such as `hook'.
+(require 'cus-edit)
 
 (defun check--module-p (symbol)
   "Return non-nil if SYMBOL uses the module prefix."
