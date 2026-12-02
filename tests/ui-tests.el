@@ -29,4 +29,14 @@
   (should (equal (ui-tests--display 'prog-mode)
                  '(:numbers t :wrap nil :measure nil))))
 
+(ert-deftest ui-bell-flashes-mode-line ()
+  "The bell remaps the mode line to the bell face, then restores it."
+  (with-temp-buffer
+    (funcall ring-bell-function)
+    (should (member '(:inherit +ui-bell) (alist-get 'mode-line-active face-remapping-alist)))
+    (should (equal (face-attribute '+ui-bell :background)
+                   (cadr (assq 'error (colour-resolved-roles)))))
+    (sleep-for 0.3)
+    (should-not (alist-get 'mode-line-active face-remapping-alist))))
+
 ;;; ui-tests.el ends here

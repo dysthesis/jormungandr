@@ -359,3 +359,17 @@ Uncoloured icons take the colour of the adjacent text, so dim them.
         doom-modeline-modal-icon nil
         doom-modeline-mode t))
 #+end_src
+
+An error or a failed motion flashes the mode line, as in Doom, not a beep that a Wayland session may not play. A flash longer than 0.1 s uses a timer instead of blocking the command.
+
+#+begin_src emacs-lisp
+(defface +ui-bell '((t :inherit error)) "Mode line flash for the bell."
+  :group 'ring-bell)
+(colour-add-faces '(+ui-bell :foreground bg :background error))
+
+(use-package ring-bell-fns :ensure nil :defer t
+  :init
+  (+set ring-bell-function #'flash-face-bell-function
+        flash-face-attributes '(:inherit +ui-bell)
+        pulse-face-duration 0.15))
+#+end_src
