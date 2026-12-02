@@ -81,6 +81,9 @@ Resize in pixels to fill a tiling compositor's tile.
   :init
   (+set show-paren-delay 0
         show-paren-context-when-offscreen 'overlay))
+(use-package uniquify :ensure nil :defer t
+  ;; Name same-named files by directory first, as Doom does: src/main.rs.
+  :init (+set uniquify-buffer-name-style 'forward))
 (use-package display-line-numbers :ensure nil :defer t
   :hook ((prog-mode conf-mode) . display-line-numbers-mode)
   :init (+set display-line-numbers-width 3))

@@ -29,6 +29,21 @@
   (should (equal (ui-tests--display 'prog-mode)
                  '(:numbers t :wrap nil :measure nil))))
 
+(ert-deftest ui-same-named-files ()
+  "Files with the same name are told apart by directory, first."
+  (let* ((root (make-temp-file "ui-tests" t))
+         (buffers (mapcar (lambda (dir)
+                            (let ((file (expand-file-name (concat dir "/main.rs") root)))
+                              (make-directory (file-name-directory file) t)
+                              (write-region "" nil file)
+                              (find-file-noselect file)))
+                          '("demo" "model"))))
+    (unwind-protect
+        (should (equal (mapcar #'buffer-name buffers)
+                       '("demo/main.rs" "model/main.rs")))
+      (mapc #'kill-buffer buffers)
+      (delete-directory root t))))
+
 (ert-deftest ui-bell-flashes-mode-line ()
   "The bell remaps the mode line to the bell face, then restores it."
   (with-temp-buffer
