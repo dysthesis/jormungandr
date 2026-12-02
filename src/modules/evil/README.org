@@ -114,6 +114,18 @@ Also clear search highlights, as [[https://github.com/doomemacs/core][Doom]] doe
 (+bind evil-normal-state-map "<escape>" #'+evil-escape)
 #+end_src
 
+* Yank highlight
+
+Yanked text flashes, as with Doom's operator hints and Neovim's =vim.hl.on_yank=, so it is clear what a text object selected. A delete also yanks, but its text is gone, so nothing shows.
+
+#+begin_src emacs-lisp
+(defun +evil--pulse-yank (beg end &rest _)
+  "Briefly highlight the yanked text from BEG to END."
+  (pulse-momentary-highlight-region beg end))
+
+(advice-add 'evil-yank :after #'+evil--pulse-yank)
+#+end_src
+
 * Yes-or-no prompts
 
 =query-replace-map= makes =SPC= mean "yes", so a leader key pressed as a prompt appears would confirm it.
