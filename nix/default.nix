@@ -28,6 +28,20 @@
       ];
       packageRequires = [final.compat];
     };
+    # Not in nixpkgs. Fix the type of its tools option, which the
+    # +claude module sets; see the patch.
+    claude-code-ide = final.melpaBuild {
+      pname = "claude-code-ide";
+      version = "0.3.0";
+      src = fetchFromGitHub {
+        owner = "manzaltu";
+        repo = "claude-code-ide.el";
+        rev = "3e742ae7da47ef61091cc45d0f9e11172c376431";
+        hash = "sha256-Rp5AeVdI+oV5FFDAaGk9a3WUX1PU4TlfGRtBv7kHaTw=";
+      };
+      patches = [./claude-code-ide-tools-type.patch];
+      packageRequires = with final; [transient web-server websocket];
+    };
     # Quitting a debug session waited 0.2 s inside a response handler.
     # ELPA packages install from the archive without unpacking it, so
     # patch the archive.
