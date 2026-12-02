@@ -37,7 +37,6 @@
           fonts = [
             inputs.iosevka-cadmus.packages.${system}.iosevka-cadmus-emacs-nerd-font
             pkgs.atkinson-hyperlegible-next
-            # One-cell icon glyphs for nerd-icons.
             pkgs.nerd-fonts.symbols-only
           ];
           inherit parsePackagesFromUsePackage;
@@ -69,8 +68,7 @@
             touch $out
           '';
 
-          # Modules must not depend on load order. Load them forwards and
-          # backwards and compare what a user can observe.
+          # Results must not depend on module load order.
           order = pkgs.runCommand "jormungandr-order-check" {} ''
             export HOME=$TMPDIR XDG_STATE_HOME=$TMPDIR/state
             for order in forward reverse; do
@@ -83,8 +81,7 @@
             touch $out
           '';
 
-          # Type sessions in a real frame under a headless compositor and
-          # fail if any command keeps the user waiting over 100 ms.
+          # Fail if any command in a real frame takes over 100 ms.
           session = pkgs.runCommand "jormungandr-session-check" {} ''
             export HOME=$TMPDIR XDG_STATE_HOME=$TMPDIR/state
             export XDG_RUNTIME_DIR=$TMPDIR/run WAYLAND_DISPLAY=wayland-check
@@ -96,7 +93,6 @@
             touch $out
           '';
 
-          # Rust connection policy, with no language server on PATH.
           rust = pkgs.runCommand "jormungandr-rust-check" {} ''
             export HOME=$TMPDIR XDG_STATE_HOME=$TMPDIR/state
             export RUST_FIXTURE=${./tests/fixtures/rust}
@@ -105,12 +101,9 @@
             touch $out
           '';
 
-          # Type Rust sessions against a live rust-analyzer. The tools
-          # come from the check's PATH, as from a project devshell.
+          # Against a live rust-analyzer, with tools on PATH as in a devshell.
           rust-session =
             pkgs.runCommand "jormungandr-rust-session-check" {
-              # As a project devshell would: Cargo, the compiler and linker,
-              # the server and the debugger.
               nativeBuildInputs = with pkgs; [cargo rustc rust-analyzer stdenv.cc lldb];
               RUST_SRC_PATH = "${pkgs.rustPlatform.rustLibSrc}";
             } ''

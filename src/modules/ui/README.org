@@ -2,20 +2,15 @@
 
 * Frame
 
-Set frame defaults in the autoload file so the first frame opens
-without bars. A 24-pixel internal border gives every window a margin, as
-a printed page has, instead of text against the frame edge. The border
-takes the frame background, so it reads as space, not as a rule.
+Set in the autoload file, so the first frame opens without bars.
 
 #+begin_src emacs-lisp
 ;;;###autoload
 (setf (alist-get 'tool-bar-lines default-frame-alist) 0
       (alist-get 'menu-bar-lines default-frame-alist) 0
       (alist-get 'vertical-scroll-bars default-frame-alist) nil
-      (alist-get 'internal-border-width default-frame-alist) 24)
+      (alist-get 'internal-border-width default-frame-alist) 16)
 #+end_src
-
-Disable the corresponding modes so they agree with the frame defaults.
 
 #+begin_src emacs-lisp
 (use-package emacs :ensure nil
@@ -25,8 +20,7 @@ Disable the corresponding modes so they agree with the frame defaults.
         scroll-bar-mode nil))
 #+end_src
 
-Resize in pixels so the frame can fill the space a tiling compositor
-assigns it.
+Resize in pixels to fill a tiling compositor's tile.
 
 #+begin_src emacs-lisp
 (use-package frame :ensure nil
@@ -89,7 +83,7 @@ assigns it.
   :init (+set display-line-numbers-width 3))
 #+end_src
 
-Prose wraps at a centred 80-column measure, not at the window edge. Org has its own reading view.
+Org has its own reading view.
 
 #+begin_src emacs-lisp
 (defun +ui-measure ()
@@ -103,9 +97,7 @@ Prose wraps at a centred 80-column measure, not at the window edge. Org has its 
   :init (+set olivetti-body-width 80))
 #+end_src
 
-The buffer name is primary, so it stays on the left; position and modes are secondary, so they move to the right edge.
-
-The default =-:---= group spells out four flags even when nothing is unusual, and terminal frames add dashes and a frame name around it. Show a single mark only when a flag needs attention: =●= for unsaved changes, a lock for a read-only file, a globe for a remote file, and the line-ending style when it is not Unix. Special buffers such as Help are always read-only, so they never show the lock.
+Replace the =-:---= flags with marks that appear only for unusual states.
 
 #+begin_src emacs-lisp
 (defun +ui-glyph (string)
@@ -155,7 +147,7 @@ BUFFER defaults to the current buffer."
                   '(" ")))))
 #+end_src
 
-GCMH, which-key and ElDoc are on in every buffer, every prose buffer wraps with Olivetti, and Dired always shows icons, so their lighters say nothing. Flymake's counts stay: they change.
+Hide lighters of modes that are always on.
 
 #+begin_src emacs-lisp
 (use-package emacs :ensure nil
@@ -168,7 +160,7 @@ GCMH, which-key and ElDoc are on in every buffer, every prose buffer wraps with 
 
 * Theme
 
-Reload =modus-vivendi= when roles change. With no roles set, use the theme's own palette. Reapply the fonts because the reload resets face attributes. During startup, =colour-refresh= waits until init finishes, so the theme loads once.
+Reapply the fonts, because the theme reload resets face attributes.
 
 #+begin_src emacs-lisp
 (require 'colour)
@@ -275,9 +267,9 @@ Reload =modus-vivendi= when roles change. With no roles set, use the theme's own
 
 * Non-file buffers
 
-[[https://github.com/hlissner/emacs-solaire-mode][Solaire]] remaps faces in buffers that do not visit files. Those faces use =bg-alt=, which currently matches the main background. The default remap changes only the surface. It must not inherit a font from =default=, which would override Mixed Pitch and text zoom in non-file Org buffers.
+=solaire-default-face= must not inherit a font from =default=, which would override Mixed Pitch and text zoom in non-file Org buffers.
 
-Solaire normally checks whether the theme supports it. These face colours come from the palette instead of the theme. Emacs 31's Modus themes also lack the =theme-feature= metadata Solaire checks, so mark the theme as supported before the global mode visits existing buffers.
+The colours come from the palette, and Emacs 31's Modus themes lack the =theme-feature= metadata that Solaire checks, so mark the theme as supported.
 
 #+begin_src emacs-lisp
 (use-package solaire-mode :demand t
@@ -311,7 +303,7 @@ Solaire normally checks whether the theme supports it. These face colours come f
    :box (:line-width (4 . -1) :color fg-dim)))
 #+end_src
 
-Modus sets its own keyword list whenever the theme loads, so set ours after each reload.
+Modus resets the keyword list on each theme load.
 
 #+begin_src emacs-lisp
 (defun +ui-hl-todo-set-keywords ()
@@ -330,7 +322,7 @@ Modus sets its own keyword list whenever the theme loads, so set ours after each
 
 * Ligatures
 
-Ligate only in code, and only operators whose meaning the shape keeps: =a >= b= still reads as "greater or equal". Prose and the minibuffer keep plain characters, so file names and search input stay literal. The characters in the buffer do not change.
+Ligate only operators whose meaning the shape keeps.
 
 #+begin_src emacs-lisp
 (use-package ligature :demand t
@@ -353,7 +345,7 @@ Ligate only in code, and only operators whose meaning the shape keeps: =a >= b= 
           nerd-icons-color-icons nil))
 #+end_src
 
-A Dired icon sits next to a coloured directory name and takes its colour; a completion icon takes the text colour. Dim both.
+Uncoloured icons take the colour of the adjacent text, so dim them.
 
 #+begin_src emacs-lisp
 (require 'colour)
@@ -382,4 +374,11 @@ A Dired icon sits next to a coloured directory name and takes its colour; a comp
   (+set nerd-icons-dired-infix-string " "
         nerd-icons-dired-file-icon-function #'+ui-icons-for-file
         nerd-icons-dired-dir-icon-function #'+ui-icons-for-dir))
+#+end_src
+* Modeline
+
+#+begin_src emacs-lisp
+  (use-package doom-modeline
+  :ensure t
+  :init (doom-modeline-mode 1))
 #+end_src

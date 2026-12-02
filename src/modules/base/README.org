@@ -4,15 +4,7 @@ Adapted from [[https://codeberg.org/ashton314/emacs-bedrock][Emacs Bedrock]].
 
 * Memory
 
-A garbage collection pause grows with the garbage collected and the
-live heap: here, about 12 ms for 4 MB of garbage, 25 ms for 16 MB and
-200 ms for 256 MB. Keep each pause well under the 100 ms that people
-perceive as instant. [[https://gitlab.com/koral/gcmh][GCMH]] collects while Emacs is idle, so most
-pauses fall between commands. A 16 MB threshold bounds pauses that
-still happen during a command.
-
-=early-init.el= defers collection during startup. Enable GCMH after
-init so that it does not resume collection while modules load.
+A 16 MB threshold keeps collection pauses near 25 ms. Enable GCMH after init, so that it does not undo =early-init.el='s startup deferral.
 
 #+begin_src emacs-lisp
 (defun +base-enable-gcmh ()
@@ -28,10 +20,6 @@ init so that it does not resume collection while modules load.
 
 * Latency
 
-Report each command that keeps you waiting over 100 ms, including the
-redisplay that follows it. =M-x latency-report= lists the slowest. The
-build's session check uses the same measurement.
-
 #+begin_src emacs-lisp
 (use-package latency :ensure nil :defer t
   :init
@@ -41,9 +29,6 @@ build's session check uses the same measurement.
 
 * Files
 
-Revert unmodified buffers when their files change on disk. Prefer file
-notifications to polling.
-
 #+begin_src emacs-lisp
 (use-package autorevert :ensure nil :defer t
   :init
@@ -52,7 +37,7 @@ notifications to polling.
         global-auto-revert-mode t))
 #+end_src
 
-Opening a file that has newer auto-save data shows a message, then pauses for one second so that you read it. The pause blocks Emacs, which is ten times the latency budget. Keep the message, which stays in the echo area until the next one, and remove the pause, as [[https://github.com/doomemacs/core][Doom]] does.
+Remove the one-second pause after the auto-save message, as [[https://github.com/doomemacs/core][Doom]] does.
 
 #+begin_src emacs-lisp
 (defun +base--find-file-without-pause (after-find-file &rest args)
@@ -62,15 +47,7 @@ Opening a file that has newer auto-save data shows a message, then pauses for on
 (advice-add 'after-find-file :around #'+base--find-file-without-pause)
 #+end_src
 
-Keep backups, auto-saves, lock files, minibuffer history and saved
-point positions under the state directory. Record recent files, which =SPC b= offers after the
-open buffers. Loading the list takes 8 ms, so start it with the first
-file visited, not at startup. Auto-save (=#file#=) and
-lock (=.#file=) files otherwise appear next to the file, where version
-control records them. Hash the full path in their names, so files with
-the same name in different directories do not collide. =M-x
-recover-file= finds them the same way. Emacs does not create these
-directories itself.
+Hash the full path in auto-save and lock file names, so files with the same name do not collide. Emacs does not create these directories. Loading recentf takes 8 ms, so start it with the first file, not at startup.
 
 #+begin_src emacs-lisp
 (defun +base--state-directory (name)
@@ -103,8 +80,6 @@ directories itself.
   :init (+set save-place-mode t))
 #+end_src
 
-A line thousands of characters long, as in generated or minified files, makes every redisplay scan the whole line. In a Rust file with one 400,000-character line, moving to the end of the line took 250 ms. So-long opens such a file in a plain read-only mode instead. The same file then opens in 375 ms, not 960 ms, and the move takes 3 ms.
-
 #+begin_src emacs-lisp
 (use-package so-long :ensure nil :defer t
   :init (+set global-so-long-mode t))
@@ -112,9 +87,7 @@ A line thousands of characters long, as in generated or minified files, makes ev
 
 * Projects
 
-A Jujutsu repository without a Git directory has no marker that =project.el= knows, so =SPC f= fell back to finding any file. Treat =.jj= as a project root, as [[https://github.com/doomemacs/core][Doom]] does. Projects found this way list files by walking the directory, not with Git.
-
-A Lake package (=lakefile.lean= or =lakefile.toml=) is also a root. Nael adds these markers when it loads, so list them here too: project commands then find the same roots before and after the first Lean file opens. One module owns the whole list, so the result does not depend on load order.
+=.jj= marks a Jujutsu repository without a Git directory. Nael adds the Lake markers when it loads; list them here too, so project roots do not depend on load order.
 
 #+begin_src emacs-lisp
 (use-package project :ensure nil :defer t
@@ -123,15 +96,7 @@ A Lake package (=lakefile.lean= or =lakefile.toml=) is also a root. Nael adds th
 
 * Dired
 
-Names are what you look for in a directory; permissions, owners, sizes
-and dates are secondary. Hide them by default; =(= shows them again.
-
-Auto-revert does not watch Dired buffers, so returning to one showed the old listing. Revisiting a directory now updates its buffer if the directory changed on disk; the check is one file-attributes call.
-
-Omit =.= and =..=: =^= goes up and the header names the directory. List
-directories first, so the structure reads before the leaves. BSD =ls=
-on macOS lacks that flag; there Dired keeps the plain order unless GNU
-=ls= (=gls=) is on PATH.
+Auto-revert does not watch Dired buffers. BSD =ls= on macOS lacks =--group-directories-first=.
 
 #+begin_src emacs-lisp
 (use-package dired :ensure nil :defer t
@@ -151,16 +116,9 @@ on macOS lacks that flag; there Dired keeps the plain order unless GNU
 #+begin_src emacs-lisp
 (use-package emacs :ensure nil
   :init
-  ;; The defaults keep about 160 KB of undo history per buffer, so a
-  ;; few block edits, such as formatting or pasting, drop the oldest
-  ;; changes: after 400 edits of 20 lines, 157 could be undone.  Keep
-  ;; 8 MB, as Spacemacs does; all 400 remain, and a collection that
-  ;; walks the history is not measurably slower.
+  ;; The default 160 KB loses undo history after a few block edits.
   (+set undo-limit (* 8 1024 1024)
         undo-strong-limit (* 12 1024 1024))
-  ;; Indent with spaces.  With the default, Emacs Lisp and shell
-  ;; indentation inserted tabs, although this repository's Lisp has
-  ;; none; modes whose language needs tabs, such as Make, still set them.
   (+set indent-tabs-mode nil)
   (+set save-interprogram-paste-before-kill t
         kill-do-not-save-duplicates t
@@ -173,8 +131,6 @@ on macOS lacks that flag; there Dired keeps the plain order unless GNU
 
 * Windows
 
-Use =C-<arrow>= to move between windows. Split along the longer dimension.
-
 #+begin_src emacs-lisp
 (use-package window :ensure nil
   :init
@@ -184,7 +140,7 @@ Use =C-<arrow>= to move between windows. Split along the longer dimension.
   :init (windmove-default-keybindings 'control))
 #+end_src
 
-Ediff opens its control panel in a second frame, which a tiling compositor gives its own tile. Keep the panel in the frame that runs Ediff, and show the two versions side by side. Restore the window layout when Ediff quits, as [[https://github.com/doomemacs/core][Doom]] does.
+Keep the Ediff control panel out of a separate frame, which a tiling compositor would tile. Restore the layout on quit, as [[https://github.com/doomemacs/core][Doom]] does.
 
 #+begin_src emacs-lisp
 (defvar +base--ediff-layout nil
@@ -209,9 +165,6 @@ Ediff opens its control panel in a second frame, which a tiling compositor gives
 #+end_src
 
 * Help
-
-which-key separates keys from commands with an arrow, not ASCII
-punctuation; the font has every glyph it needs.
 
 #+begin_src emacs-lisp
 (use-package help :ensure nil

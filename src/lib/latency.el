@@ -2,16 +2,9 @@
 
 ;;; Commentary:
 
-;; People perceive a response within about 100 ms as instant.  This
-;; library measures, for each command, the time Emacs is busy between
-;; the key press and the end of the next redisplay.  Time spent waiting
-;; for more input inside a command, such as an Evil operator waiting
-;; for its motion, does not count.
-;;
-;; `latency-mode' records every command that exceeds
-;; `latency-budget' in `latency-log' and, if `latency-warn' is
-;; non-nil, reports it.  `M-x latency-report' shows the slowest
-;; commands.  The build runs the same measurement on scripted sessions.
+;; Measure from the key press to the end of the next redisplay.  Time
+;; a command spends waiting for more input, such as an Evil operator
+;; waiting for its motion, does not count.
 
 ;;; Code:
 

@@ -3,8 +3,6 @@
 
 * Mode
 
-Use [[https://github.com/nix-community/nix-ts-mode][nix-ts-mode]] for =.nix= files.
-
 #+begin_src emacs-lisp
 (use-package +lang :demand t)
 (use-package nix-ts-mode :mode "\\.nix\\'")
@@ -12,7 +10,7 @@ Use [[https://github.com/nix-community/nix-ts-mode][nix-ts-mode]] for =.nix= fil
 
 * Syntax highlighting
 
-Adapted from [[https://github.com/dysthesis/minimal.nvim][minimal.nvim]]. Attribute names in a binding, inherited names and function parameters are bindings. Branches use a different face from =assert=, which can stop evaluation.
+Adapted from [[https://github.com/dysthesis/minimal.nvim][minimal.nvim]].
 
 #+begin_src emacs-lisp
 (colour-treesit-add
@@ -29,8 +27,6 @@ Adapted from [[https://github.com/dysthesis/minimal.nvim][minimal.nvim]]. Attrib
 #+end_src
 
 * Language server
-
-Connect each local Nix file to =nil=, or to =nixd= if =nil= is not on =PATH=. This is the order that Eglot uses. The project or its devshell supplies the server.
 
 #+begin_src emacs-lisp
 (defun +nix-maybe-connect ()

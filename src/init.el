@@ -2,11 +2,8 @@
 
 ;;; Commentary:
 
-;; The wrapper supplies the packages. Load modules in name order so
-;; startup does not depend on package activation order. Each module
-;; requires its own module dependencies first. The order check sets
-;; JORMUNGANDR_REVERSE to load them in reverse to show that the result
-;; does not depend on this order.
+;; Load in name order, not package activation order.  The order check
+;; sets JORMUNGANDR_REVERSE to show that the result does not depend on it.
 
 ;;; Code:
 

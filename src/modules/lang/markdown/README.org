@@ -3,9 +3,7 @@
 
 * Mode
 
-Use the built-in =markdown-ts-mode= for =.md= and =.markdown= files. Emacs 31 does not autoload it, so these files opened in Fundamental mode. It highlights headings, emphasis, links, lists and tables, and it highlights each fenced code block with that language's Tree-sitter mode. HTML, YAML front matter and TOML front matter use the grammars from =+lang=.
-
-The first Markdown file in a session takes about 90 ms to open, as the first Rust file does, because Emacs loads the mode and its grammars. The first code block in each language takes about 40 ms more, while Emacs reads that language's settings. After that, the first screen of a 5,000-line file takes about 45 ms to highlight, against 20 ms for Rust: Emacs makes a separate inline parser for each paragraph, and that takes most of the time. This is inside the 50 ms budget that =latency-open-markdown= checks, but with little margin.
+Emacs 31 does not autoload =markdown-ts-mode=.
 
 #+begin_src emacs-lisp
 (use-package +lang :demand t)

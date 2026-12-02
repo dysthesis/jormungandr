@@ -65,10 +65,7 @@
     (when-let* ((warnings (get-buffer "*Warnings*")))
       (push (concat "startup: " (with-current-buffer warnings (buffer-string)))
             problems))
-    ;; Each library load searches every directory on `load-path'.  The
-    ;; wrapper adds every subdirectory of a package, so a package that
-    ;; ships data directories made all later loads slower: 317 entries
-    ;; made find-dired take 63 ms, not 18 ms.  Add .nosearch to them.
+    ;; Data directories on `load-path' slow every later load.  Add .nosearch.
     (when (> (length load-path) 150)
       (push (format "startup: load-path has %d directories; hide data directories with .nosearch"
                     (length load-path))

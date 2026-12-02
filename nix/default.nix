@@ -10,8 +10,7 @@
   fonts ? [],
 }: let
   epkgs = (emacsPackagesFor emacs).overrideScope (final: prev: {
-    # Not present in the pinned ELPA/MELPA set. Keep this available to
-    # use-package dependency extraction, like any other package.
+    # Not in the pinned ELPA/MELPA set.
     org-modern-indent = final.melpaBuild {
       pname = "org-modern-indent";
       version = "0.5.3";
@@ -28,13 +27,8 @@
       ];
       packageRequires = [final.compat];
     };
-    # Each text object or motion compared every pair of matches to drop
-    # duplicates: 0.9 s in a file with 2,500 functions.  Text objects
-    # also failed in Tree-sitter modes that the package's own table does
-    # not list, so take the language from the buffer's parser.
-    # The wrapper also put its 230 query directories on load-path, which
-    # made every later library load slower: 18 to 63 ms for find-dired.
-    # The package reads its queries by file name, so hide them.
+    # Its 230 query directories on load-path slowed every later library
+    # load.  The package reads queries by file name, so hide them.
     evil-textobj-tree-sitter = prev.evil-textobj-tree-sitter.overrideAttrs (old: {
       patches = (old.patches or []) ++ [./evil-textobj-tree-sitter.patch];
       postInstall =
@@ -45,8 +39,7 @@
           done
         '';
     });
-    # Not in nixpkgs. Fix the type of its tools option, which the
-    # +claude module sets; see the patch.
+    # Not in nixpkgs.
     claude-code-ide = final.melpaBuild {
       pname = "claude-code-ide";
       version = "0.3.0";
@@ -59,9 +52,7 @@
       patches = [./claude-code-ide-tools-type.patch];
       packageRequires = with final; [transient web-server websocket];
     };
-    # Quitting a debug session waited 0.2 s inside a response handler.
-    # ELPA packages install from the archive without unpacking it, so
-    # patch the archive.
+    # ELPA packages install from the archive without unpacking it.
     dape = prev.dape.overrideAttrs (old: {
       src = runCommand old.src.name {} ''
         tar xf ${old.src}
@@ -120,9 +111,7 @@
   # The Emacs wrapper adds package fonts to its Fontconfig search path.
   withModules = epkgs.withPackages (_: builtins.attrValues mods ++ fonts);
 
-  # Precompute package activation. Without this file, activating the ELPA
-  # Flymake that replaces the built-in one loads package.el and its
-  # dependencies on every start.
+  # Otherwise activating the ELPA Flymake loads package.el on every start.
   init = runCommand "jormungandr-init" {} ''
     install -Dm444 ${../src/early-init.el} $out/early-init.el
     install -Dm444 ${../src/init.el} $out/init.el

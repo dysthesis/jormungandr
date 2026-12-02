@@ -2,20 +2,15 @@
 
 ;;; Commentary:
 
-;; The init files live in the read-only Nix store. Redirect writable
-;; state before Emacs activates packages.
+;; The init files live in the read-only Nix store.
 
 ;;; Code:
 
-;; Startup allocates tens of megabytes of short-lived data. Defer garbage
-;; collection until init finishes; `+base' then sets the runtime policy.
+;; `+base' sets the runtime policy.
 (setq gc-cons-threshold most-positive-fixnum)
 
-;; Each `load' during init matches every candidate file name against
-;; `file-name-handler-alist'.  The packages ship compiled files, so
-;; no handler applies.  Without the handlers, init takes 130 ms, not
-;; 160 ms.  Restore them first after init, together with any handler
-;; that init added.
+;; The handlers do not apply to compiled package files and cost 30 ms
+;; of init.  Restore them, with any that init added, first after init.
 (let ((handlers file-name-handler-alist))
   (setq file-name-handler-alist nil)
   (add-hook 'after-init-hook
@@ -28,7 +23,7 @@
 (setq user-emacs-directory
       (file-name-as-directory (expand-file-name "jormungandr" (xdg-state-home))))
 
-;; Emacs computed these paths before we changed `user-emacs-directory'.
+;; Emacs computed these before `user-emacs-directory' changed.
 (mapc #'custom-reevaluate-setting
       '(abbrev-file-name
         auto-save-list-file-prefix
@@ -40,7 +35,6 @@
 (when (native-comp-available-p)
   (startup-redirect-eln-cache "eln-cache"))
 
-;; Customize can save settings, but startup does not load them.
 (setq custom-file (locate-user-emacs-file "custom.el"))
 
 ;;; early-init.el ends here

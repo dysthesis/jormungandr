@@ -1,29 +1,14 @@
 #+title: Personal Emacs configuration
 
-Run =nix run= to start Emacs. The configuration requires Emacs 31.1 or later. Modules are discovered automatically under =src/modules/=.
-
-* Layout
-
-- =src/early-init.el= redirects writable state to =$XDG_STATE_HOME/jormungandr/= (default: =~/.local/state/jormungandr/=).
-- =src/init.el= loads every enabled =+NAME= package in name order.
-- =src/lib/= provides =+set= and the colour API.
-- =src/modules/= holds the Org source for each module.
-- =nix/= turns modules into Emacs packages and wraps the executable.
+=nix run= starts Emacs. Requires Emacs 31.1 or later.
 
 * Modules
 
-Every directory with a =README.org= under =src/modules/= becomes a package named =+NAME=. Names must be unique across the tree. Discovery also searches grouping directories without a =README.org=.
+Each directory under =src/modules/= with a =README.org= becomes a package named =+NAME=. Names must be unique.
 
-- =#+title:= supplies the package summary.
-- =#+enable: false= disables a module. Modules are enabled by default. Keywords and boolean values are case-insensitive. Disabling a parent does not disable its children. An enabled module that requires a disabled module fails evaluation; dependencies cannot re-enable it.
-- =#+grammars:= lists grammars from nixpkgs. For example, =rust= selects =tree-sitter-rust=.
-- Emacs Lisp blocks tangle to =+NAME.el= by default. Use =:tangle no= for examples. Other Lisp files in the module directory ship in the package.
-- Forms marked with =;;;###autoload= set frame parameters before the first frame opens.
+- =#+enable: false= disables a module. Its children stay enabled.
+- =#+grammars:= lists Tree-sitter grammars from nixpkgs, such as =rust=.
+- Emacs Lisp blocks tangle to =+NAME.el=. Use =:tangle no= for examples.
+- =;;;###autoload= forms run before the first frame opens.
 
-Declare packages in =use-package= forms in the module's Org source, not in Nix or =#+needs:=. Nix uses emacs-overlay's Lisp and Org parser with =alwaysEnsure= and =alwaysTangle= enabled to derive dependencies. Comments, strings and blocks with =:tangle no= do not add packages. Use =:ensure nil= for built-in libraries, =:ensure PACKAGE= when the library and package names differ, and =:disabled t= to omit a declaration. Nix installs the dependencies; Emacs does not download packages. Use =:defer t= to keep an autoloaded package off the startup path.
-
-Declare module dependencies with the =+= prefix and =:demand t= to load them before their caller. For example, =lang/rust/= contains:
-
-#+begin_src emacs-lisp :tangle no
-(use-package +lang :demand t)
-#+end_src
+Nix derives package dependencies from =use-package= forms; Emacs downloads nothing. Use =:ensure nil= for built-in libraries and =:ensure PACKAGE= when the library and package names differ. To require another module, write =(use-package +NAME :demand t)=.

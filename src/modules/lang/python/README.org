@@ -3,7 +3,7 @@
 
 * Indentation
 
-Don't scan the buffer to guess what kind of indentation to use, as that takes too long. Use PEP 8's four spaces instead.
+Guessing the offset scans the buffer.
 
 #+begin_src emacs-lisp
 (use-package +lang :demand t)
@@ -13,7 +13,7 @@ Don't scan the buffer to guess what kind of indentation to use, as that takes to
 
 * Syntax highlighting
 
-Adapted from [[https://github.com/dysthesis/minimal.nvim][minimal.nvim]]. Branches and loops use a different face from control transfers such as =return=. =x += 1= never declares =x=.
+Adapted from [[https://github.com/dysthesis/minimal.nvim][minimal.nvim]]. =x += 1= never declares =x=.
 
 #+begin_src emacs-lisp
 (colour-treesit-add

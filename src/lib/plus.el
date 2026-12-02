@@ -5,18 +5,9 @@
 
 ;;; Commentary:
 
-;; `+set' records option ownership in a Custom theme named after the
-;; source file. For example, (get 'fill-column 'theme-value) can return
-;; ((+base 80)). The themes are not enabled, so switching display themes
-;; does not disable module settings.
-;;
-;; `+bind' records key ownership in `plus-bindings' the same way, so
-;; checks can report keys that two modules bind or that another keymap
-;; hides.
-;;
-;; `+defer' and `+defer-steps' move work off the critical path between
-;; a key press and its result: they run it in idle time, in short steps,
-;; and stop as soon as input arrives.
+;; `+set' and `+bind' record which module owns each setting, so checks
+;; can report conflicts.  The Custom themes `+set' uses are not enabled,
+;; so switching display themes does not disable module settings.
 
 ;;; Code:
 

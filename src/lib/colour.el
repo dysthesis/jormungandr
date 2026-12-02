@@ -2,11 +2,6 @@
 
 ;;; Commentary:
 
-;; `+palette' supplies named colours and assigns them to roles.
-;; Register package faces with `colour-add-faces', and attach language
-;; queries with `colour-treesit-add'.  A theme bridge such as `+ui' maps
-;; roles to theme entries and reloads the theme on `colour-update-hook'.
-;;
 ;; Surface and text roles:
 ;;   bg, fg                         Main background and text
 ;;   bg-alt                         Non-file buffers
@@ -37,9 +32,8 @@
 ;; The hue roles (red, orange, yellow, green, blue, magenta, cyan)
 ;; are for uses without a semantic role, such as terminal colours.
 ;;
-;; A colour table contains (NAME VALUE) entries.  A value can be a
-;; colour string, the symbol `unspecified', a name in the base table,
-;; or (blend A B AMOUNT).  In a blend, 1 gives A and 0 gives B.
+;; A colour value is a colour string, `unspecified', a name in the base
+;; table, or (blend A B AMOUNT).
 
 ;;; Code:
 
