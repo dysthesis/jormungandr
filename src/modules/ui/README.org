@@ -356,12 +356,13 @@ Uncoloured icons take the colour of the adjacent text, so dim them.
 #+end_src
 * Mode line
 
-[[https://github.com/seagle0128/doom-modeline][doom-modeline]], as in Doom. It shows no minor modes. Show the encoding only when it is unusual. The cursor shape shows Normal and Motion state, so show Evil's tag, which is empty there, not an icon.
+[[https://github.com/seagle0128/doom-modeline][doom-modeline]], as in Doom. It shows no minor modes. Show the encoding only when it is unusual. Only a file can be unsaved, and an icon marks that, so do not also colour the name of every changed buffer. The cursor shape shows Normal and Motion state, so show Evil's tag, which is empty there, not an icon.
 
 #+begin_src emacs-lisp
 (use-package doom-modeline :defer t
   :init
   (+set doom-modeline-buffer-encoding 'nondefault
+        doom-modeline-highlight-modified-buffer-name nil
         doom-modeline-modal-icon nil
         doom-modeline-mode t))
 #+end_src

@@ -60,6 +60,14 @@
       (should (eq (key-binding (kbd "SPC g g")) '+vc-status))
       (should (eq (key-binding (kbd "SPC c c")) 'claude-code-ide)))))
 
+(ert-deftest ui-mode-line-name-not-coloured ()
+  "A changed buffer's name keeps its colour; files get a modified icon."
+  (with-temp-buffer
+    (insert "x")
+    (should-not (memq 'doom-modeline-buffer-modified
+                      (flatten-tree (get-text-property
+                                     0 'face (doom-modeline--buffer-name)))))))
+
 (ert-deftest ui-bell-flashes-mode-line ()
   "The bell remaps the mode line to the bell face, then restores it."
   (with-temp-buffer
