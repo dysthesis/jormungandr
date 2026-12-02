@@ -39,4 +39,15 @@
     (sleep-for 0.3)
     (should-not (alist-get 'mode-line-active face-remapping-alist))))
 
+(ert-deftest ui-yank-flashes-text ()
+  "An Evil yank highlights the yanked text."
+  (with-temp-buffer
+    (insert "hello world")
+    (evil-local-mode 1)
+    (let ((kill-ring nil))
+      (evil-yank 1 6))
+    (should (equal (list (overlay-start pulse-momentary-overlay)
+                         (overlay-end pulse-momentary-overlay))
+                   '(1 6)))))
+
 ;;; ui-tests.el ends here
