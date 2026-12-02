@@ -64,4 +64,24 @@
                          (overlay-end pulse-momentary-overlay))
                    '(5 9)))))
 
+(ert-deftest ui-search-count ()
+  "A search records the match number and total for this buffer only."
+  (let ((other (generate-new-buffer " other")))
+    (unwind-protect
+        (with-temp-buffer
+          (switch-to-buffer (current-buffer))
+          (insert "a b a b a")
+          (text-mode)
+          (should anzu-mode)
+          (goto-char (point-min))
+          (evil-local-mode 1)
+          (evil-normal-state)
+          (setq evil-ex-search-pattern (evil-ex-make-search-pattern "a")
+                evil-ex-search-direction 'forward)
+          (evil-ex-search-next)
+          (should (equal (list anzu--current-position anzu--total-matched)
+                         '(2 3)))
+          (should-not (buffer-local-value 'anzu--state other)))
+      (kill-buffer other))))
+
 ;;; ui-tests.el ends here
