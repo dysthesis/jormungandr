@@ -3,7 +3,7 @@
 
 * Syntax highlighting
 
-Adapted from [[https://github.com/dysthesis/minimal.nvim][minimal.nvim]]. Branches and loops use a different face from control transfers such as =return=. The =colour-definition= face highlights the type in =impl Foo= as well as the name in =struct Foo=. Only =let= declares; reassignment is a use.
+Adapted from [[https://github.com/dysthesis/minimal.nvim][minimal.nvim]]. Only =let= declares; reassignment is a use.
 
 #+begin_src emacs-lisp
 (use-package +lang :demand t)
@@ -59,15 +59,9 @@ Adapted from [[https://github.com/dysthesis/minimal.nvim][minimal.nvim]]. Branch
 
 * rust-analyzer
 
-Each Rust file in a local Cargo workspace connects to rust-analyzer through Eglot. The project supplies the server, Cargo and the compiler, usually in its devshell. The Emacs package does not include them. If either =rust-analyzer= or =cargo= is not on =PATH=, editing works without a server and a message says so once for each workspace.
-
-Definitions and references use Xref, completion uses =completion-at-point=, and diagnostics use Flymake, so =gd=, =SPC r=, =TAB= and =SPC d= work as before. Without a server, they use the other sources as before.
-
 ** Workspace root
 
-A server must see the whole Cargo workspace. One server then serves every crate in it. The root is the nearest =Cargo.toml= with a =[workspace]= table. If there is none, the root is the crate's own =Cargo.toml=. Only Eglot uses this root. =SPC f= and other project commands still use the version-control root.
-
-The project keeps its version-control backend. Eglot then lists directories to watch with =git ls-files=, which skips =target/=.
+One server must see the whole Cargo workspace. The root applies only to Eglot; other project commands keep the version-control root. Keeping the VC backend lets Eglot list watched directories with =git ls-files=, which skips =target/=.
 
 #+begin_src emacs-lisp
 (defun +rust--workspace-p (dir)
@@ -98,9 +92,7 @@ The project keeps its version-control backend. Eglot then lists directories to w
 
 ** Connection
 
-The mode hook only does cheap checks. The connection waits for idle time, because loading Eglot takes 120 to 200 ms. That load cannot be split into steps, so it waits for an atomic pause.
-
-Each workspace gets one automatic attempt in each session. If the server cannot start, a message says why and the attempt closes the processes that it opened. After you stop a server with =M-x eglot-shutdown=, a new buffer does not start it again. Use =M-x eglot= to start it again. Files in =$CARGO_HOME= and other read-only roots, such as the Rust standard library, do not start a server. Xref often opens these files, and indexing each of them would cost more than the result is worth.
+Files under =$CARGO_HOME= and other read-only roots, which Xref often opens, do not start a server.
 
 #+begin_src emacs-lisp
 (use-package eglot :ensure nil :defer t
@@ -152,7 +144,7 @@ Each workspace gets one automatic attempt in each session. If the server cannot 
 
 ** Documentation at point
 
-rust-analyzer's hover starts with the item's module path, then a blank line, then the signature. ElDoc echoes only the first block, so the echo area shows =ide_model::counter::Counter= instead of =pub fn add(&mut self, amount: u32)=. In Rust buffers, echo the signature block and skip a block that is only a path. The full text, including the path and the documentation, stays in =M-x eldoc-doc-buffer=.
+rust-analyzer's hover starts with the module path, and ElDoc echoes only the first block. Echo the signature block instead.
 
 #+begin_src emacs-lisp
 (use-package eglot :ensure nil :defer t
@@ -205,9 +197,7 @@ CALLBACK and ARGS are as in `eldoc-documentation-functions'."
 
 ** One diagnostic per problem
 
-rust-analyzer reports its own diagnostics while you type, and the =cargo check= results after a save. Both can describe the same problem: after saving =let _bad: u32 = 1.5;=, Flymake listed E0308 from rustc and E0308 from rust-analyzer on the same text. Drop a =cargo check= diagnostic when rust-analyzer already reports the same code on overlapping text. Keep rust-analyzer's, because it follows edits; the compiler's would be stale until the next save. Diagnostics with other codes, and notes such as "expected due to this", stay.
-
-Eglot sends its own diagnostics first, replacing the old ones, and then adds the =cargo check= ones. The filter compares that second report with the diagnostics already in the buffer.
+After a save, =cargo check= can repeat a rust-analyzer diagnostic. Drop the rustc one when rust-analyzer reports the same code on overlapping text, because rust-analyzer's follows edits. Eglot sends its own diagnostics first, then the =cargo check= ones.
 
 #+begin_src emacs-lisp
 (use-package eglot :ensure nil :defer t
@@ -262,11 +252,7 @@ ARGS are passed on."
 
 * Typing
 
-Close generic argument lists and continue comments. Typing =Vec<= gives =Vec<|>=, and typing =>= there steps over the closing bracket instead of adding another. =<= also means "less than", so close it only where a type or generic list is likely: after =::=, after =impl=, after the name in =fn=, =struct=, =enum=, =trait= or =type=, or after a name that looks like a type (a capital letter, then a lower-case letter, or a single capital). Do not close it in strings and comments, or when the statement already has a closing bracket for it.
-
-=RET= at the end of a =//=, =///= or =//!= line comment continues the comment on the new line. An empty comment line does not continue, so a second =RET= ends the comment.
-
-Both run after each inserted character in Rust buffers. They return at once for every character except =<=, =>= and newline.
+=<= also means "less than", so close it only where a generic list is likely, and not when the statement already balances it. An empty comment line does not continue, so a second =RET= ends the comment.
 
 #+begin_src emacs-lisp
 (defvar-local +rust--closing nil
@@ -344,20 +330,7 @@ Run after the global functions, so a new line is already indented."
 
 * Runnables
 
-Run the program or test at point. The commands come from rust-analyzer's `experimental/runnables` request, which lists the runnables of a file: `fn main`, examples, test modules, tests, integration tests and package-wide `cargo test` and `cargo check`. Each has its source range and the exact Cargo arguments, such as `test --package ide-model --lib -- counter::tests::adds_values --exact`. The request takes 1–5 ms, so it runs when a command needs it, not on a timer.
-
-- `SPC x x` runs the innermost runnable around point. Outside any, it runs the nearest one above point, else the package's tests.
-- `SPC x f` picks a runnable of the file.
-- `SPC x l` runs the last command again, from any buffer.
-- `SPC x r` runs only the tests that failed in the last run, with the same Cargo arguments and `--exact`.
-
-The keys work in any buffer. Outside a buffer that rust-analyzer manages, `SPC x x` and `SPC x f` say so and do nothing.
-
-With a prefix argument, each command shows the command line for editing first. Edited commands stay in the minibuffer history, which savehist keeps between sessions.
-
-The command runs in a compilation buffer named after the workspace. Its built-in rules make compiler errors and `panicked at` lines jump to the source with `next-error`. rust-analyzer runs tests in the package directory, but Cargo names files relative to the workspace root, so the buffer searches both. When a test run ends, the echo area shows the totals and the names of failed tests, read from libtest's normal text output. libtest's JSON output would need `RUSTC_BOOTSTRAP=1` on stable Rust.
-
-Eglot sends edits to the server after a short idle delay. The request first sends any pending edits, so the ranges match the buffer. That uses Eglot's internal `eglot--signal-textDocument/didChange`; Eglot has no public function for it.
+Commands come from rust-analyzer's =experimental/runnables= request. It takes 1–5 ms, so run it on demand. Send pending edits first, so the ranges match the buffer; Eglot has no public function for that. libtest's JSON output would need =RUSTC_BOOTSTRAP=1=, so parse the text output.
 
 #+begin_src emacs-lisp
 (use-package eglot :ensure nil :defer t
@@ -585,13 +558,7 @@ With a prefix argument EDIT, edit the command first."
 
 * Debugging
 
-`SPC x d` debugs the runnable at point. It builds the target without running it, then starts the debugger on the built executable with the runnable's arguments: for a test, the test filter and `--exact`. `SPC x b` toggles a breakpoint on the current line.
-
-The debugger is [[https://github.com/svaante/dape][dape]] with `lldb-dap`, which the project's devshell provides with `lldb`. dape shows the stopped line in the source, and windows with the call stack, threads, local variables, watches and a REPL. The Rust formatters that ship with the toolchain (`lib/rustlib/etc/lldb_lookup.py`) give Rust type names and values, such as `ide_model::counter::Counter {value:2}`. When `lldb-dap` is not on `PATH`, `SPC x d` says so.
-
-dape keeps its keys under `C-x C-a`. After one of them, the next key alone repeats a command: `n` steps over, `s` steps in, `o` steps out, `c` continues, `r` restarts and `q` quits. Breakpoints stay between debug sessions, but not between Emacs sessions.
-
-The build runs in the compilation buffer, so compiler errors work as for `SPC x x`. Cargo writes the build messages as JSON to a temporary file, and the debugger starts when the build ends. Loading dape takes about 200 ms, so it loads in a pause in typing after a Rust buffer opens, only when `lldb-dap` is available.
+Build without running, then start [[https://github.com/svaante/dape][dape]] with =lldb-dap= on the executable that Cargo's JSON messages report. Load the toolchain's LLDB formatters for Rust values. Loading dape takes about 200 ms, so preload it in idle time when =lldb-dap= exists.
 
 #+begin_src emacs-lisp
 (use-package dape :defer t

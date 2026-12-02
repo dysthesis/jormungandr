@@ -5,10 +5,6 @@
 ;; Run from the module directory:
 ;;
 ;;   emacs -Q --batch -l tangle.el NAME "PACKAGES"
-;;
-;; PACKAGES comes from emacs-overlay's use-package parser.  Nix uses
-;; the same list for build inputs and the generated Package-Requires.
-;; Lisp blocks go into +NAME.el unless a block sets :tangle explicitly.
 
 ;;; Code:
 

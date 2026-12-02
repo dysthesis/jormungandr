@@ -2,13 +2,7 @@
 
 * Backends
 
-Each buffer gets one way to fold:
-
-- [[https://github.com/emacs-tree-sitter/treesit-fold][treesit-fold]] folds syntax nodes, such as a function body or a list of arguments, in a Tree-sitter buffer whose language it has rules for. A closed fold shows a summary of its doc comment if there is one, else an ellipsis.
-- =outline-minor-mode= folds Markdown sections under their headings. =markdown-ts-mode= turns it on.
-- The built-in hideshow folds balanced blocks in other code, such as Emacs Lisp.
-
-treesit-fold reads the buffer's first parser. In some modes that is an embedded language, such as HEEx in =elixir-ts-mode=, or its rules name nodes that the grammar from nixpkgs does not have, such as in =go-mod-ts-mode=. Then its queries fail on every fold. Compile its rules once for each major mode, and use hideshow if they fail. That takes under 8 ms, once.
+treesit-fold reads the buffer's first parser, which can be an embedded language (HEEx in =elixir-ts-mode=), and its rules can name nodes that the nixpkgs grammar lacks (=go-mod-ts-mode=). Then every fold fails. Validate its rules once per major mode and fall back to hideshow.
 
 #+begin_src emacs-lisp
 (use-package +evil :demand t)
@@ -53,19 +47,7 @@ treesit-fold reads the buffer's first parser. In some modes that is an embedded 
 
 * Keys
 
-[[https://github.com/jamescherti/kirigami.el][Kirigami]] gives every backend, and Org, the same commands. Evil's =z= keys use them. Kirigami also keeps point's column and keeps a closed heading on screen.
-
-| Key   | Action                              |
-|-------+-------------------------------------|
-| =TAB=   | Toggle the fold that starts on this line |
-| =za=    | Toggle the fold at point            |
-| =zo= / =zO= | Open the fold / and the folds in it |
-| =zc=    | Close the fold at point             |
-| =zr= / =zm= | Open / close every fold             |
-
-=TAB= acts only on a fold that starts on point's line, such as a function's header or a Markdown heading, or a closed fold on that line. Elsewhere it jumps forward through Evil's jump list, as before, with its count. =za= also closes the fold around point. Org keeps =TAB= for =org-cycle=. A terminal sends the same key for =TAB= and =C-i=, so both act alike.
-
-Folds open when you edit them or when a search moves into them. =zm= closes about 2,500 folds in a 10,000-line file in 75 ms.
+[[https://github.com/jamescherti/kirigami.el][Kirigami]] gives every backend the same commands. =TAB= toggles only a fold that starts or is closed on point's line; elsewhere it keeps Evil's forward jump.
 
 #+begin_src emacs-lisp
 (use-package kirigami :defer t

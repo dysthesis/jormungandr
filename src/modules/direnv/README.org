@@ -1,14 +1,10 @@
 #+title: Project environments
 
-Each buffer gets the environment of its project's direnv =.envrc=, through [[https://github.com/purcell/envrc][envrc]]. A Nix project's devshell then supplies the language servers, compilers and tools for the buffers in that project, as it does in a shell. Emacs does not include those tools.
-
-Emacs uses the =direnv= found on =PATH=. On Laplace, that is the wrapper that loads nix-direnv, so the same cached devshell serves the shell and Emacs. Run =M-x envrc-allow= once for a new =.envrc=, as you would run =direnv allow=, and =M-x envrc-reload= after the devshell changes.
+Each buffer gets its project's direnv environment, so the devshell supplies language servers and tools.
 
 * Loading environments
 
-envrc normally makes Emacs wait while direnv runs. Even when nix-direnv has a cached devshell, =direnv export= takes about 150 ms, which is more than the 100 ms budget for a command. An uncached devshell can take minutes. Instead, run direnv in the background. The buffer gets the environment when direnv finishes. Other buffers in the same project then reuse the result immediately. Language modules wait for the environment before they look for a server; see =+direnv-pending-p=.
-
-Do not list the changed variables in the echo area. A devshell changes dozens of them. This matches =hide_env_diff= in Laplace's direnv configuration. The mode line shows the state only for a buffer that has a =.envrc=.
+=direnv export= takes about 150 ms even when cached, so run it asynchronously. Language modules wait with =+direnv-pending-p=. A devshell changes dozens of variables, so do not list them.
 
 #+begin_src emacs-lisp
 (defvar envrc--running)

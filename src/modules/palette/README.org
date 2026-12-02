@@ -38,9 +38,10 @@ This module selects colours to mimic my Neovim theme, [[https://github.com/dysth
   "Named colours for `+palette-roles'.  See `colour-resolve'.")
 #+end_src
 
+
 * Roles
 
-See =src/lib/colour.el= for the role definitions. Inline comments name the corresponding =minimal.nvim= highlight groups.
+Comments name the minimal.nvim highlight groups.
 
 #+begin_src emacs-lisp
 ;;;###autoload
@@ -101,9 +102,10 @@ See =src/lib/colour.el= for the role definitions. Inline comments name the corre
       colour-roles +palette-roles)
 #+end_src
 
+
 * First frame
 
-Set =bg= and =fg= during package activation to avoid a white flash before the theme loads. The first frame and the theme use the same role resolver, so a swatch name, literal colour or blend works in both.
+Set =bg= and =fg= at package activation, to avoid a white flash before the theme loads.
 
 #+begin_src emacs-lisp
 ;;;###autoload

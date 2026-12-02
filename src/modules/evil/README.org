@@ -1,12 +1,10 @@
 #+title: Vim editing, split and picker keys
 
-Enable Evil in editing buffers. Keep Emacs undo and redo, and use Evil's Ex search with smart case (an uppercase letter makes a pattern case-sensitive).
+Set the which-key Evil option here, because only this module knows Evil is present.
 
-Evil and which-key check for each other when they load, so the result would depend on load order. Set the which-key option that shows hints after operators such as =d= here, because only this module knows that Evil is present.
+Evil registers its jump list with savehist only if savehist turns on later or has already read a file. Rerun savehist's hook to cover the first session.
 
-Evil saves its jump list with savehist. It registers when savehist turns on, or at once if savehist has already read a history file. If savehist is already on but has no file yet, as in a first session, neither happens. Run savehist's hook again so that Evil registers in every load order.
-
-The cursor already shows the state: a box in Normal, a bar in Insert. Normal and Motion (Normal for read-only buffers such as Help) are the resting states, so their tags say nothing new; show a tag only for the other states.
+The cursor shape already shows Normal and Motion state, so hide their tags.
 
 #+begin_src emacs-lisp
 (use-package evil
@@ -27,7 +25,7 @@ The cursor already shows the state: a box in Normal, a bar in Insert. Normal and
 
 * Splits
 
-In Normal state, =C-h/j/k/l= select the split to the left, below, above or right. =M-h/j/k/l= move an internal split boundary in the same directions, three columns or lines at a time. A count multiplies the step. Prefer the right or bottom edge of the selected window; at the frame edge, move its left or top edge instead.
+=M-h/j/k/l= move the right or bottom edge of the selected window, or the left or top edge at the frame edge.
 
 #+begin_src emacs-lisp
 (defun +evil-resize-split (direction count)
@@ -56,34 +54,9 @@ In Normal state, =C-h/j/k/l= select the split to the left, below, above or right
  "<backtab>" #'evil-jump-backward)
 #+end_src
 
-Use =F1= for Emacs help in Normal state. Evil's =C-w= split commands and the base module's =C-<arrow>= navigation still work. =TAB= keeps Evil's forward jump, and =+fold= lets it toggle a fold too; =S-TAB= jumps back.
-
-These keys act inside Emacs only. Daedalus intercepts the directional keys in tmux and does not recognise Emacs as Neovim. Use =C-w= inside Emacs if tmux takes the keys. This module does not change tmux bindings or switch panes at frame edges.
+These keys act only inside Emacs; Daedalus's tmux bindings do not recognise Emacs as Neovim.
 
 * Leader and pickers
-
-Use =SPC= as the Normal and Visual state leader, as in Poincare.
-Use =C-j= and =C-k= to move down and up in Vertico, not to switch splits. The arrow keys still work in tmux.
-
-| Key   | Action                                                                   |
-|-------+--------------------------------------------------------------------------|
-| =SPC f= | Find a project file (any file outside a project)                         |
-| =SPC /= | Search file contents with ripgrep (=rg= on PATH)                           |
-| =SPC e= | Browse files with Dired                                                  |
-| =SPC b= | Switch buffers                                                           |
-| =SPC d= | Pick a Flymake diagnostic in the buffer                                  |
-| =SPC g= | Show version-control changes                                             |
-| =SPC s= | Pick a symbol in the buffer                                              |
-| =SPC S= | Pick a symbol in the workspace (language server), else in open buffers   |
-| =SPC r= | Find references with the active Xref backend                             |
-| =SPC a= | Pick a language-server code action (quick fix) at point or in the region |
-
-These use Emacs commands, not Neovim plugins. For example, =SPC g= opens
-a diff rather than a hunk picker, and =SPC S= does not query a language
-server for workspace symbols unless the buffer has one. =SPC a= offers the server's fixes and
-refactorings in the completion picker, preferred fix first. Outside an Eglot buffer it reports that there
-is no connection. No pinned-buffer or local-leader
-bindings are installed.
 
 #+begin_src emacs-lisp
 (use-package +complete :demand t)
@@ -130,7 +103,7 @@ Elsewhere, pick from the symbols of open project buffers."
 
 * Escape
 
-After a =/= search, every match stays highlighted until the next search or =:noh=. In Normal state, =ESC= had nothing to cancel, so make it also clear search highlights, as [[https://github.com/doomemacs/core][Doom]]'s escape does. It still ends a pending operator or count.
+Also clear search highlights, as [[https://github.com/doomemacs/core][Doom]] does.
 
 #+begin_src emacs-lisp
 (defun +evil-escape ()
@@ -144,7 +117,7 @@ After a =/= search, every match stays highlighted until the next search or =:noh
 
 * Yes-or-no prompts
 
-=y-or-n-p= reads its answer with =query-replace-map=, where =SPC= means "yes". With short answers, every yes-or-no question takes that map, so a leader key pressed just as a prompt appears confirms it: killing a modified buffer, deleting a file. Make =SPC= insert itself, which the prompt rejects; =y= still answers yes.
+=query-replace-map= makes =SPC= mean "yes", so a leader key pressed as a prompt appears would confirm it.
 
 #+begin_src emacs-lisp
 (+bind y-or-n-p-map "SPC" #'y-or-n-p-insert-other)
@@ -152,22 +125,7 @@ After a =/= search, every match stays highlighted until the next search or =:noh
 
 * Tree-sitter text objects
 
-In a buffer with a Tree-sitter parser, select and move by syntax, as in Poincare's Neovim setup. Each object takes =a= for the whole node or =i= for its body, after an operator or in Visual state: =daf= deletes a function and =vic= selects the body of a class. If point is not inside such a node, the object uses the next one. The queries come from [[https://github.com/meain/evil-textobj-tree-sitter][evil-textobj-tree-sitter]], a port of nvim-treesitter-textobjects; a language without a query, or without a kind of node, reports that there is none.
-
-| Key       | Object      |
-|-----------+-------------|
-| =af= / =if= | Function    |
-| =ac= / =ic= | Class       |
-| =aP= / =iP= | Parameter   |
-| =ai= / =ii= | Conditional |
-| =al= / =il= | Loop        |
-| =a#= / =i#= | Comment     |
-
-=]m= and =[m= move to the start of the next and previous function, =]M= and =[M= to its end. =]P=, =[P=, =]p= and =[p= do the same for parameters. A count repeats the move. They are jumps, so =C-o= returns.
-
-The parameter queries capture a trailing comma as a separate node, so =aP= selects a parameter without its comma, and =]P= skips commas.
-
-One object or move queries the whole buffer: about 30 ms in a 10,000-line Rust file. The package loads at the first use, which adds about 10 ms once.
+Queries come from [[https://github.com/meain/evil-textobj-tree-sitter][evil-textobj-tree-sitter]].
 
 #+begin_src emacs-lisp
 ;; The definition macros below expand to calls into these.
@@ -255,9 +213,7 @@ THING names the node in the documentation."
 
 * Symbol index
 
-=SPC s= builds the symbol list from the whole buffer, at about 4 ms per 1,000 lines, so it takes 80 ms in a 20,000-line file. Consult keeps the list until the next edit. Rebuild it in idle time after each edit in the selected buffer, so =SPC s= usually finds it ready.
-
-The rebuild cannot be split into steps, so a key that arrives during it waits for it to finish. Mark it =:atomic= so that the framework runs it only after a pause of =plus-atomic-idle-delay= seconds, when a key is unlikely, and skips it if input is already waiting.
+=SPC s= builds the symbol list at about 4 ms per 1,000 lines. Rebuild it in idle time after each edit, so it is usually ready.
 
 #+begin_src emacs-lisp
 (defvar consult-imenu--cache)

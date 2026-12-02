@@ -1,19 +1,8 @@
 #+title: Claude Code in Emacs
 
-Run [[https://docs.anthropic.com/en/docs/claude-code][Claude Code]] in an Emacs terminal through [[https://github.com/manzaltu/claude-code-ide.el][claude-code-ide]]. Emacs acts as Claude's IDE, as VS Code or JetBrains would:
-
-- Claude sees the file and the selection of the selected window.
-- Claude proposes each change in Ediff. Edit the proposal, then accept or reject it there.
-- Claude reads Flymake diagnostics.
-- Claude can call Emacs as tools: Xref (so Eglot and the language server), imenu, Tree-sitter and project information. See [[*Tools][Tools]].
-
-The =claude= command comes from =PATH=, as Laplace installs it. Emacs does not include it.
+The =claude= command comes from =PATH=.
 
 * Package
-
-Nix builds claude-code-ide from a pinned commit; it is not in nixpkgs. See =nix/default.nix=.
-
-The package installs two functions on =post-command-hook= when the first session starts, to track the selection and the selected file. Each returns at once for a buffer that does not visit a file in a project with a session. The startup checks do not see them, because no session runs during the checks.
 
 #+begin_src emacs-lisp
 (use-package claude-code-ide :defer t
@@ -26,9 +15,7 @@ The package installs two functions on =post-command-hook= when the first session
 
 * Headroom
 
-Laplace runs the [[https://github.com/headroomlabs-ai/headroom][Headroom]] proxy as a user service on port 8787. It compresses large tool output before it reaches the model. Send each session's API requests through the proxy, and give Claude Headroom's MCP server, which retrieves the full text of compressed output. A server named =headroom= here replaces one of the same name in =~/.claude.json=.
-
-The command-line settings apply only to sessions that Emacs starts, so they do not depend on =~/.claude/settings.json=. If the proxy is not running, Claude reports connection errors; start it with =systemctl --user start headroom=.
+Route sessions through the local [[https://github.com/headroomlabs-ai/headroom][Headroom]] proxy, which compresses large tool output; its MCP server retrieves the full text. Flags keep this independent of =~/.claude/settings.json=.
 
 #+begin_src emacs-lisp
 (defconst +claude-headroom-url "http://127.0.0.1:8787"
@@ -52,7 +39,7 @@ The command-line settings apply only to sessions that Emacs starts, so they do n
 
 * Terminal
 
-Use [[https://github.com/dakra/ghostel][ghostel]], a terminal built on libghostty. claude-code-ide recommends it because it draws Claude's interface with the fewest artefacts. Nix builds its native module, so never offer to download or compile one.
+Nix builds ghostel's native module.
 
 #+begin_src emacs-lisp
 (use-package ghostel :defer t
@@ -61,7 +48,7 @@ Use [[https://github.com/dakra/ghostel][ghostel]], a terminal built on libghostt
 
 ** Evil
 
-A terminal opens in Insert state, so keys go to Claude. =ESC= always returns to Normal state, also while a full-screen program such as Claude runs; Normal state then edits the prompt with Evil operators. =C-c ESC= sends =ESC= to the program instead, which interrupts Claude. This applies to every ghostel terminal.
+=ESC= returns to Normal state even inside a full-screen program, so =C-c ESC= sends =ESC= to the program.
 
 #+begin_src emacs-lisp
 (declare-function ghostel-send-key "ghostel")
@@ -80,7 +67,7 @@ A terminal opens in Insert state, so keys go to Claude. =ESC= always returns to 
 
 ** Ligatures
 
-Code ligates only operators whose shape keeps their meaning; see the =ui= module. A terminal shows prose, paths and code together, so it gets every ligature that the font draws. The list holds each sequence that changes shape in Iosevka Cadmus, as measured with =hb-shape=. The font keeps a ligature as wide as its characters, so columns still line up.
+Unlike code (see =+ui=), a terminal gets every sequence that Iosevka Cadmus ligates, as measured with =hb-shape=.
 
 #+begin_src emacs-lisp
 (defconst +claude--ligatures
@@ -101,18 +88,7 @@ Code ligates only operators whose shape keeps their meaning; see the =ui= module
 
 * Tools
 
-Claude calls Emacs through claude-code-ide's MCP tools server. Register a tool with =+claude-define-tool=, which takes the keys of =claude-code-ide-make-tool=. For example, a language module could add:
-
-#+begin_src emacs-lisp :tangle no
-(use-package +claude :demand t)
-(+claude-define-tool
- :name "rust_runnables"
- :function #'+rust-runnables-text
- :description "List the tests and binaries of a Rust file."
- :args '((:name "file_path" :type string :description "Absolute path of the file")))
-#+end_src
-
-=claude-code-ide-make-tool= adds to the option with =add-to-list=, which the ownership checks reject, and adds a second copy when the same tool is defined again. Keep the tools in a list here instead: a tool replaces any tool of the same name, and the module sets the option with =+set=. Claude reads the list when a session starts. claude-code-ide's own tools register through the same function when the package loads.
+=claude-code-ide-make-tool= uses =add-to-list=, which bypasses =+set= ownership and duplicates a redefined tool. Register tools with =+claude-define-tool= instead.
 
 #+begin_src emacs-lisp
 (defvar claude-code-ide-mcp-server-tools)
@@ -158,20 +134,6 @@ in a temporary binding and register each one."
 #+end_src
 
 * Keys
-
-| Key       | Action                                                        |
-|-----------+---------------------------------------------------------------|
-| =SPC c c= | Start Claude in the project (a second one asks for a name)    |
-| =SPC c r= | Resume an earlier conversation                                |
-| =SPC c n= | Continue the most recent conversation                         |
-| =SPC c t= | Show or hide the project's Claude windows                     |
-| =SPC c b= | Switch to a Claude buffer of the project                      |
-| =SPC c s= | Send a prompt from the minibuffer                             |
-| =SPC c i= | Mention the selection, or the current line, in Claude's prompt |
-| =SPC c q= | Stop a Claude session of the project                          |
-| =SPC c m= | Open the menu of all commands and settings                    |
-
-In a Claude buffer, these keys work in Normal state; in Insert state they go to Claude.
 
 #+begin_src emacs-lisp
 (use-package evil :defer t

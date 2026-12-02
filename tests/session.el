@@ -6,16 +6,10 @@
 ;;
 ;;   emacs -l session.el
 ;;
-;; Type each script in `session-scripts' one key at a time, with idle
-;; time between keys as a person would, and measure each command with
-;; `latency-mode'.  The measurement is the critical path from the key
-;; arriving to the end of the redisplay that shows its result: time the
-;; key waits behind other work, the command, its hooks and redisplay.
-;; Time spent waiting for the next key does not count.
-;;
-;; Exit with status 1 if any command exceeds `latency-budget', or if
-;; any timer runs longer than `session-chunk-budget', because a key
-;; that arrives during a timer waits for it to finish.
+;; Type each script in `session-scripts' with idle time between keys.
+;; Fail if any command exceeds `latency-budget', or any timer exceeds
+;; `session-chunk-budget', because a key that arrives during a timer
+;; waits for it.
 
 ;;; Code:
 

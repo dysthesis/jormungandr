@@ -5,9 +5,7 @@
 
 * Tree-sitter modes
 
-Prefer Tree-sitter modes when their grammars are available. Nix supplies the grammars; Emacs does not download them.
-
-With =treesit-enabled-modes= set to =t=, every Tree-sitter mode built into Emacs replaces its classic mode. A mode without its grammar has no parser, so a file opened in it got no highlighting, and JSON, Java, Ruby and HTML files signalled an error. Ship the grammar of every built-in mode, including the grammars that a mode embeds, such as JSDoc in JavaScript and PHPDoc in PHP. They add about 20 MB to the closure. Language modules still list the grammars they need, so they keep working if this list changes.
+=treesit-enabled-modes= enables every built-in Tree-sitter mode, so ship every grammar they use, including embedded ones such as JSDoc. A mode without its grammar fails to highlight or signals an error. Language modules still list their own grammars.
 
 #+begin_src emacs-lisp
 (use-package treesit :ensure nil :demand t
@@ -18,8 +16,6 @@ With =treesit-enabled-modes= set to =t=, every Tree-sitter mode built into Emacs
 
 * Syntax highlighting
 
-Language modules register queries with =colour-treesit-add=. The hook applies those queries only in buffers with a matching parser.
-
 #+begin_src emacs-lisp
 (require 'colour)
 (add-hook 'after-change-major-mode-hook #'colour-treesit-setup)
@@ -27,9 +23,7 @@ Language modules register queries with =colour-treesit-add=. The hook applies th
 
 * Diagnostics
 
-Show the message of the most severe diagnostic at the end of the line that point is on, with a count of the others. Other lines show only the underline and the fringe mark, so the buffer does not fill with text. This needs Flymake 1.4.5 or later; the built-in 1.4.6 in Emacs 31.1 names the option differently, so declare the ELPA package.
-
-Flymake checks the line on every command. That is one overlay lookup at the end of the line, about 1 µs.
+The built-in Flymake 1.4.6 names this option differently, so use the ELPA package.
 
 #+begin_src emacs-lisp
 (use-package flymake :defer t
@@ -38,7 +32,7 @@ Flymake checks the line on every command. That is one overlay lookup at the end 
 
 * Compilation output
 
-Compilation buffers run commands on a terminal, so Cargo and rustc print ANSI colour codes. Shown raw, the codes hide error locations from the built-in rules: =next-error= found none in =cargo check= output. [[https://github.com/doomemacs/core][Doom]] turns the codes into faces as output arrives. Here, that made the output filter three times slower on long output, and one call took 165 ms: every colour run becomes a text interval that each garbage collection walks. Ask the tools for plain output instead with =NO_COLOR=, which Cargo, rustc and most other tools honour. The compilation faces still mark errors and warnings.
+Raw ANSI codes hide error locations from =next-error=, and converting them to faces made the output filter three times slower. Ask for plain output instead.
 
 #+begin_src emacs-lisp
 (use-package compile :ensure nil :defer t
@@ -47,17 +41,9 @@ Compilation buffers run commands on a terminal, so Cargo and rustc print ANSI co
 
 * Language servers
 
-Eglot connects buffers to language servers. Language modules decide
-when to connect. These settings are the same for every language.
+Semantic tokens would repaint Tree-sitter faces, and on-type formatting blocks on =.=, ~=~ and =(=. Keep the Tree-sitter imenu index, because Eglot's blocks. Servers keep running when their last buffer closes, because a polite shutdown blocks =kill-buffer= for up to 0.6 s.
 
-- Do not block while a server starts. Eglot waits up to three seconds by default.
-- Ignore two server features. Semantic tokens repaint the Tree-sitter faces. On-type formatting sends a blocking request when you type =.=, ~=~ or =(=.
-- Show inlay hints, such as =: Counter= after a binding and =amount:= before an argument. Eglot asks for the visible region in idle time and paints the reply as overlays. In a 10,500-line Rust file with 224 hints on screen, typing took no longer with hints than without.
-- Keep the Tree-sitter symbol index for =SPC s=. Eglot's index sends a blocking request, and the idle index refresh would wait for the server.
-- Let a file outside the project that Xref opens, such as the Rust standard library, use the server that found it. Without this, =gd= in that file found nothing.
-- Keep a server running when its last buffer closes. A polite shutdown blocks =kill-buffer= for 0.3 to 0.6 s. Use =M-x eglot-shutdown= to stop a server. Emacs stops all of them when it exits.
-
-Eglot asks for hints when jit-lock fontifies text. A connection that starts after the file is shown finds the window already fontified, so hints appeared only on lines edited later. When Eglot starts managing a buffer, mark the text in its windows for fontification again. That costs one redisplay of the visible lines.
+Eglot requests hints during fontification, so a window fontified before the connection has none. Refontify it when Eglot starts managing the buffer.
 
 #+begin_src emacs-lisp
 (defvar eglot-inlay-hints-mode)
@@ -102,7 +88,7 @@ Eglot asks for hints when jit-lock fontifies text. A connection that starts afte
   (add-to-list 'eglot-stay-out-of 'imenu))
 #+end_src
 
-Eglot lists references in the order the server sends them, so lines in one file can appear out of order (8, 18, 30, 4 in the comparison). Sort them by file, then by line, then by column.
+Servers send references unordered.
 
 #+begin_src emacs-lisp
 (use-package xref :defer t
@@ -126,11 +112,7 @@ Eglot lists references in the order the server sends them, so lines in one file 
 
 * Connecting in idle time
 
-Language modules other than Rust connect with =+lang-connect-when-idle=. Rust has its own policy for Cargo workspaces.
-
-The connection waits for idle time, because loading Eglot takes 120 to 200 ms and cannot be split into steps. It also waits until direnv has loaded the buffer's project environment, because a devshell usually supplies the server. Then it uses the first server in the list that is on the buffer's =PATH=.
-
-Each project gets one automatic attempt for each list of modes in a session. If no server is on =PATH=, a message says so once. After =M-x eglot-shutdown=, a new buffer does not start the server again; use =M-x eglot=. Files in directories that you cannot write to, such as the Nix store, do not start a server. Xref often opens these files.
+Loading Eglot takes 120 to 200 ms and cannot be split, so connect in idle time, after direnv supplies the devshell. Each project gets one automatic attempt per session. Files in read-only directories, such as the Nix store, do not start a server.
 
 #+begin_src emacs-lisp
 (use-package +direnv :demand t)

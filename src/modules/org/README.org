@@ -54,14 +54,10 @@
 (use-package mixed-pitch :defer t
   :init (+set mixed-pitch-variable-pitch-cursor nil))
 #+end_src
-Keep package defaults out of other modes: body width and extra fixed-pitch
-faces are local to this view. Mixed Pitch must not replace Evil's cursor.
 
 * Loading
 
-The first Org file took 480 ms to open. Of that, 300 ms loaded the link types in =org-modules=: Gnus, Rmail, MH-E, IRC, EWW, BBDB and w3m links load their mail, news and web clients. Keep only =doi:= and =info:= links. Web links do not need a module.
-
-Org itself still loads with the first Org file, in about 165 ms. Do not preload it in idle time: a larger heap makes every later garbage collection slower, about 10 to 14 ms each, in every session, including those that never open Org.
+The default =org-modules= load mail, news and web clients: 300 ms on the first Org file. Do not preload Org: a larger heap slows every later garbage collection.
 
 #+begin_src emacs-lisp
 (use-package org :ensure nil :defer t
@@ -127,7 +123,7 @@ Org itself still loads with the first Org file, in about 165 ms. Do not preload 
 
 * Reading view
 
-Only graphical frames receive font and glyph decoration. Olivetti also provides a centred, soft-wrapped terminal view. Font remaps are local; theme reloads can still change colours.
+Font remaps are buffer-local and restored when the view stops.
 
 #+begin_src emacs-lisp
 (defvar-local +org--reading-state nil
@@ -245,22 +241,7 @@ Disable this mode to restore the previous local display settings."
 
 * Evil
 
-Use Org-aware motions and text objects, list-aware =o/O=, and insertion. Do not enable the =additional= or =shift= key themes: they would replace the split resize keys or Vim's =H/J/K/L=. =C-h/j/k/l= still select splits; =M-h/j/k/l= still resize them.
-
-| Key (Normal / Visual) | Action                                   |
-|-----------------------+------------------------------------------|
-| =TAB= / =S-TAB=           | Cycle entry / whole document             |
-| =RET=                   | Open link or object at point             |
-| =gj/gk=, =gh/gl=          | Next/previous element, up/down structure |
-| =]] / [[=               | Next/previous heading                    |
-| =iR / aR=               | Inner / whole subtree text object        |
-| =ie / ae=               | Inner / whole Org object                 |
-
-Use =j/k= for wrapped screen lines; operators still use real lines. In Insert state, =RET= and =TAB= retain Org insertion and table behaviour. =C-c C-l= edits links; =C-c '= edits source in its own major mode. The reading view remains editable. =C-c v= toggles it in every state. Org's =C-c C-x v= still copies visible text.
-
-TAB intentionally replaces Evil's jump keys *only in Org*. Elsewhere, =S-TAB= still moves back through Evil's jump list, and =TAB= forward unless it toggles a fold (see =+fold=). In Org, =C-o= still jumps back; use =M-x evil-jump-forward= to jump forward. Terminal TAB and =C-i= share an event, so both fold. Normal =g TAB= also folds.
-
-Agenda uses Evil's Motion state: =j/k= move, =RET= opens the entry, =t= changes TODO state, and =q= quits. Split controls remain the same; =gj/gk= select agenda items. Source buffers use =ZZ= to finish and =ZQ= to abort; ordinary Org source-edit keys still work.
+The =additional= and =shift= key themes would replace the split keys and Vim's =H/J/K/L=.
 
 #+begin_src emacs-lisp
 (use-package +evil :demand t)

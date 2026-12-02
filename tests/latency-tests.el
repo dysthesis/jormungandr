@@ -2,16 +2,9 @@
 
 ;;; Commentary:
 
-;; People perceive a response within about 100 ms as instant.  These
-;; tests measure the work Emacs does for common interactions and fail
-;; if any exceeds a budget well below that, leaving room for redisplay
-;; and slower machines.  Each test reports the best of several runs,
-;; which removes noise from the build machine but not regressions.
-;;
-;; Tree-sitter parses about 1,000 lines in 3.5 ms, so the first screen
-;; of a 20,000-line file takes about 70 ms however the configuration
-;; is written.  The file tests use 5,000 lines so that they measure
-;; what modules add, not the parser.
+;; Budgets are well below 100 ms to leave room for redisplay and slower
+;; machines.  Each test reports the best of several runs.  The file tests
+;; use 5,000 lines so that they measure what modules add, not the parser.
 
 ;;; Code:
 

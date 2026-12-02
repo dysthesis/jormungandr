@@ -7,11 +7,8 @@
 ;;
 ;;   emacs -l rust-session.el -l session.el
 ;;
-;; Each script waits for a real server result, types keys under the
-;; same latency budgets as session.el, then checks what the server gave
-;; Flymake, Xref and completion.  The cold connection, including
-;; loading Eglot, is the deferred step `connect-rust-analyzer'.  At the
-;; end, stop the servers and fail if a process is still alive.
+;; The cold connection, including loading Eglot, is the deferred step
+;; `connect-rust-analyzer'.  At the end, fail if a server process is alive.
 
 ;;; Code:
 

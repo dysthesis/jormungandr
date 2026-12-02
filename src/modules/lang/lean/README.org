@@ -2,10 +2,6 @@
 
 * Mode
 
-Use [[https://codeberg.org/mekeor/nael][Nael]] for =.lean= files. The project or its devshell supplies Lean and Lake.
-
-Nael makes a directory with =lakefile.lean= or =lakefile.toml= a project root when it loads. =+base= already lists those markers, so project roots do not change when Nael loads.
-
 #+begin_src emacs-lisp
 (use-package +lang :demand t)
 (use-package nael :defer t)
@@ -13,17 +9,13 @@ Nael makes a directory with =lakefile.lean= or =lakefile.toml= a project root wh
 
 * Unicode input
 
-Type =\a= then a space or punctuation for =α=, and =\to= for =→=, with the abbreviations that the Lean extension for VS Code uses. =M-x nael-abbrev-help= shows how to type the character at point. Completion also offers the abbreviations after a backslash.
-
 #+begin_src emacs-lisp
 (add-hook 'nael-mode-hook #'abbrev-mode)
 #+end_src
 
 * Language server
 
-Connect each file in a Lake package to =lake serve=. Diagnostics use Flymake, and the tactic state and expected type at point show in =M-x eldoc-doc-buffer=.
-
-The server builds the imports of each file it opens. Do not start it for files that Xref opens in dependencies under =.lake/= or in the toolchains under =~/.elan/=, or for a file outside a Lake package. Use =M-x eglot= for those.
+The server builds each opened file's imports, so skip dependencies, toolchains and files outside a Lake package.
 
 #+begin_src emacs-lisp
 (defun +lean-skip-p (root)
