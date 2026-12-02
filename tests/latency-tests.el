@@ -95,7 +95,7 @@
       (goto-char (/ (point-max) 2))
       (beginning-of-line)
       (latency--should
-       (latency--best (lambda () (+fold-toggle-or-jump 1) (+fold-toggle-or-jump 1))))
+       (latency--best (lambda () (kirigami-toggle-fold) (kirigami-toggle-fold))))
       ;; zm closes every fold at once; zr opens them.
       (latency--should
        (latency--best (lambda () (kirigami-close-folds) (kirigami-open-folds)) 3))

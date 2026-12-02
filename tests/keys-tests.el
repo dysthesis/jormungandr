@@ -15,7 +15,8 @@
     (should (eq (key-binding (kbd "SPC f")) #'+evil-find-file))
     (should (eq (key-binding (kbd "SPC /")) #'consult-ripgrep))
     (should (eq (key-binding (kbd "<f1> k")) #'describe-key))
-    (should (eq (key-binding (kbd "<tab>")) #'+fold-toggle-or-jump))
+    (should (eq (key-binding (kbd "<tab>")) #'kirigami-toggle-fold))
+    (should (eq (key-binding (kbd "C-i")) #'evil-jump-forward))
     (should (eq (key-binding (kbd "<backtab>")) #'evil-jump-backward))
     (should (eq (key-binding (kbd "SPC a")) #'eglot-code-actions))
     (should (eq (key-binding (kbd "SPC S")) #'+evil-find-symbol))
@@ -167,8 +168,9 @@
     (should-not (bound-and-true-p treesit-fold-mode))
     (should hs-minor-mode)))
 
-(ert-deftest keys-tab-toggles-fold-or-jumps ()
-  "TAB folds the block that starts on the line, else jumps forward."
+(ert-deftest keys-tab-toggles-fold ()
+  "TAB folds the block on the line, else the block that holds point.
+C-i still jumps forward."
   (keys-tests--rust "fn a() {\n    1\n}\n\nfn b() {\n    2\n}\n"
     (execute-kbd-macro (kbd "<tab>"))
     (should (keys-tests--folded-p))
@@ -178,14 +180,19 @@
     (should (keys-tests--folded-p))
     (execute-kbd-macro "zr")
     (should-not (keys-tests--folded-p))
-    ;; A blank line starts no fold: TAB goes to the newer jump.
-    (forward-line 3)
-    (should (looking-at "$"))
-    (let ((blank (point)))
+    ;; Inside the body of b, TAB folds b.
+    (search-forward "2")
+    (let ((body (point)))
+      (execute-kbd-macro (kbd "<tab>"))
+      (should (invisible-p body))
+      (execute-kbd-macro (kbd "<tab>"))
+      (should-not (invisible-p body)))
+    (goto-char (point-min))
+    (let ((start (point)))
       (execute-kbd-macro "G")
       (execute-kbd-macro (kbd "C-o"))
-      (should (= (point) blank))
-      (execute-kbd-macro (kbd "<tab>"))
+      (should (= (point) start))
+      (execute-kbd-macro (kbd "C-i"))
       (should (= (point) (point-max))))))
 
 (ert-deftest keys-tab-folds-elisp-and-markdown ()
