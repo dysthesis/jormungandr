@@ -15,6 +15,9 @@
 (require 'wid-edit)
 ;; Defines Custom types such as `hook'.
 (require 'cus-edit)
+;; Modules bind keys in these when they load.
+(require 'grep)
+(require 'xref)
 
 (defun check--module-p (symbol)
   "Return non-nil if SYMBOL uses the module prefix."
@@ -183,7 +186,11 @@ ownership checks.  Hooks are exempt because modes add to them."
     (+vc-magit-normal-map check--magit-normal)
     (+vc-magit-visual-map check--magit-visual)
     (+vc-majutsu-normal-map check--majutsu-normal)
-    (+vc-majutsu-visual-map check--majutsu-visual))
+    (+vc-majutsu-visual-map check--majutsu-visual)
+    (+evil-grep-normal-map check--grep-normal)
+    (+evil-grep-edit-normal-map check--grep-edit-normal)
+    (+evil-xref-normal-map check--xref-normal)
+    (+evil-xref-edit-normal-map check--xref-edit-normal))
   "Where to look up a key bound in a keymap, as (KEYMAP ENTER).
 ENTER is a function that makes KEYMAP active in a text buffer, or
 `minibuffer' for maps active during completion.  A global key is
@@ -247,6 +254,24 @@ Evil's state maps reach it through the `a' prefix, which they all share."
   "Enter a Majutsu buffer's Visual state for binding checks."
   (majutsu-mode)
   (evil-visual-state))
+(defun check--grep-normal ()
+  "Enter a Grep buffer's Normal state for binding checks."
+  (grep-mode)
+  (evil-normal-state))
+(defun check--grep-edit-normal ()
+  "Edit a Grep buffer in Normal state for binding checks."
+  (grep-mode)
+  (grep-change-to-grep-edit-mode)
+  (evil-normal-state))
+(defun check--xref-normal ()
+  "Enter an Xref buffer's Normal state for binding checks."
+  (xref--xref-buffer-mode)
+  (evil-normal-state))
+(defun check--xref-edit-normal ()
+  "Edit an Xref buffer in Normal state for binding checks."
+  (xref--xref-buffer-mode)
+  (xref-change-to-xref-edit-mode)
+  (evil-normal-state))
 (defun check--lookup (key enter)
   "Return the effective binding of KEY after calling ENTER.
 Start in a fresh `text-mode' buffer.  For `minibuffer', use

@@ -39,12 +39,36 @@ A nested prompt shows its depth, such as =[2]=, so it is clear that the outer pr
 
 * Vertico
 
+Space separates the parts of a query. A character at the start or end of a part changes how that part matches, as in [[https://www.chiply.dev/post-vompeccc-showcase][VOMPECCC]]:
+
+| Affix | Match                                  | Example       |
+|-------+----------------------------------------+---------------|
+| =@=     | the annotation, such as a docstring    | =window @frame= |
+| =~=     | flex: the letters in order             | =~fndfl=        |
+| =`=     | initialism: the first letters of words | =`swb=          |
+| =!=     | not the literal text                   | =!test=         |
+| ~=~     | the literal text                       | ~=a.b~          |
+| =^=     | the literal text at the start          | =^consult=      |
+| =%=     | the text, ignoring diacritics          | =%cafe=         |
+
+Orderless's default for initialism is =,=, but in Consult's search commands a comma ends the search pattern; see [[*Search][Search]].
+
 #+begin_src emacs-lisp
 (use-package orderless :defer t
   :init
   (+set completion-styles '(orderless basic)
-        completion-category-overrides '((file (styles basic partial-completion)))))
+        completion-category-overrides '((file (styles basic partial-completion)))
+        orderless-affix-dispatch-alist
+        '((?@ . orderless-annotation)
+          (?~ . orderless-flex)
+          (?\` . orderless-initialism)
+          (?! . orderless-not)
+          (?= . orderless-literal)
+          (?^ . orderless-literal-prefix)
+          (?% . char-fold-to-regexp))))
 #+end_src
+
+=C-'= labels the candidates; type a label to select one. =C-"= then acts on it; see [[*Embark][Embark]]. =SPC '= in Normal state reopens the last session with its input and selection; savehist keeps the history between sessions.
 
 #+begin_src emacs-lisp
 (use-package vertico :demand t
@@ -52,8 +76,11 @@ A nested prompt shows its depth, such as =[2]=, so it is clear that the outer pr
   (+set vertico-mode t
         vertico-cycle t
         vertico-count-format (cons (propertize "%-6s " 'face 'shadow) "%s/%s"))
+  (add-hook 'minibuffer-setup-hook #'vertico-repeat-save)
   :config
-  (+bind vertico-map "M-DEL" #'vertico-directory-delete-word))
+  (+bind vertico-map
+    "M-DEL" #'vertico-directory-delete-word
+    "C-'" #'vertico-quick-jump))
 #+end_src
 
 Show =+ui='s buffer marks instead of Marginalia's =---= flags, so a clean buffer has none.
@@ -87,6 +114,27 @@ Icons only for files and buffers, where they differ from row to row. Turn the mo
         nerd-icons-completion-mode t)
   :config
   (advice-add 'nerd-icons-completion-get-icon :filter-return #'+ui-icons-dim))
+#+end_src
+
+* Sorting
+
+[[https://github.com/radian-software/prescient.el][Prescient]] sorts candidates by how recently and how often you chose them. Orderless still decides which candidates match. A command or capf that sorts its own candidates, such as =consult-buffer= or a language server, keeps its order. Usage statistics persist between sessions.
+
+The modes set the sort functions when they start. Set them here too, so that this module owns them. Set the options before the modes, because each mode reads them when it starts.
+
+#+begin_src emacs-lisp
+(use-package prescient :defer t
+  :init (+set prescient-persist-mode t))
+(use-package vertico-prescient :defer t
+  :init
+  (+set vertico-prescient-enable-filtering nil
+        vertico-sort-function #'prescient-completion-sort)
+  (+set vertico-prescient-mode t))
+(use-package corfu-prescient :defer t
+  :init
+  (+set corfu-prescient-enable-filtering nil
+        corfu-sort-function #'prescient-completion-sort)
+  (+set corfu-prescient-mode t))
 #+end_src
 
 * In-buffer completion
@@ -123,31 +171,91 @@ The popup marks each candidate with an icon of its kind, such as function, field
   :init (+set corfu-margin-formatters '(nerd-icons-corfu-formatter)))
 #+end_src
 
+[[https://github.com/minad/cape][Cape]] adds two sources after the major mode's own. They apply when the mode's sources do not apply at point or, for sources that allow it, such as Eglot's, have no match.
+
+- File names, when the text before point contains =/= and names an existing directory.
+- Words from buffers in the same major mode, only in code. In comments and strings the popup would interrupt prose. The cost grows with the number of matching words: across three Emacs Lisp files of 29,000 lines, one lookup took 5 to 61 ms.
+
+#+begin_src emacs-lisp
+(defun +complete-dabbrev-in-code ()
+  "Complete words from buffers in the same mode, outside strings and comments."
+  (cape-wrap-inside-code #'cape-dabbrev))
+
+(use-package cape :defer t
+  :init
+  (add-hook 'completion-at-point-functions #'cape-file 10)
+  (add-hook 'completion-at-point-functions #'+complete-dabbrev-in-code 20))
+#+end_src
+
 * Embark
 
 Loading Embark takes 20 to 60 ms, mostly in =ffap=, which runs the C compiler when one is on =PATH=. Preload both in idle time.
 
+In a prompt:
+
+- =C-.= acts on the selected candidate. Its menu also has =B= (=embark-become=), which runs another command with the same input, and =SPC= (=embark-select=), which marks candidates.
+- =C->= runs one action on every marked candidate, or on every candidate that matches if none is marked.
+- =C-"= selects a candidate with a quick key and acts on it.
+- =C-c C-o= exports the candidates to a buffer of their type: files to Dired, buffers to Ibuffer, ripgrep matches to Grep, references to Xref.
+
+In Normal state, =C-.= stays Evil's =evil-repeat-pop=.
+
 #+begin_src emacs-lisp
+(defun +complete-quick-act ()
+  "Select a candidate with a quick key, then act on it with Embark."
+  (interactive)
+  (when (vertico-quick-jump)
+    (embark-act)))
+
 (use-package embark :defer t
   :init
   (+bind global-map "C-." #'embark-act)
-  (+bind vertico-map "C-c C-o" #'embark-export)
+  (+bind vertico-map
+    "C-c C-o" #'embark-export
+    "C->" #'embark-act-all
+    "C-\"" #'+complete-quick-act)
   (+defer load-ffap :atomic (require 'ffap))
   (+defer load-embark :atomic (require 'embark)))
-(use-package consult :defer t
-  :init
-  (+bind global-map
-    "C-x b" #'consult-buffer
-    "M-y" #'consult-yank-pop
-    "M-s l" #'consult-line
-    "M-s r" #'consult-ripgrep))
 (use-package embark-consult :after (embark consult) :demand t)
 #+end_src
 
-* References
+To change every match of a search, export it with =C-c C-o=, press =i= in Normal state, and edit. Each edit changes the file's buffer at once; =ZZ= ends editing, and =C-x s= saves the files. Emacs 31 can edit Grep and Xref buffers itself, so wgrep is not needed. The Evil keys are in =+evil=.
+
+* Search
+
+Searches use [[https://github.com/BurntSushi/ripgrep][ripgrep]] and [[https://github.com/sharkdp/fd][fd]], not =grep= and =find=. The Nix wrapper appends both to =PATH=, so a version on =PATH= takes precedence.
+
+In =consult-ripgrep= and =consult-fd=, the text before the first comma goes to the program, and Orderless filters the results with the rest. For example, =error,handler !test= finds lines with =error=, then keeps the results that contain =handler= but not =test=. A search pattern cannot contain a comma.
+
+In =consult-buffer=, =b SPC=, =f SPC=, =m SPC= or =p SPC= at the start of the input shows only buffers, recent files, bookmarks or project items. =DEL= on the empty input shows all again. =<= followed by the same letter also narrows, and =< <= widens.
 
 #+begin_src emacs-lisp
-(use-package xref :defer t
-  :init (+set xref-show-xrefs-function #'consult-xref))
+(use-package consult :defer t
+  :init
+  (+set consult-async-split-style 'comma
+        consult-narrow-key "<")
+  (+bind global-map
+    "C-x b" #'consult-buffer
+    "M-y" #'consult-yank-pop
+    "M-s d" #'consult-fd
+    "M-s l" #'consult-line
+    "M-s L" #'consult-line-multi
+    "M-s r" #'consult-ripgrep
+    "C-c i" #'consult-info
+    "C-c m" #'consult-man
+    "<remap> <Info-search>" #'consult-info))
+#+end_src
+
+=consult-line-multi= searches the buffers of the current project, or every buffer with a prefix argument. =consult-info= searches the Info manuals, and =consult-man= the man pages.
+
+* References
+
+References open in the picker with preview, not in an =*xref*= window. Without a language server, =xref-find-references=, =project-find-regexp= and =dired-do-find-regexp= search with ripgrep.
+
+#+begin_src emacs-lisp
+(use-package xref :ensure nil :defer t
+  :init
+  (+set xref-show-xrefs-function #'consult-xref
+        xref-search-program 'ripgrep))
 (use-package consult :defer t :commands consult-xref)
 #+end_src

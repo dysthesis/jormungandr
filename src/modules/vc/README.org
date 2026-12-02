@@ -175,7 +175,7 @@ A Majutsu buffer's directory is the workspace root."
 
 * Evil
 
-evil-collection supplies the Magit keys. Call its Magit setup alone: =evil-collection-init= would need =evil-want-keybinding= off, which removes Evil's own Dired, Info and Ibuffer keys. Majutsu supplies its own Evil keys.
+evil-collection supplies the Magit keys. =+evil= leaves Magit out of =evil-collection-init=, so call its Magit setup here, after Forge. Majutsu supplies its own Evil keys.
 
 evil-collection makes Magit's keymaps override Evil's state maps, so Magit's =SPC= scroll commands hid the leader. Bind =SPC= there to the Normal-state leader, in every state; evil-collection moves Magit's command to =S-SPC=.
 

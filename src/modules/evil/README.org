@@ -6,11 +6,15 @@ Evil registers its jump list with savehist only if savehist turns on later or ha
 
 The cursor shape already shows Normal and Motion state, so hide their tags.
 
+[[https://github.com/emacs-evil/evil-collection][evil-collection]] supplies Evil keys for other modes, so turn off Evil's own before Evil loads. evil-collection covers the same modes, such as Dired, Info and Ibuffer.
+
 #+begin_src emacs-lisp
   (use-package evil
     :demand t
     :functions (evil-jump-forward evil-jump-backward
-                evil-force-normal-state evil-ex-nohighlight evil-get-marker)
+                evil-force-normal-state evil-ex-nohighlight evil-get-marker
+                evil-get-auxiliary-keymap)
+    :init (+set evil-want-keybinding nil)
     :config
     (+set which-key-allow-evil-operators t)
     (with-eval-after-load 'savehist
@@ -21,11 +25,22 @@ The cursor shape already shows Normal and Motion state, so hide their tags.
           evil-mode t)
     (setq evil-normal-state-tag ""        ; variables, not options
           evil-motion-state-tag ""))
+#+end_src
 
+evil-collection must not take the split keys from any mode; see [[*Splits][Splits]]. Its unimpaired keys stay off: =[p= and =]p= would paste, not move between parameters; see [[*Tree-sitter text objects][Tree-sitter text objects]]. =+vc= sets up Magit itself, after Forge loads, so leave Magit out here.
+
+#+begin_src emacs-lisp
   (use-package evil-collection
     :after evil
     :ensure t
+    :init
+    (+set evil-collection-want-unimpaired-p nil
+          evil-collection-key-blacklist
+          '("C-h" "C-j" "C-k" "C-l" "M-h" "M-j" "M-k" "M-l"))
     :config
+    (+set evil-collection-mode-list
+          (seq-remove (lambda (mode) (eq (car (ensure-list mode)) 'magit))
+                      evil-collection-mode-list))
     (evil-collection-init))
 #+end_src
 
@@ -64,6 +79,8 @@ These keys act only inside Emacs; Daedalus's tmux bindings do not recognise Emac
 
 * Leader and pickers
 
+=SPC f= lists the files that version control knows. =SPC F= searches file paths with fd from the project root, or from the current directory outside a project. =SPC '= reopens the last picker.
+
 #+begin_src emacs-lisp
 (use-package +complete :demand t)
 (use-package consult :defer t)
@@ -90,7 +107,9 @@ Elsewhere, pick from the symbols of open project buffers."
 
 (+bind (evil-normal-state-map evil-visual-state-map)
  "SPC f" #'+evil-find-file
+ "SPC F" #'consult-fd
  "SPC /" #'consult-ripgrep
+ "SPC '" #'vertico-repeat
  "SPC e" #'dired
  "SPC b" #'consult-buffer
  "SPC d" #'consult-flymake
@@ -114,6 +133,43 @@ KEY is bound in Normal and Visual state, such as \"SPC g\"."
   (+bind vertico-map
     "C-j" #'vertico-next
     "C-k" #'vertico-previous))
+#+end_src
+
+* Editing search results
+
+A search exported with =C-c C-o= becomes a Grep or Xref buffer; see =+complete=. =i= makes its matches editable. Each edit changes the file's buffer at once, and =ZZ= ends editing.
+
+evil-collection gives Xref buffers no edit key, and Evil's =e= hides Xref's own. It binds the Grep keys only when it sets up Grep, so bind both here and they work alike. Its read-only Xref keys remap the insert commands, so they do not hide =i=.
+
+#+begin_src emacs-lisp
+(defvar grep-mode-map)
+(defvar grep-edit-mode-map)
+(defvar xref--xref-buffer-mode-map)
+(defvar xref-edit-mode-map)
+(declare-function grep-change-to-grep-edit-mode "grep")
+(declare-function grep-edit-save-changes "grep")
+(declare-function xref-change-to-xref-edit-mode "xref")
+(declare-function xref-edit-save-changes "xref")
+(defvar +evil-grep-normal-map nil
+  "Evil's Normal-state keymap for `grep-mode-map'.")
+(defvar +evil-grep-edit-normal-map nil
+  "Evil's Normal-state keymap for `grep-edit-mode-map'.")
+(defvar +evil-xref-normal-map nil
+  "Evil's Normal-state keymap for `xref--xref-buffer-mode-map'.")
+(defvar +evil-xref-edit-normal-map nil
+  "Evil's Normal-state keymap for `xref-edit-mode-map'.")
+
+(with-eval-after-load 'grep
+  (setq +evil-grep-normal-map (evil-get-auxiliary-keymap grep-mode-map 'normal t)
+        +evil-grep-edit-normal-map (evil-get-auxiliary-keymap grep-edit-mode-map 'normal t))
+  (+bind +evil-grep-normal-map "i" #'grep-change-to-grep-edit-mode)
+  (+bind +evil-grep-edit-normal-map "Z Z" #'grep-edit-save-changes))
+
+(with-eval-after-load 'xref
+  (setq +evil-xref-normal-map (evil-get-auxiliary-keymap xref--xref-buffer-mode-map 'normal t)
+        +evil-xref-edit-normal-map (evil-get-auxiliary-keymap xref-edit-mode-map 'normal t))
+  (+bind +evil-xref-normal-map "i" #'xref-change-to-xref-edit-mode)
+  (+bind +evil-xref-edit-normal-map "Z Z" #'xref-edit-save-changes))
 #+end_src
 
 * Escape

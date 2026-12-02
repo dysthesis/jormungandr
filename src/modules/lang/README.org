@@ -91,7 +91,7 @@ Eglot requests hints during fontification, so a window fontified before the conn
 Servers send references unordered.
 
 #+begin_src emacs-lisp
-(use-package xref :defer t
+(use-package xref :ensure nil :defer t
   :functions (xref-item-location xref-location-group xref-location-line
               xref-file-location-column))
 
