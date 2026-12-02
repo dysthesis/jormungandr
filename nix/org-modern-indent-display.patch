@@ -1,13 +1,68 @@
 diff --git a/org-modern-indent.el b/org-modern-indent.el
 --- a/org-modern-indent.el
 +++ b/org-modern-indent.el
-@@ -172 +172,4 @@
+@@ -149,6 +149,24 @@
+ 	     (setq finished t))))))))
+ 
+ ;;;; Drawing block brackets
++(defun omi/-org-indent (prefix)
++  "Return the `org-indent' width that line PREFIX was made for.
++A graphic prefix need not have one character for each column."
++  (or (and prefix (get-text-property 0 'omi/org-indent prefix))
++      (length prefix)))
++
++(defun omi/-add-guides (beg end display line-prefix)
++  "Show the real indentation from BEG to END as DISPLAY.
++Emacs ignores display properties inside a display string.  If
++DISPLAY has one, show LINE-PREFIX before the line instead, and give
++the indentation no width."
++  (add-text-properties
++   beg end
++   (if (get-text-property 0 'display display)
++       `( omi/display (space :width (0)) line-prefix ,line-prefix
++	  rear-nonsticky t)
++     `( omi/display ,display rear-nonsticky t))))
++
+ (defun omi/-draw-block (beg end beg0 end0 org-indent real-indent)
+   "Insert brackets for block between BEG and END.
+ BEG0 and END0 represents the block's full range, corresponding to the
+@@ -163,17 +181,21 @@
+ 		  (and (> real-indent 0) (omi/-prefix real-indent 0)))
+ 		 (beg-bol (omi/-lbp beg))
+ 		 (body-start (max (omi/-lbp beg0 2) beg-bol)))
++      (dolist (prefix (list beg-prefix guide-prefix end-prefix))
++	(when prefix
++	  (put-text-property 0 (length prefix) 'omi/org-indent org-indent
++			     prefix)))
+       (cl-macrolet ((add-prefixes (pbeg pend line-prefix wrap-prefix)
+ 		      `(add-text-properties ,pbeg ,pend
+ 			`(,@(and (= real-indent 0) `(line-prefix ,,line-prefix))
+ 			  wrap-prefix ,,wrap-prefix)))
+-		    (add-guides (pbeg pend display-str)
+-		      `(add-text-properties ,pbeg ,pend
 -			`( omi/display ,,display-str rear-nonsticky t))))
-+			`( omi/display ,(or (get-text-property 0 'display
-+							       ,display-str)
-+					       ,display-str)
-+			   rear-nonsticky t))))
-@@ -195,2 +198,6 @@
++		    (add-guides (pbeg pend display-str line-prefix)
++		      `(omi/-add-guides ,pbeg ,pend ,display-str ,line-prefix)))
+ 	(when (> body-start beg)  ;; BEGIN
+ 	  (add-prefixes beg-bol body-start beg-prefix guide-prefix)
+ 	  (when (> real-indent 0)
+-	    (add-guides beg-bol (+ beg-bol real-indent) beg-display)))
++	    (add-guides beg-bol (+ beg-bol real-indent) beg-display
++			beg-prefix)))
+ 	(when (> end body-start)  ;; GUIDE BODY
+ 	  (let* ((end-bol (omi/-lbp end))
+ 		 (end0-bol (omi/-lbp end0))
+@@ -186,21 +208,26 @@
+ 		(let ((ci (current-indentation)))
+ 		  (if (>= ci real-indent)
+ 		      (add-guides (point) (+ (point) real-indent)
+-				  guide-display)
++				  guide-display guide-prefix)
+ 		    (when (and (= ci 0) (eq (char-after) ?\n)) ;fully blank
+ 		      ;; Note: we must not cache and reuse strings for
+ 		      ;; blank line display, as emacs consolidates
+ 		      ;; stretches of chars with identical display
+ 		      ;; property (even multiple newlines).
 -		      (add-guides (point) (1+ (point))
 -				  (concat guide-display "\n")))))
 +		      (if (get-text-property 0 'display guide-display)
@@ -15,4 +70,26 @@ diff --git a/org-modern-indent.el b/org-modern-indent.el
 +			  (put-text-property (point) (1+ (point))
 +					     'line-prefix guide-prefix)
 +			(add-guides (point) (1+ (point))
-+				    (concat guide-display "\n"))))))
++				    (concat guide-display "\n") nil)))))
+ 		(forward-line)))
+ 	    (when (= end-bol end0-bol) ;; END
+ 	      (if (= real-indent 0)
+ 		  (add-prefixes end-bol after-end end-prefix end-prefix)
+ 		(goto-char end-bol)
+ 		(when (>= (current-indentation) real-indent)
+-		  (add-guides end-bol (+ end-bol real-indent) end-display))))))))))
++		  (add-guides end-bol (+ end-bol real-indent) end-display
++			      end-prefix))))))))))
+ 
+ ;;;; org-indent interfacing
+ (defvar-local omi/-level-change-end nil)
+@@ -329,7 +356,8 @@
+ 			  (when full-block
+ 			    (with-silent-modifications
+ 			      (remove-text-properties bl-beg bl-end '(omi/display nil))))
+-			  (omi/-draw-block bl-beg bl-end beg0 end0 (length pf) ci))))))
++			  (omi/-draw-block bl-beg bl-end beg0 end0 (omi/-org-indent pf)
++					   ci))))))
+ 
+ ;;;; Mode/setup
+ (defun omi/init (&optional buf)

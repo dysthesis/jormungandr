@@ -92,8 +92,6 @@
 (use-package org-modern-indent :defer t
   :functions (org-modern-indent-init)
   :defines (org-modern-indent-mode org-modern-indent--init))
-(use-package svg :ensure nil :defer t
-  :functions (svg-create svg-rectangle svg-image))
 (use-package olivetti :defer t
   :functions (olivetti-set-buffer-windows))
 #+end_src
@@ -110,44 +108,52 @@ The default =org-modules= load mail, news and web clients: 300 ms on the first O
 * Font and guide geometry
 
 #+begin_src emacs-lisp
-(defvar-local +org--guide-images nil
-  "Cached block guide images for this buffer.")
+(defvar-local +org--guide-cache nil
+  "Cached block guide prefixes for this buffer.")
+
+(defun +org--guide-space (width face)
+  "Return a space WIDTH pixels wide drawn in FACE."
+  (if (> width 0)
+      (propertize " " 'display `(space :width (,width)) 'face face)
+    ""))
+
+(defun +org--guide-rule (columns extra-indent)
+  "Return a prefix COLUMNS wide with a rule in its last column.
+The last EXTRA-INDENT columns get the block background.  Emacs fills
+line spacing with the background of each glyph, but not with images,
+so draw the rule as a background and not as an image."
+  (let* ((window (or (get-buffer-window (current-buffer) t)
+                     (selected-window)))
+         (cell (window-font-width window 'org-indent))
+         (width (* columns cell))
+         (rule (floor (* (- columns 0.5) cell)))
+         (block (min rule (* (- columns extra-indent) cell)))
+         (background (and (> extra-indent 0)
+                          `(:background ,(face-background 'org-block nil t)))))
+    (concat (+org--guide-space block nil)
+            (+org--guide-space (- rule block) background)
+            (+org--guide-space
+             1 `(:background ,(face-foreground
+                               'org-modern-indent-bracket-line nil t)))
+            (+org--guide-space (- width rule 1) background))))
 
 (defun +org--guide-prefixes (function indent extra-indent)
   "Draw FUNCTION's prefixes for INDENT and EXTRA-INDENT as straight rules."
-  (if (not (and (bound-and-true-p +org-reading-mode) (display-graphic-p)
-                (image-type-available-p 'svg)))
+  (if (not (and (bound-and-true-p +org-reading-mode) (display-graphic-p)))
       (funcall function indent extra-indent)
-    (unless +org--guide-images
-      (setq +org--guide-images (make-hash-table :test #'equal)))
+    (unless +org--guide-cache
+      (setq +org--guide-cache (make-hash-table :test #'equal)))
     (let ((key (cons indent extra-indent)))
-      (or (gethash key +org--guide-images)
+      (or (gethash key +org--guide-cache)
           (when-let* ((prefixes (funcall function indent extra-indent)))
-            (require 'svg)
-            (let* ((window (or (get-buffer-window (current-buffer) t)
-                               (selected-window)))
-                   (cell (window-font-width window 'org-indent))
-                   (height (window-font-height window 'default))
-                   (columns (length (car prefixes)))
-                   (svg (svg-create (* columns cell) height)))
-              (when (> extra-indent 0)
-                (svg-rectangle svg (* (- columns extra-indent) cell)
-                               0 (* extra-indent cell) height
-                               :fill (face-background 'org-block nil t)))
-              (svg-rectangle svg (floor (* (- columns 0.5) cell)) 0 1 height
-                             :fill (face-foreground
-                                    'org-modern-indent-bracket-line nil t))
-              (let ((image (svg-image svg :ascent 'center :scale 1.0)))
-                (puthash key
-                         (mapcar (lambda (prefix)
-                                   (propertize (copy-sequence prefix)
-                                               'display image))
-                                 prefixes)
-                         +org--guide-images))))))))
+            (let ((rule (+org--guide-rule (length (car prefixes))
+                                          extra-indent)))
+              (puthash key (make-list (length prefixes) rule)
+                       +org--guide-cache)))))))
 
 (defun +org--refresh-guides ()
   "Refresh initialized block guides after a display change."
-  (setq +org--guide-images nil)
+  (setq +org--guide-cache nil)
   (when (eq (bound-and-true-p org-modern-indent--init) t)
     (org-modern-indent-init)))
 
@@ -253,7 +259,7 @@ Disable this mode to restore the previous local display settings."
         (if local (set (make-local-variable variable) value)
           (kill-local-variable variable)))
       (setq +org--reading-state nil
-            +org--guide-images nil)
+            +org--guide-cache nil)
       (remove-hook 'text-scale-mode-hook #'+org--refresh-guides t)
       (+org--refresh-guides)
       (remove-hook 'change-major-mode-hook #'+org--reading-stop t)

@@ -59,6 +59,13 @@ Prose with *emphasis*, =code=, and [[*Details][a link]].
        (goto-char (point-min))
        ,@body)))
 
+(defun org-test--rule-p (prefix)
+  "Return non-nil if PREFIX draws a block guide rule."
+  (let ((face `(:background ,(face-foreground
+                              'org-modern-indent-bracket-line nil t))))
+    (seq-some (lambda (i) (equal (get-text-property i 'face prefix) face))
+              (number-sequence 0 (1- (length prefix))))))
+
 (ert-deftest org-reading-defaults ()
   (org-test--with-buffer
     (should +org-reading-mode)
@@ -233,7 +240,7 @@ Prose with *emphasis*, =code=, and [[*Details][a link]].
                    "IosevkaCadmusEmacs Nerd Font"))
     (should (face-attribute 'org-link :underline nil t))
     (search-forward "(message")
-    (should (string-match-p "│" (get-text-property (point) 'line-prefix)))
+    (should (org-test--rule-p (get-text-property (point) 'line-prefix)))
     (should-not (get-text-property (point) 'org-modern--table))
     (let ((cursor cursor-type))
       (evil-insert-state)
@@ -323,30 +330,50 @@ Prose with *emphasis*, =code=, and [[*Details][a link]].
       (text-scale-set scale)
       (font-lock-ensure)
       (redisplay t)
-      (let* ((prefixes (org-modern-indent--prefix 4 2))
-             (prefix (car prefixes))
-             (image (get-text-property 0 'display prefix))
-             (size (image-size image t)))
-        (should (eq (car image) 'image))
-        (should (= (car size) (* (length prefix)
-                                 (window-font-width nil 'org-indent))))
-        (should (= (cdr size) (window-font-height nil 'default)))
-        ;; The image is reused, not rebuilt for every block line.
-        (should (eq image (get-text-property
-                           0 'display (car (org-modern-indent--prefix 4 2))))))
+      ;; A redraw reads the indentation back from the drawn prefix, so
+      ;; draw twice.  Block text stays in its real column.
+      (org-modern-indent-init)
+      (redisplay t)
+      (cl-flet ((column (text)
+                  (goto-char (point-min))
+                  (search-forward text)
+                  (/ (float (car (posn-x-y (posn-at-point (match-beginning 0)))))
+                     (window-font-width nil 'org-indent))))
+        ;; Both blocks are under a second-level heading.
+        (should (= (column "(message") 4))
+        (should (= (column "fixed width") 6)))
+      (let* ((prefix (car (org-modern-indent--prefix 4 2)))
+             (cell (window-font-width nil 'org-indent))
+             (rule (face-foreground 'org-modern-indent-bracket-line nil t))
+             (x 0) rules)
+        ;; Glyph backgrounds fill the line spacing; images leave gaps.
+        (dotimes (i (length prefix))
+          (pcase-let ((`(space :width (,width))
+                       (get-text-property i 'display prefix)))
+            (when (equal (get-text-property i 'face prefix)
+                         `(:background ,rule))
+              (push (cons x width) rules))
+            (setq x (+ x width))))
+        ;; Four Org indentation columns and two real ones.
+        (should (= x (* 6 cell)))
+        (should (equal rules (list (cons (floor (* 5.5 cell)) 1))))
+        ;; The prefix is reused, not rebuilt for every block line.
+        (should (eq prefix (car (org-modern-indent--prefix 4 2)))))
       (goto-char (point-min))
       (search-forward "fixed width")
       (beginning-of-line)
-      (let ((image (get-text-property (point) 'org-modern-indent-display)))
-        ;; Real indentation uses the graphic directly, not a nested string
-        ;; whose display properties Emacs would ignore.
-        (should (eq (car image) 'image)))
+      ;; Emacs ignores display properties in a display string, so the
+      ;; rule is the line prefix and the real indentation has no width.
+      (should (equal (get-text-property (point) 'org-modern-indent-display)
+                     '(space :width (0))))
+      (let ((prefix (get-text-property (point) 'line-prefix)))
+        (should (eq (car (get-text-property 0 'display prefix)) 'space)))
       (forward-line)
       (should (eolp))
       (should-not (get-text-property (point) 'org-modern-indent-display))
       (should (eq (car (get-text-property
                         0 'display (get-text-property (point) 'line-prefix)))
-                  'image)))))
+                  'space)))))
 
 (ert-deftest org-ui-heading-symbol-sizes ()
   (skip-unless (display-graphic-p))
@@ -409,7 +436,7 @@ Prose with *emphasis*, =code=, and [[*Details][a link]].
             (org-promote-subtree)
             (font-lock-ensure)
             (search-forward "(message")
-            (should (string-match-p
-                     "│" (get-text-property (point) 'line-prefix)))))))))
+            (should (org-test--rule-p
+                     (get-text-property (point) 'line-prefix)))))))))
 
 ;;; org-tests.el ends here

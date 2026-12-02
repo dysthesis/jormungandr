@@ -55,8 +55,9 @@ Resize in pixels to fill a tiling compositor's tile.
 #+begin_src emacs-lisp
 (use-package emacs :ensure nil
   :init
-  ;; Emacs adds this fraction of the font height between lines.
-  (+set line-spacing 0.3
+  ;; Emacs adds these fractions of the font height above and below each
+  ;; line.  Equal parts centre the text vertically.  Emacs 31 or later.
+  (+set line-spacing '(0.1 . 0.1)
         inhibit-startup-screen t
         initial-major-mode 'fundamental-mode
         use-short-answers t
