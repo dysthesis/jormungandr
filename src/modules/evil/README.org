@@ -7,20 +7,26 @@ Evil registers its jump list with savehist only if savehist turns on later or ha
 The cursor shape already shows Normal and Motion state, so hide their tags.
 
 #+begin_src emacs-lisp
-(use-package evil
-  :demand t
-  :functions (evil-jump-forward evil-jump-backward
-              evil-force-normal-state evil-ex-nohighlight evil-get-marker)
-  :config
-  (+set which-key-allow-evil-operators t)
-  (with-eval-after-load 'savehist
-    (when savehist-mode
-      (run-hooks 'savehist-mode-hook)))
-  (+set evil-undo-system 'undo-redo
-        evil-search-module 'evil-search
-        evil-mode t)
-  (setq evil-normal-state-tag ""        ; variables, not options
-        evil-motion-state-tag ""))
+  (use-package evil
+    :demand t
+    :functions (evil-jump-forward evil-jump-backward
+                evil-force-normal-state evil-ex-nohighlight evil-get-marker)
+    :config
+    (+set which-key-allow-evil-operators t)
+    (with-eval-after-load 'savehist
+      (when savehist-mode
+        (run-hooks 'savehist-mode-hook)))
+    (+set evil-undo-system 'undo-redo
+          evil-search-module 'evil-search
+          evil-mode t)
+    (setq evil-normal-state-tag ""        ; variables, not options
+          evil-motion-state-tag ""))
+
+  (use-package evil-collection
+    :after evil
+    :ensure t
+    :config
+    (evil-collection-init))
 #+end_src
 
 * Splits
