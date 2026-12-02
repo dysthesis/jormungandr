@@ -126,6 +126,23 @@ Yanked text flashes, as with Doom's operator hints and Neovim's =vim.hl.on_yank=
 (advice-add 'evil-yank :after #'+evil--pulse-yank)
 #+end_src
 
+* Search count
+
+The mode line shows the match number and the total, such as =3/17=, as Neovim does. doom-modeline draws it. Anzu keeps one search state for all buffers, so every window showed it; make the state buffer-local, as Doom does.
+
+#+begin_src emacs-lisp
+(use-package anzu :defer t
+  :init
+  (+set anzu-cons-mode-line-p nil
+        global-anzu-mode t)
+  :config
+  (mapc #'make-variable-buffer-local
+        '(anzu--state anzu--total-matched anzu--current-position
+          anzu--overflow-p anzu--cached-count anzu--cached-positions
+          anzu--last-command anzu--last-isearch-string)))
+(use-package evil-anzu :after evil :demand t)
+#+end_src
+
 * Yes-or-no prompts
 
 =query-replace-map= makes =SPC= mean "yes", so a leader key pressed as a prompt appears would confirm it.

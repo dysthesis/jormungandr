@@ -371,12 +371,13 @@ read files.")
 
 (defvar check-indirect-needs
   '((+complete embark-consult)
-    (+vc vc-jj) (+vc git-modes))
+    (+vc vc-jj) (+vc git-modes) (+evil evil-anzu))
   "Dependencies a module needs only for their side effects, as
 \(MODULE PACKAGE).  No symbol in the module names them:
 `embark-consult' integrates Embark with Consult when both load;
 `vc-jj' registers a VC backend from its autoloads; `git-modes'
-registers file modes from its autoloads.")
+registers file modes from its autoloads; `evil-anzu' advises Evil's
+search commands when it loads.")
 
 (defun check--symbols (file)
   "Return a hash table of every symbol read from FILE."
