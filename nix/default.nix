@@ -45,8 +45,19 @@
           done
         '';
     });
+    # Its etc directory put 17 directories of shell scripts and terminfo
+    # on load-path.  Ghostel reads them by file name, so hide them.
+    ghostel = prev.ghostel.overrideAttrs (old: {
+      postInstall =
+        (old.postInstall or "")
+        + ''
+          for dir in $out/share/emacs/site-lisp/elpa/*/etc; do
+            touch $dir/.nosearch
+          done
+        '';
+    });
     # Not in nixpkgs.
-    claude-code-ide = final.melpaBuild {
+    claude-code-ide =final.melpaBuild {
       pname = "claude-code-ide";
       version = "0.3.0";
       src = fetchFromGitHub {
