@@ -76,8 +76,6 @@ Prose with *emphasis*, =code=, and [[*Details][a link]].
                    org-test--sample))
     (should-not (text-property-any (point-min) (point-max) 'invisible 'outline))
     (should (eq (not (bound-and-true-p org-modern-mode))
-                (not (display-graphic-p))))
-    (should (eq (not (bound-and-true-p mixed-pitch-mode))
                 (not (display-graphic-p))))))
 
 (ert-deftest org-reading-toggle-is-local-and-idempotent ()
@@ -96,7 +94,6 @@ Prose with *emphasis*, =code=, and [[*Details][a link]].
         (should-not +org--reading-state)
         (should-not +org--reading-faces)
         (should-not olivetti-mode)
-        (should-not (bound-and-true-p mixed-pitch-mode))
         (should-not (bound-and-true-p org-modern-mode))
         (should-not (bound-and-true-p org-modern-indent-mode))
         (should (equal face-remapping-alist remaps))
@@ -135,7 +132,6 @@ Prose with *emphasis*, =code=, and [[*Details][a link]].
     (should-not (bound-and-true-p +org-reading-mode))
     (should-not olivetti-mode)
     (should-not (assq 'org-level-1 face-remapping-alist))
-    (should-not (bound-and-true-p mixed-pitch-mode))
     (should-not (bound-and-true-p org-modern-indent-mode))))
 
 (ert-deftest org-reading-rejects-other-major-modes ()
@@ -217,24 +213,19 @@ Prose with *emphasis*, =code=, and [[*Details][a link]].
   (skip-unless (buffer-live-p org-test--early-buffer))
   (unwind-protect
       (with-current-buffer org-test--early-buffer
-        (should mixed-pitch-mode)
-        (should (cl-some
-                 (lambda (spec)
-                   (and (listp spec)
-                        (equal (plist-get spec :family)
-                               "Atkinson Hyperlegible Next")))
-                 (cdr (assq 'default face-remapping-alist)))))
+        (should org-modern-mode)
+        (should-not (cl-some
+                     (lambda (spec)
+                       (and (listp spec) (plist-get spec :family)))
+                     (cdr (assq 'default face-remapping-alist)))))
     (kill-buffer org-test--early-buffer)))
 
 (ert-deftest org-ui-fonts-and-brackets ()
   (skip-unless (display-graphic-p))
   (org-test--with-buffer
-    (should mixed-pitch-mode)
     (should org-modern-mode)
     (should org-modern-indent-mode)
-    (should (assq 'org-table face-remapping-alist))
-    (should (assq 'org-block face-remapping-alist))
-    (should (assq 'org-indent face-remapping-alist))
+    (should-not (assq 'org-block face-remapping-alist))
     (should (assq 'org-level-1 face-remapping-alist))
     (should (equal (face-attribute 'variable-pitch :family)
                    "Atkinson Hyperlegible Next"))
@@ -249,31 +240,6 @@ Prose with *emphasis*, =code=, and [[*Details][a link]].
       (should-not (equal cursor cursor-type))
       (evil-normal-state)
       (should (equal cursor cursor-type)))))
-
-(defun org-test--x-height (position)
-  "Return the rendered x-height at POSITION."
-  (aref (aref (font-get-glyphs (font-at position) 0 1 "x") 0) 7))
-
-(ert-deftest org-ui-font-proportions-and-weight ()
-  (skip-unless (display-graphic-p))
-  (org-test--with-buffer
-    (dolist (scale '(0 2 -1))
-      (text-scale-set scale)
-      (font-lock-ensure)
-      (goto-char (point-min))
-      (search-forward "Prose")
-      (let* ((prose (- (point) 5))
-             (font (font-at prose))
-             (height (org-test--x-height prose)))
-        (ert-info ((format "scale=%S font=%S variable=%S remaps=%S"
-                           scale font (face-attribute 'variable-pitch :weight)
-                           (assq 'default face-remapping-alist)))
-          (should (memq (font-get font :weight) '(normal regular))))
-        (search-forward "=code=")
-        ;; Compare ink height, not nominal point size.
-        (should (<= (abs (- height (org-test--x-height (- (point) 4)))) 1))
-        (search-forward "(message")
-        (should (<= (abs (- height (org-test--x-height (1- (point))))) 1))))))
 
 (ert-deftest org-ui-code-syntax-has-one-size ()
   "Syntax colouring must not shrink selected tokens inside a block."
@@ -295,6 +261,54 @@ Prose with *emphasis*, =code=, and [[*Details][a link]].
               (should (equal (font-get font :size) size))
               (should (equal (font-get font :family)
                              (intern "IosevkaCadmusEmacs Nerd Font"))))))))))
+
+(ert-deftest org-ui-one-font-size ()
+  "Title, headings, prose, code and tables use one font at one size."
+  (skip-unless (display-graphic-p))
+  (org-test--with-buffer
+    (dolist (scale '(0 2 -1))
+      (text-scale-set scale)
+      (font-lock-ensure)
+      (goto-char (point-min))
+      (search-forward "Prose")
+      (let ((reference (font-at (- (point) 5))))
+        (search-forward "(message")
+        ;; Prose has the same weight as code, not a lighter text weight.
+        (should (equal (font-get reference :weight)
+                       (font-get (font-at (1- (point))) :weight)))
+        (dolist (text '("quiet document" "Reading" "Details" "emphasis"
+                        "code" "Alpha" "Hello" "fixed width"))
+          (goto-char (point-min))
+          (search-forward text)
+          (let ((font (font-at (- (point) (length text)))))
+            (ert-info ((format "scale=%S text=%S font=%S" scale text font))
+              (should (equal (font-get font :size)
+                             (font-get reference :size)))
+              (should (equal (font-get font :family)
+                             (intern "IosevkaCadmusEmacs Nerd Font"))))))))))
+
+(ert-deftest org-ui-syntax-icons ()
+  "Keywords, blocks, bullets, priorities and drawers show as icons."
+  (skip-unless (display-graphic-p))
+  (org-test--with-buffer
+    (goto-char (point-max))
+    (insert "* [#A] Urgent\n:PROPERTIES:\n:ID: x\n:END:\n+ plus item\n")
+    (font-lock-ensure)
+    (cl-flet ((at (text property)
+                (goto-char (point-min))
+                (search-forward text)
+                (get-text-property (match-beginning 0) property)))
+      (should (equal (at "#+title" 'display) "𝙏"))
+      (should (equal (at "#+begin_src" 'display) "»"))
+      (should (equal (at "#+end_src" 'display) "«"))
+      (should (equal (at "[#A]" 'display) "⚑"))
+      (should (equal (at "+ plus" 'display) "➤"))
+      (should (equal (at "- [ ]" 'display) "–"))
+      (should (at ":PROPERTIES:" 'composition))
+      (should (at ":END:" 'composition)))
+    (+org-reading-mode -1)
+    (should-not prettify-symbols-mode)
+    (should-not (local-variable-p 'prettify-symbols-alist))))
 
 (ert-deftest org-ui-guide-geometry ()
   (skip-unless (display-graphic-p))
@@ -375,8 +389,7 @@ Prose with *emphasis*, =code=, and [[*Details][a link]].
       (unwind-protect
           (with-current-buffer other
             (text-mode)
-            (should-not (assq 'org-level-1 face-remapping-alist))
-            (should-not (bound-and-true-p mixed-pitch-mode)))
+            (should-not (assq 'org-level-1 face-remapping-alist)))
         (kill-buffer other)))))
 
 (ert-deftest org-ui-multiple-buffers-retain-indent-advice ()
