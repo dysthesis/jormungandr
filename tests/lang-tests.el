@@ -379,6 +379,22 @@ A failed yamllint is a failure, not a clean file."
     (should (= count 20000))
     (should (< (- (float-time) start) 1.0))))
 
+(defun lang-tests--overlay-backend (report &rest _)
+  "Report one diagnostic on the first character to REPORT."
+  (funcall report (list (flymake-make-diagnostic (current-buffer) 1 2 :warning "old"))))
+
+(ert-deftest lang-check-mode-change-clears-diagnostics ()
+  "A new major mode, as on a revert, leaves no diagnostic overlays behind."
+  (with-temp-buffer
+    (insert "text\n")
+    (prog-mode)
+    (setq-local flymake-diagnostic-functions '(lang-tests--overlay-backend))
+    (flymake-mode 1)
+    (flymake-start)
+    (should (flymake--really-all-overlays))
+    (prog-mode)
+    (should-not (flymake--really-all-overlays))))
+
 ;;;; Formatting
 
 (defun lang-tests--wait (condition)
