@@ -403,11 +403,15 @@ A failed yamllint is a failure, not a clean file."
       (kill-buffer))))
 
 (ert-deftest lang-format-leaves-lisp-alone ()
-  "Lisp indentation depends on loaded macros, so Lisp has no formatter."
+  "Formatters that are Emacs functions depend on the session, so no mode uses them."
   (require 'apheleia)
+  (dolist (mode '(emacs-lisp-mode lisp-mode bibtex-mode))
+    (with-temp-buffer
+      (funcall mode)
+      (should-not (apheleia--get-formatters))))
   (with-temp-buffer
-    (emacs-lisp-mode)
-    (should-not (apheleia--get-formatters))))
+    (python-ts-mode)
+    (should (apheleia--get-formatters))))
 
 (ert-deftest lang-format-keeps-project-indent ()
   "Prettier gets no indent width from Emacs, so the project's settings apply."
