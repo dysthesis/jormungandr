@@ -384,6 +384,12 @@ A failed yamllint is a failure, not a clean file."
     (should (= count 20000))
     (should (< (- (float-time) start) 1.0))))
 
+(ert-deftest lang-html-has-no-tidy-checker ()
+  "HTML buffers do not run tidy, which rejects valid modern HTML."
+  (with-temp-buffer
+    (mhtml-ts-mode)
+    (should-not (memq #'mhtml-ts-mode-flymake-mhtml flymake-diagnostic-functions))))
+
 (defun lang-tests--overlay-backend (report &rest _)
   "Report one diagnostic on the first character to REPORT."
   (funcall report (list (flymake-make-diagnostic (current-buffer) 1 2 :warning "old"))))
