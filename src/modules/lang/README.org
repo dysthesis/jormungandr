@@ -236,19 +236,24 @@ Apheleia gives a formatter a copy of the buffer. Ask the server for the edits th
   "Apply the LSP text EDITS to this buffer.
 Find every position in one pass from the start, then edit from the
 end, where an edit does not move the text that the others name.
-Edits at one place keep their order."
+Insertions at one place keep their order and come before a
+replacement that starts there.  Positions only grow, so once one is
+past the end of the buffer, so are the rest."
   (let ((line 0) regions)
     (cl-flet ((move (position)
-                (forward-line (- (plist-get position :line) line))
-                (setq line (plist-get position :line))
                 (unless (eobp)
-                  (funcall eglot-move-to-linepos-function (plist-get position :character)))
-                (point)))
+                  (forward-line (- (plist-get position :line) line))
+                  (setq line (plist-get position :line))
+                  (unless (eobp)
+                    (funcall eglot-move-to-linepos-function (plist-get position :character))))
+                (point))
+              (key (position) (list (plist-get position :line) (plist-get position :character))))
       (goto-char (point-min))
       (dolist (edit (sort (append edits nil)
                           :key (lambda (edit)
-                                 (let ((start (plist-get (plist-get edit :range) :start)))
-                                   (list (plist-get start :line) (plist-get start :character))))))
+                                 (let ((range (plist-get edit :range)))
+                                   (list (key (plist-get range :start))
+                                         (key (plist-get range :end)))))))
         (let* ((range (plist-get edit :range))
                (beg (move (plist-get range :start))))
           (push (list beg (move (plist-get range :end)) (plist-get edit :newText))

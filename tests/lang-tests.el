@@ -432,6 +432,23 @@ REPLY is :success-fn, :error-fn or :timeout-fn; the stub passes it
                    '("😀x = 1\nabc\n" nil)))
     (should-not messages)))
 
+(ert-deftest lang-format-with-server-edge-positions ()
+  "A position past the last line is the end, and an insertion precedes a
+replacement at the same place."
+  (lang-tests--server-formatting :success-fn
+    (setq answer
+          (vector '(:range (:start (:line 2 :character 0) :end (:line 2 :character 0))
+                   :newText "\n")))
+    (should (equal (car (lang-tests--format-with-server "key: a\nother: b"))
+                   "key: a\nother: b\n"))
+    (setq answer
+          (vector '(:range (:start (:line 0 :character 0) :end (:line 0 :character 3))
+                   :newText "XYZ")
+                  '(:range (:start (:line 0 :character 0) :end (:line 0 :character 0))
+                   :newText "<")))
+    (should (equal (car (lang-tests--format-with-server "abcdef\n"))
+                   "<XYZdef\n"))))
+
 (ert-deftest lang-format-with-server-many-edits ()
   "An edit on each of 10,000 lines applies in far less than a second."
   (lang-tests--server-formatting :success-fn
