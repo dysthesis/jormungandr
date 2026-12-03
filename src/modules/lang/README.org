@@ -222,7 +222,7 @@ Keep a formatter already chosen for the buffer, as by .dir-locals.el."
 (add-hook 'eglot-managed-mode-hook #'+lang--prefer-server-formatter)
 #+end_src
 
-Apheleia gives a formatter a copy of the buffer. Ask the server for the edits that format the buffer, without waiting, and apply them to the copy.
+Apheleia gives a formatter a copy of the buffer. Ask the server for the edits that format the buffer, without waiting, and apply them to the copy. The edits fit the buffer only, so the server must come first in a chain of formatters.
 
 #+begin_src emacs-lisp
 (use-package eglot :ensure nil :defer t
@@ -253,6 +253,9 @@ Apheleia's `eglot' formatter."
         (with-current-buffer buffer
           (let ((server (or (eglot-current-server) (error "No language server")))
                 (move eglot-move-to-linepos-function))
+            (unless (let ((case-fold-search nil))
+                      (zerop (compare-buffer-substrings nil nil nil scratch nil nil)))
+              (error "Another formatter ran first"))
             (eglot--signal-textDocument/didChange)
             (jsonrpc-async-request
              server :textDocument/formatting
