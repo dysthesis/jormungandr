@@ -45,6 +45,37 @@ Flymake checks each file you can edit whose major mode has a checker, such as Py
 (add-hook 'after-change-major-mode-hook #'+lang-check-when-idle)
 #+end_src
 
+Emacs's YAML checker reports once for each problem, each time with all the problems so far, so a large file with many problems blocks Emacs for minutes. It never reports a file with no problems, so fixed problems stay shown. Report once, when yamllint exits.
+
+#+begin_src emacs-lisp
+(declare-function yaml-ts-mode-flymake "yaml-ts-mode")
+(defvar yaml-ts-mode--flymake-process)
+
+(defun +lang--yaml-flymake (report-fn &rest args)
+  "Run `yaml-ts-mode-flymake' and call REPORT-FN once, when yamllint exits.
+ARGS are passed on."
+  (let ((source (current-buffer)) diagnostics)
+    (apply #'yaml-ts-mode-flymake
+           (lambda (found &rest _) (setq diagnostics found))
+           args)
+    (add-function :after (process-sentinel yaml-ts-mode--flymake-process)
+                  (lambda (process _event)
+                    ;; A newer check replaces the process; its result is obsolete.
+                    (when (and (eq (process-status process) 'exit)
+                               (buffer-live-p source)
+                               (eq process (buffer-local-value
+                                            'yaml-ts-mode--flymake-process source)))
+                      (funcall report-fn diagnostics))))))
+
+(defun +lang--use-yaml-flymake ()
+  "Replace Emacs's YAML checker in this buffer."
+  (when (memq #'yaml-ts-mode-flymake flymake-diagnostic-functions)
+    (remove-hook 'flymake-diagnostic-functions #'yaml-ts-mode-flymake t)
+    (add-hook 'flymake-diagnostic-functions #'+lang--yaml-flymake nil t)))
+
+(add-hook 'yaml-ts-mode-hook #'+lang--use-yaml-flymake)
+#+end_src
+
 * Compilation output
 
 Raw ANSI codes hide error locations from =next-error=, and converting them to faces made the output filter three times slower. Ask for plain output instead.
