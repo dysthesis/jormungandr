@@ -38,7 +38,11 @@ Adapted from [[https://github.com/dysthesis/minimal.nvim][minimal.nvim]].
 
 * Formatting
 
-nil and nixd format with the formatter they were built with, such as nixfmt, not the one the project uses, such as alejandra. So Nix files keep Apheleia's formatter for the mode, nixfmt. To choose another, set =apheleia-formatter= in =.dir-locals.el=, for example to =alejandra=.
+nil and nixd format with the command in their own settings, nixfmt by default, not with the formatter the project uses, such as alejandra. So Nix files keep Apheleia's formatter for the mode, nixfmt. To choose another for Nix files only, set it in =.dir-locals.el= under the mode:
+
+#+begin_src emacs-lisp :tangle no
+((nix-ts-mode . ((apheleia-formatter . alejandra))))
+#+end_src
 
 #+begin_src emacs-lisp
 (defun +nix--keep-mode-formatter ()
