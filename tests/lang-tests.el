@@ -422,6 +422,19 @@ REPLY is :success-fn, :error-fn or :timeout-fn; the stub passes it
                    '("😀x = 1\nabc\n" nil)))
     (should-not messages)))
 
+(ert-deftest lang-format-with-server-runs-first ()
+  "Server edits fit the buffer, so the server refuses text another formatter changed."
+  (lang-tests--server-formatting :success-fn
+    (let ((buffer (generate-new-buffer " lang-format"))
+          (scratch (generate-new-buffer " lang-format-scratch"))
+          result)
+      (with-current-buffer buffer (insert "x\n"))
+      (with-current-buffer scratch (insert "X\n"))
+      (+lang-format-with-server :buffer buffer :scratch scratch
+                                :callback (lambda (&optional err) (setq result err)))
+      (should (equal result '(error . "Another formatter ran first")))
+      (mapc #'kill-buffer (list buffer scratch)))))
+
 (ert-deftest lang-format-with-server-reports-failure ()
   "A failed or unanswered request is a message and an error for Apheleia."
   (lang-tests--server-formatting :error-fn
