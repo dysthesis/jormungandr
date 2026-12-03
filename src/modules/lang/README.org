@@ -258,6 +258,15 @@ Lisp indentation depends on which macros the session has loaded, so it is not a 
         (seq-remove (lambda (entry) (eq (cdr entry) 'lisp-indent))
                     apheleia-mode-alist)))
 
+;; An error in `after-save-hook', such as an unknown formatter named in
+;; .dir-locals.el, would stop `save-some-buffers' and the commands that
+;; save first, so report it instead.
+(defun +lang--format-without-errors (format)
+  "Call FORMAT, Apheleia's after-save function, reporting any error."
+  (with-demoted-errors "Not formatted: %S"
+    (funcall format)))
+(advice-add 'apheleia-format-after-save :around #'+lang--format-without-errors)
+
 (defvar-local +lang-server-formats t
   "Non-nil means a language server that can format formats this buffer.
 A language module sets it to nil where servers format unlike the project.")
