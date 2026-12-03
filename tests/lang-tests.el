@@ -290,15 +290,23 @@ as loading Magit for a file in a Git repository, does not run."
 (ert-deftest lang-check-editable-files-with-a-checker ()
   "Flymake starts in idle time only in an editable file whose mode has a checker."
   (lang-tests--connecting nil
-    (let ((lisp (lang-tests--visit "a.el"))
-          (text (lang-tests--visit "a.txt"))
-          (store (find-file-noselect (locate-library "plus.el"))))
-      (should (= 1 (length queued)))
+    (let* ((lisp (lang-tests--visit "a.el"))
+           (gone (lang-tests--visit "b.el"))
+           (text (lang-tests--visit "a.txt"))
+           (store (find-file-noselect (locate-library "plus.el")))
+           (locked (let ((file (expand-file-name "c.el" (make-temp-file "lang-tests" t))))
+                     (with-temp-file file)
+                     (set-file-modes file #o444)
+                     (find-file-noselect file))))
+      (should (= 2 (length queued)))
+      ;; As Magit's view of an old revision does after its mode hooks.
+      (with-current-buffer gone (setq buffer-file-name nil))
       (lang-tests--run queued)
       (should (buffer-local-value 'flymake-mode lisp))
-      (should-not (buffer-local-value 'flymake-mode text))
-      (should-not (buffer-local-value 'flymake-mode store))
-      (mapc #'kill-buffer (list lisp text store)))))
+      (dolist (buffer (list gone text store locked))
+        (should-not (buffer-local-value 'flymake-mode buffer)))
+      (with-current-buffer gone (set-buffer-modified-p nil))
+      (mapc #'kill-buffer (list lisp gone text store locked)))))
 
 ;;;; Formatting
 
