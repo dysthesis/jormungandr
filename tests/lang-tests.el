@@ -350,7 +350,13 @@ A failed yamllint is a failure, not a clean file."
                           "stdin:2:3: [warning] two (y)\n"))
                  '(((1 :error "one (x)") (2 :warning "two (y)") (3 :error "three (z)")))))
   (should (equal (lang-tests--yaml-report "" 0) '(nil)))
-  (should (equal (lang-tests--yaml-report "invalid config" 255) '(panic))))
+  (dolist (status '(1 255))
+    (should (equal (lang-tests--yaml-report "invalid config" status)
+                   '(((1 :error "yamllint failed: invalid config"))))))
+  ;; A problem past the last character still covers one.
+  (let ((report (car (lang-tests--yaml-report "stdin:2:1: [error] syntax error (syntax)\n"
+                                               1 "a: [1, 2\n"))))
+    (should (equal (mapcar #'car report) '(1)))))
 
 (ert-deftest lang-yaml-checker-many-problems ()
   "A problem on each of 20,000 lines is read in well under a second."
