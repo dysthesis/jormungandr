@@ -505,6 +505,22 @@ replacement at the same place."
       (should (eq (face "if") 'colour-control-structure))
       (should (eq (face "assert") 'colour-control-transfer)))))
 
+(ert-deftest lang-nix-server-does-not-format ()
+  "Nix keeps the mode's formatter after a server connects; .dir-locals.el may choose."
+  (require 'eglot)
+  (let ((dir (make-temp-file "lang-nix" t)))
+    (with-current-buffer (find-file-noselect (expand-file-name "a.nix" dir))
+      (cl-letf (((symbol-function 'eglot-managed-p) #'always)
+                ((symbol-function 'eglot-server-capable) #'always))
+        (+lang--prefer-server-formatter))
+      (should (eq apheleia-formatter 'nixfmt))
+      (kill-buffer))
+    (with-temp-file (expand-file-name ".dir-locals.el" dir)
+      (insert "((nix-ts-mode . ((apheleia-formatter . alejandra))))\n"))
+    (with-current-buffer (find-file-noselect (expand-file-name "b.nix" dir))
+      (should (eq apheleia-formatter 'alejandra))
+      (kill-buffer))))
+
 (ert-deftest lang-lean-abbrev-input ()
   "Typing \\a and a space in a Lean buffer inserts alpha."
   (with-temp-buffer
