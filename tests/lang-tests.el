@@ -424,6 +424,7 @@ A failed yamllint is a failure, not a clean file."
   (require 'apheleia)
   (pcase-dolist (`(,mode ,formatter) '((mhtml-ts-mode prettier-html)
                                        (heex-ts-mode mix-format)
+                                       (less-css-mode prettier-less)
                                        (css-ts-mode prettier-css)))
     (with-temp-buffer
       (funcall mode)
