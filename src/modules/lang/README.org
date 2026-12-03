@@ -278,7 +278,7 @@ root and returns non-nil to start no server."
 
 * Formatting
 
-Saving a file formats it with [[https://github.com/radian-software/apheleia][Apheleia]], which runs the formatter after the save, in the background, keeps point and saves again. Apheleia knows a formatter for most major modes. A language server that can format takes precedence once it manages the buffer, because it reads the project's settings: rust-analyzer gives rustfmt the crate's edition, which rustfmt alone does not read. It stays the formatter if the server stops, so that a save says it did not format rather than use a formatter that disagrees with the project. A formatter that is not on PATH is skipped, as if there were none, because most files outside a devshell have none; a formatter or server that fails says so. Remote and narrowed buffers are not formatted. In =.dir-locals.el=, set =apheleia-formatter= to choose a formatter, or =apheleia-inhibit= to t to format nothing.
+Saving a file formats it with [[https://github.com/radian-software/apheleia][Apheleia]], which runs the formatter after the save, in the background, keeps point and saves again. Apheleia knows a formatter for most major modes. A language server that can format takes precedence once it manages the buffer, because it reads the project's settings: rust-analyzer gives rustfmt the crate's edition, which rustfmt alone does not read. It stays the formatter if the server stops, so that a save says it did not format rather than use a formatter that disagrees with the project. A formatter that is not on PATH is skipped, as if there were none, because most files outside a devshell have none. Apheleia runs mix and stree through a script that is always on PATH, so look for the program itself; a formatter or server that fails says so. Remote and narrowed buffers are not formatted. In =.dir-locals.el=, set =apheleia-formatter= to choose a formatter, or =apheleia-inhibit= to t to format nothing.
 
 Some of Apheleia's formatters are Emacs commands, such as Lisp indentation and =bibtex-reformat=. Their result depends on the session: indentation on which macros have loaded, =bibtex-reformat= on =bibtex-entry-format=, which drops empty fields. So no mode uses them, and Lisp and BibTeX files keep their layout. Emacs 31's Tree-sitter modes name extra parent modes, which Apheleia takes as the mode's own: HTML gets the CSS formatter, through =mhtml-ts-mode='s CSS parent, and HEEx templates the HTML one, which quotes their dynamic attributes. Name their formatters. Formatters read the project's settings, such as =.prettierrc=, so do not pass them Emacs's indent width, which would override those settings. Apheleia marks =apheleia-formatter= safe only when it loads, at the first save, so mark it at startup; otherwise =.dir-locals.el= asks about it. Apheleia has no entry for alejandra, a common Nix formatter, so add one. alejandra reads =alejandra.toml= from its working directory only, which is the file's, so name the project's file.
 
@@ -292,7 +292,8 @@ Some of Apheleia's formatters are Emacs commands, such as Lisp indentation and =
   :defines apheleia-formatter
   :init
   (+set apheleia-global-mode t
-        apheleia-formatters-respect-indent-level nil)
+        apheleia-formatters-respect-indent-level nil
+        apheleia-skip-functions '(+lang--formatter-missing-p))
   ;; Apheleia's own test, a symbol or a list of symbols.
   (put 'apheleia-formatter 'safe-local-variable
        (lambda (value) (seq-every-p #'symbolp (ensure-list value))))
@@ -310,6 +311,17 @@ Some of Apheleia's formatters are Emacs commands, such as Lisp indentation and =
                        (seq-every-p (lambda (name) (consp (alist-get name apheleia-formatters)))
                                     (ensure-list (cdr entry))))
                      apheleia-mode-alist))))
+
+(defconst +lang-formatter-programs '((mix-format . "mix") (ruby-syntax-tree . "stree"))
+  "Programs of formatters that Apheleia starts through a wrapper script.")
+
+(declare-function apheleia--get-formatters "apheleia-formatters")
+(defun +lang--formatter-missing-p ()
+  "Return non-nil if a wrapped formatter for this buffer is not on PATH."
+  (seq-some (lambda (name)
+              (when-let* ((program (alist-get name +lang-formatter-programs)))
+                (not (executable-find program))))
+            (apheleia--get-formatters)))
 
 ;; An error in `after-save-hook', such as an unknown formatter named in
 ;; .dir-locals.el, would stop `save-some-buffers' and the commands that

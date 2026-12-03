@@ -429,6 +429,16 @@ A failed yamllint is a failure, not a clean file."
       (funcall mode)
       (should (equal (list mode (apheleia--get-formatters)) (list mode (list formatter)))))))
 
+(ert-deftest lang-format-skips-wrapped-missing-program ()
+  "A formatter behind a wrapper script is skipped when its program is missing."
+  (require 'apheleia)
+  (with-temp-buffer
+    (elixir-ts-mode)
+    (cl-letf (((symbol-function 'executable-find) #'ignore))
+      (should (apheleia--disallowed-p)))
+    (cl-letf (((symbol-function 'executable-find) (lambda (name &rest _) name)))
+      (should-not (apheleia--disallowed-p)))))
+
 (ert-deftest lang-format-keeps-project-indent ()
   "Prettier gets no indent width from Emacs, so the project's settings apply."
   (require 'apheleia)
