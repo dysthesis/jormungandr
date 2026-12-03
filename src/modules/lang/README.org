@@ -196,7 +196,7 @@ root and returns non-nil to start no server."
 
 * Formatting
 
-Saving a file formats it with [[https://github.com/radian-software/apheleia][Apheleia]], which runs the formatter after the save, in the background, keeps point and saves again. Apheleia knows a formatter for most major modes. A language server that can format takes precedence while it manages the buffer, because it reads the project's settings: rust-analyzer gives rustfmt the crate's edition, which rustfmt alone does not read. A formatter that is not on PATH is skipped, as if there were none, because most files outside a devshell have none; a formatter that fails says so. In =.dir-locals.el=, set =apheleia-formatter= to choose a formatter, or =apheleia-inhibit= to t to format nothing.
+Saving a file formats it with [[https://github.com/radian-software/apheleia][Apheleia]], which runs the formatter after the save, in the background, keeps point and saves again. Apheleia knows a formatter for most major modes. A language server that can format takes precedence once it manages the buffer, because it reads the project's settings: rust-analyzer gives rustfmt the crate's edition, which rustfmt alone does not read. It stays the formatter if the server stops, so that a save says it did not format rather than use a formatter that disagrees with the project. A formatter that is not on PATH is skipped, as if there were none, because most files outside a devshell have none; a formatter or server that fails says so. Remote and narrowed buffers are not formatted. In =.dir-locals.el=, set =apheleia-formatter= to choose a formatter, or =apheleia-inhibit= to t to format nothing.
 
 Lisp indentation depends on which macros the session has loaded, so it is not a stable format; Lisp files keep their layout.
 
@@ -212,13 +212,12 @@ Lisp indentation depends on which macros the session has loaded, so it is not a 
                     apheleia-mode-alist)))
 
 (defun +lang--prefer-server-formatter ()
-  "Format with the language server while it manages this buffer and can format.
-Keep a formatter that .dir-locals.el chose."
-  (cond ((and (eglot-managed-p) (eglot-server-capable :documentFormattingProvider))
-         (unless (local-variable-p 'apheleia-formatter)
-           (setq-local apheleia-formatter 'eglot)))
-        ((eq apheleia-formatter 'eglot)
-         (kill-local-variable 'apheleia-formatter))))
+  "Format with the language server once it manages this buffer and can format.
+Keep a formatter already chosen for the buffer, as by .dir-locals.el."
+  (when (and (eglot-managed-p)
+             (eglot-server-capable :documentFormattingProvider)
+             (not (local-variable-p 'apheleia-formatter)))
+    (setq-local apheleia-formatter 'eglot)))
 
 (add-hook 'eglot-managed-mode-hook #'+lang--prefer-server-formatter)
 #+end_src

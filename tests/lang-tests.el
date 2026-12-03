@@ -354,8 +354,8 @@ as loading Magit for a file in a Git repository, does not run."
       (kill-buffer))))
 
 (ert-deftest lang-format-prefers-server ()
-  "A server that can format replaces the mode's formatter while it manages the buffer.
-A formatter chosen in .dir-locals.el stays."
+  "A server that can format replaces the mode's formatter once it manages the buffer.
+It stays when the server stops.  A formatter chosen in .dir-locals.el stays."
   (require 'eglot)
   (dolist (case '((nil nil eglot) (black nil black) (nil t nil)))
     (pcase-let ((`(,chosen ,incapable ,expected) case))
@@ -367,7 +367,7 @@ A formatter chosen in .dir-locals.el stays."
         (should (eq apheleia-formatter expected))
         (cl-letf (((symbol-function 'eglot-managed-p) #'ignore))
           (+lang--prefer-server-formatter))
-        (should (eq apheleia-formatter chosen))))))
+        (should (eq apheleia-formatter expected))))))
 
 (defmacro lang-tests--server-formatting (reply &rest body)
   "Run BODY with a stub server that calls the function named by REPLY.
