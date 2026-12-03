@@ -45,33 +45,76 @@ Flymake checks each file you can edit whose major mode has a checker, such as Py
 (add-hook 'after-change-major-mode-hook #'+lang-check-when-idle)
 #+end_src
 
-Emacs's YAML checker reports once for each problem, each time with all the problems so far, so a large file with many problems blocks Emacs for minutes. It never reports a file with no problems, so fixed problems stay shown. Report once, when yamllint exits.
+Emacs's YAML checker reports once for each problem, each time with all the problems so far, and finds each problem's line from the start of the buffer, so a large file with many problems blocks Emacs for minutes. It never reports a file with no problems, so fixed problems stay shown. Replace it: report once, when yamllint exits, and find the lines in one pass. yamllint exits with 0, 1 or 2 when it checked the file; any other status is a failure, such as a bad =.yamllint=, so report that rather than a clean file.
 
 #+begin_src emacs-lisp
 (declare-function yaml-ts-mode-flymake "yaml-ts-mode")
-(defvar yaml-ts-mode--flymake-process)
+(defvar yaml-ts-mode-yamllint-options)
 
-(defun +lang--yaml-flymake (report-fn &rest args)
-  "Run `yaml-ts-mode-flymake' and call REPORT-FN once, when yamllint exits.
-ARGS are passed on."
-  (let ((source (current-buffer)) diagnostics)
-    (apply #'yaml-ts-mode-flymake
-           (lambda (found &rest _) (setq diagnostics found))
-           args)
-    (add-function :after (process-sentinel yaml-ts-mode--flymake-process)
-                  (lambda (process _event)
-                    ;; A newer check replaces the process; its result is obsolete.
-                    (when (and (eq (process-status process) 'exit)
-                               (buffer-live-p source)
-                               (eq process (buffer-local-value
-                                            'yaml-ts-mode--flymake-process source)))
-                      (funcall report-fn diagnostics))))))
+(defvar-local +lang--yamllint nil
+  "The yamllint process that checks this buffer, or nil.")
+
+(defun +lang--yamllint-diagnostics (source)
+  "Return Flymake diagnostics for SOURCE from yamllint's output here."
+  (let (problems)
+    (goto-char (point-min))
+    (while (re-search-forward
+            "^[^:\n]*:\\([0-9]+\\):\\([0-9]+\\): \\[\\(error\\|warning\\)\\] \\(.*\\)$" nil t)
+      (push (list (string-to-number (match-string 1)) (string-to-number (match-string 2))
+                  (if (equal (match-string 3) "error") :error :warning)
+                  (match-string 4))
+            problems))
+    (with-current-buffer source
+      (save-excursion
+        (save-restriction
+          (widen)
+          (goto-char (point-min))
+          (let ((line 1))
+            (mapcar (pcase-lambda (`(,number ,column ,type ,text))
+                      (forward-line (- number line))
+                      (setq line number)
+                      (let ((beg (min (+ (point) (1- column)) (line-end-position))))
+                        (flymake-make-diagnostic
+                         source beg (max (line-end-position) (min (1+ beg) (point-max)))
+                         type text)))
+                    (sort problems :key #'car))))))))
+
+(defun +lang-yaml-flymake (report-fn &rest _)
+  "Check this buffer with yamllint and call REPORT-FN once, when it exits."
+  (unless (executable-find "yamllint")
+    (error "No yamllint on PATH"))
+  (when (process-live-p +lang--yamllint)
+    (kill-process +lang--yamllint))
+  (let ((source (current-buffer)))
+    (setq +lang--yamllint
+          (make-process
+           :name "yamllint" :noquery t :connection-type 'pipe
+           :buffer (generate-new-buffer " *yamllint*")
+           :command `("yamllint" ,@yaml-ts-mode-yamllint-options "-f" "parsable" "-")
+           :sentinel
+           (lambda (process _event)
+             (unless (process-live-p process)
+               (unwind-protect
+                   ;; A newer check replaces the process; its result is obsolete.
+                   (when (and (eq (process-status process) 'exit)
+                              (buffer-live-p source)
+                              (eq process (buffer-local-value '+lang--yamllint source)))
+                     (with-current-buffer (process-buffer process)
+                       (if (<= (process-exit-status process) 2)
+                           (funcall report-fn (+lang--yamllint-diagnostics source))
+                         (funcall report-fn :panic
+                                  :explanation (string-trim (buffer-string))))))
+                 (kill-buffer (process-buffer process)))))))
+    (save-restriction
+      (widen)
+      (process-send-region +lang--yamllint (point-min) (point-max)))
+    (process-send-eof +lang--yamllint)))
 
 (defun +lang--use-yaml-flymake ()
   "Replace Emacs's YAML checker in this buffer."
   (when (memq #'yaml-ts-mode-flymake flymake-diagnostic-functions)
     (remove-hook 'flymake-diagnostic-functions #'yaml-ts-mode-flymake t)
-    (add-hook 'flymake-diagnostic-functions #'+lang--yaml-flymake nil t)))
+    (add-hook 'flymake-diagnostic-functions #'+lang-yaml-flymake nil t)))
 
 (add-hook 'yaml-ts-mode-hook #'+lang--use-yaml-flymake)
 #+end_src
