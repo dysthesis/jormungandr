@@ -292,21 +292,24 @@ as loading Magit for a file in a Git repository, does not run."
   (lang-tests--connecting nil
     (let* ((lisp (lang-tests--visit "a.el"))
            (gone (lang-tests--visit "b.el"))
+           (off (lang-tests--visit "d.el"))
            (text (lang-tests--visit "a.txt"))
            (store (find-file-noselect (locate-library "plus.el")))
            (locked (let ((file (expand-file-name "c.el" (make-temp-file "lang-tests" t))))
                      (with-temp-file file)
                      (set-file-modes file #o444)
                      (find-file-noselect file))))
-      (should (= 2 (length queued)))
+      (should (= 3 (length queued)))
       ;; As Magit's view of an old revision does after its mode hooks.
       (with-current-buffer gone (setq buffer-file-name nil))
+      ;; As .dir-locals.el or the user may do before the step runs.
+      (with-current-buffer off (flymake-mode -1))
       (lang-tests--run queued)
       (should (buffer-local-value 'flymake-mode lisp))
-      (dolist (buffer (list gone text store locked))
+      (dolist (buffer (list gone off text store locked))
         (should-not (buffer-local-value 'flymake-mode buffer)))
       (with-current-buffer gone (set-buffer-modified-p nil))
-      (mapc #'kill-buffer (list lisp gone text store locked)))))
+      (mapc #'kill-buffer (list lisp gone off text store locked)))))
 
 ;;;; Formatting
 
