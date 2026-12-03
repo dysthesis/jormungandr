@@ -45,6 +45,17 @@ Flymake checks each file you can edit whose major mode has a checker, such as Py
 (add-hook 'after-change-major-mode-hook #'+lang-check-when-idle)
 #+end_src
 
+A new major mode, as on a revert, forgets Flymake's records but not its overlays, which then stay after every later check. Turn Flymake off first, which removes them.
+
+#+begin_src emacs-lisp
+(defun +lang--stop-checks ()
+  "Turn Flymake off before the major mode changes."
+  (when (bound-and-true-p flymake-mode)
+    (flymake-mode -1)))
+
+(add-hook 'change-major-mode-hook #'+lang--stop-checks)
+#+end_src
+
 Emacs's YAML checker reports once for each problem, each time with all the problems so far, and finds each problem's line from the start of the buffer, so a large file with many problems blocks Emacs for minutes. It never reports a file with no problems, so fixed problems stay shown. Replace it: report once, when yamllint exits, and find the lines in one pass. yamllint exits with a nonzero status only with problems to show; a nonzero status without them is a failure, such as a bad =.yamllint= or a crash. Show the failure on the first line rather than a clean file, and keep the checker on, so it clears once the cause is fixed. A problem at the very end of the buffer covers the last character, because Flymake drops an empty region.
 
 #+begin_src emacs-lisp
