@@ -266,7 +266,8 @@ Apheleia's `eglot' formatter."
               (funcall callback (cons 'error reason))))
     (condition-case err
         (with-current-buffer buffer
-          (let ((server (or (eglot-current-server) (error "No language server")))
+          (let ((server (or (and (featurep 'eglot) (eglot-current-server))
+                            (error "No language server")))
                 (move eglot-move-to-linepos-function))
             (unless (let ((case-fold-search nil))
                       (zerop (compare-buffer-substrings nil nil nil scratch nil nil)))
