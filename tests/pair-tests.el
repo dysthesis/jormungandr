@@ -276,9 +276,9 @@ and header lines whatever follows them."
 
 (ert-deftest pair-org-language-quietly ()
   "Reading a language's syntax table prints nothing."
-  (clrhash +pair--syntax-tables)
+  (clrhash +pair--languages)
   (let ((before (with-current-buffer "*Messages*" (buffer-size))))
-    (should (syntax-table-p (+pair--language-syntax-table "sh")))
+    (should (syntax-table-p (car (+pair--language "sh"))))
     (should (= before (with-current-buffer "*Messages*" (buffer-size))))))
 
 (ert-deftest pair-org-text-objects ()
@@ -289,7 +289,125 @@ and header lines whatever follows them."
      "#+begin_src emacs-lisp\n(insert \"\\\"\")\n(message |hi)\n#+end_src" #'evil-normal-state)
     ("#+begin_src emacs-lisp\n(message \"a \\\"b\\\" c|\")\n#+end_src" "ds\""
      "#+begin_src emacs-lisp\n(message |a \\\"b\\\" c)\n#+end_src" #'evil-normal-state)
-    ("#+begin_src rust\nlet q = '\"';\nlet s = \"h|i\";\n#+end_src" "ci\"x <escape>"
-     "#+begin_src rust\nlet q = '\"';\nlet s = \"|x\";\n#+end_src" #'evil-normal-state)
-    ("#+begin_src rust\nlet q = '\"';\nlet x = Some(|1);\n#+end_src" "dsf"
-     "#+begin_src rust\nlet q = '\"';\nlet x = |1;\n#+end_src" #'evil-normal-state)))
+    ("A 5\" screen.\n\n#+begin_src rust\nlet s = \"h|i\";\n#+end_src" "ci\"x <escape>"
+     "A 5\" screen.\n\n#+begin_src rust\nlet s = \"|x\";\n#+end_src" #'evil-normal-state)
+    ("A 5\" screen.\n\n#+begin_src rust\nlet x = Some(|1);\n#+end_src" "dsf"
+     "A 5\" screen.\n\n#+begin_src rust\nlet x = |1;\n#+end_src" #'evil-normal-state)))
+
+(ert-deftest pair-org-jump-nested-and-affiliated ()
+  "% uses the block's syntax; objects cross into sub-items and skip
+affiliated keywords."
+  (pair-tests--should org-mode
+    ("#+begin_src emacs-lisp\n|(defun f ()\n  ;; see g)\n  (g))\n#+end_src" "%"
+     "#+begin_src emacs-lisp\n(defun f ()\n  ;; see g)\n  (g)|)\n#+end_src" #'evil-normal-state)
+    ;; A ( in a string in an earlier item's block does not count.
+    ("- Find it:\n  #+begin_src emacs-lisp\n  (re-search-forward \"\\\\(foo\")\n  #+end_src\n- Then call it |"
+     "( x )"
+     "- Find it:\n  #+begin_src emacs-lisp\n  (re-search-forward \"\\\\(foo\")\n  #+end_src\n- Then call it (x)|")
+    ;; With a count, % goes to a percentage of the whole buffer.
+    ("|a\n\nb\n\nc\n\nd\n\ne\n" "50%" "a\n\nb\n\n|c\n\nd\n\ne\n" #'evil-normal-state)
+    ("#+name: demo\n#+caption: The \"main\n#+begin_src emacs-lisp\n(setq s \"a |b\")\n#+end_src"
+     "ci\"X <escape>"
+     "#+name: demo\n#+caption: The \"main\n#+begin_src emacs-lisp\n(setq s \"|X\")\n#+end_src"
+     #'evil-normal-state)))
+
+(ert-deftest pair-review-pass-8 ()
+  "Openers before text, language settings in Org, paragraph scope in
+text, and markup outside a span."
+  ;; An opener before a quote, code or a sign wraps it.
+  (pair-tests--should org-mode
+    ("see |\"foo\" now" "(" "see (|\"foo\" now")
+    ("see |~code~ now" "(" "see (|~code~ now"))
+  (pair-tests--should rust-ts-mode
+    ("let y = |-x;" "(" "let y = (|-x;")
+    ("let s = \"a|\";" "(" "let s = \"a(|)\";"))
+  ;; Emacs Lisp settings apply in Org blocks.
+  (pair-tests--should org-mode
+    ("#+begin_src emacs-lisp\n;; See |\n#+end_src" "`"
+     "#+begin_src emacs-lisp\n;; See `|'\n#+end_src")
+    ("#+begin_src bash\necho |\n#+end_src" "\" $ ("
+     "#+begin_src bash\necho \"$(|)\"\n#+end_src"))
+  (let ((variables (cdr (+pair--language "emacs-lisp"))))
+    (should (eq (alist-get 'electric-pair-skip-whitespace variables) 'chomp))
+    (should (assq 'electric-pair-open-newline-between-pairs variables))
+    (should-not (alist-get 'electric-pair-open-newline-between-pairs variables)))
+  ;; Text and Markdown look only at the paragraph.
+  (pair-tests--should text-mode
+    ("Note (unclosed\n\nAnd |" "( x ) y" "Note (unclosed\n\nAnd (x)y|"))
+  (pair-tests--should markdown-ts-mode
+    ("A 5\" screen.\n\nHe said \"he|llo\" now" "ci\"X <escape>"
+     "A 5\" screen.\n\nHe said \"|X\" now" #'evil-normal-state))
+  ;; Markup surround leaves non-markup alone.
+  (dolist (text '("Use =foo= and b|ar and =baz= now." "Set x = 1 and y| = 2"))
+    (should-error (pair-tests--type 'org-mode text "ds=" #'evil-normal-state)
+                  :type 'user-error))
+  (should-error (pair-tests--type 'markdown-ts-mode "* it|em and *baz* x" "ds*"
+                                  #'evil-normal-state)
+                :type 'user-error))
+
+(ert-deftest pair-review-pass-9 ()
+  "Closing quotes in shell and Python, DEL in Org blocks, code in
+Markdown fences and TOML, and Markdown emphasis after punctuation."
+  (pair-tests--should bash-ts-mode
+    ("echo |" "\" $ (" "echo \"$(|)\""))
+  (pair-tests--should python-ts-mode
+    ("def f():\n    \"\"\"Return x |\"\"\"" "(" "def f():\n    \"\"\"Return x (|)\"\"\"")
+    ("x = \"in |'a'\"" "(" "x = \"in (|'a'\""))
+  (pair-tests--should org-mode
+    ("#+begin_src python\nx = |\n#+end_src" "' DEL" "#+begin_src python\nx = |\n#+end_src"))
+  (pair-tests--should markdown-ts-mode
+    ("```rust\nfn f() {\n    let x = 1;\n\n    |x\n}\n```\n" "di{"
+     "```rust\nfn f() {\n|}\n```\n" #'evil-normal-state)
+    ("[**bo|ld**](u)" "ds*" "[*|bold*](u)" #'evil-normal-state))
+  (pair-tests--should toml-ts-mode
+    ("a = [\n  1,\n\n  |2,\n]\n" "di[" "a = [\n|]\n" #'evil-normal-state)))
+
+(ert-deftest pair-org-element-cache-intact ()
+  "Pairing in a source block leaves Org's parse of the block intact."
+  (with-temp-buffer
+    (switch-to-buffer (current-buffer))
+    (insert "#+begin_src python\nx = \n#+end_src\n")
+    (org-mode)
+    (goto-char (point-min))
+    (forward-line 1)
+    (end-of-line)
+    (evil-insert-state)
+    (execute-kbd-macro (kbd "' ( [ \""))
+    (should (equal (org-element-property :language (org-element-at-point)) "python"))
+    (should (eq (org-element-type (org-element-at-point)) 'src-block))))
+
+(ert-deftest pair-review-pass-10 ()
+  "Code in Text-derived modes and Markdown blocks is not prose; Org
+export blocks pair with their backend's syntax."
+  (pair-tests--should latex-mode
+    ("\\x{%\n  a\n\n  |b}" "di{" "\\x{|}" #'evil-normal-state))
+  (pair-tests--should markdown-ts-mode
+    ("Para.\n\n    f(\n        a,\n\n        |b)\n" "di(" "Para.\n\n    f(\n|)\n" #'evil-normal-state))
+  (pair-tests--should org-mode
+    ("#+begin_export html\n<a href=|>\n#+end_export" "\""
+     "#+begin_export html\n<a href=\"|\">\n#+end_export")))
+
+(ert-deftest pair-review-pass-11 ()
+  "Quote objects in one-line Org blocks, quotes inside other strings,
+Markdown list items, and backquotes for an upper-case language."
+  (pair-tests--should org-mode
+    ("#+begin_src rust\nprintln!(\"a|b\");\n#+end_src" "da\""
+     "#+begin_src rust\nprintln!(|);\n#+end_src" #'evil-normal-state)
+    ("#+begin_src rust\nprintln!(\"a|b\");\n#+end_src" "ds\""
+     "#+begin_src rust\nprintln!(|ab);\n#+end_src" #'evil-normal-state)
+    ("#+begin_src python\nprint('a|b')\n#+end_src" "ds'"
+     "#+begin_src python\nprint(|ab)\n#+end_src" #'evil-normal-state)
+    ("#+BEGIN_SRC Emacs-Lisp\n;; see f|oo\n#+END_SRC" "ysiw`"
+     "#+BEGIN_SRC Emacs-Lisp\n;; see |`foo'\n#+END_SRC" #'evil-normal-state))
+  (pair-tests--should python-ts-mode
+    ("print('say |')" "\" h i \"" "print('say \"hi\"|')")
+    ("x = f'{d[|]}'" "\" k \"" "x = f'{d[\"k\"|]}'"))
+  (pair-tests--should markdown-ts-mode
+    ("1) first |\n2) second\n" "(" "1) first (|)\n2) second\n")))
+
+(ert-deftest pair-a-quote-spaces ()
+  "a\" takes only spaces on the line, also without any after the string."
+  (pair-tests--should rust-ts-mode
+    ("g();\nf(\"a|b\");\n" "da\"" "g();\nf(|);\n" #'evil-normal-state)
+    ("f(x, \"a|b\");\n" "da\"" "f(x,|);\n" #'evil-normal-state)
+    ("let s = \"a|b\" ;\n" "da\"" "let s = |;\n" #'evil-normal-state)))

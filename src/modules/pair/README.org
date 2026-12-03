@@ -14,7 +14,7 @@ The built-in Electric Pair mode does the pairing:
 
 Each mode's syntax table decides which characters pair. Rust's ='= is a lifetime more often than a character, and Lisp's ='= and =`= quote code, so they do not pair.
 
-An opener pairs only before a space, a closer, punctuation or the end of the line, as in VS Code. Before a word, a symbol, a quote or an opener, the opener usually starts to wrap existing text, so it does not pair: typing =(= before =foo= gives =(foo=, not =()foo=.
+An opener pairs only before whitespace, a closer, one of ~;:.,=>~ or the end of the line, as in VS Code. Before other text, such as a word, a quote, =`code`=, =-x= or =!x=, the opener usually starts to wrap existing text, so it does not pair: typing =(= before =foo= gives =(foo=, not =()foo=.
 
 An opener directly after a ='= with punctuation syntax does not pair either. That is a character literal, such as Rust's ='('=, which Tree-sitter recognises only after its closing ='=. Lisp's ='(= quotes a list and still pairs.
 
@@ -40,9 +40,23 @@ In plain text and Markdown, ="= is punctuation, so prose quotes do not pair. Ema
 
 (defun +pair--before-text-p ()
   "Return non-nil if the character after point is part of existing text.
-Space, closers, punctuation and comment ends do not count."
+Whitespace, closers and the punctuation ; : . , = > do not count, as
+in VS Code's default, nor does the quote that ends the string at point,
+as in \"$(\" or before Python's closing \"\"\".  Another quote, ` ~ - ! or #
+does: it starts text."
   (and (not (eobp))
-       (not (memq (+pair--syntax-at (point)) '(?\s ?\) ?. ?>)))))
+       (not (memq (+pair--syntax-at (point)) '(?\s ?\) ?>)))
+       (not (seq-contains-p ";:.,=>" (char-after)))
+       (not (+pair--string-end-p))))
+
+(defun +pair--string-end-p ()
+  "Return non-nil if the character after point ends the string at point.
+Read the string from before the opener just typed: in shell, \"$(\"
+makes the rest a command substitution, not the same string."
+  (let ((delimiter (nth 3 (save-excursion (syntax-ppss (1- (point)))))))
+    (or (eq delimiter (char-after))
+        ;; A string fence, such as Python's """.
+        (and (eq delimiter t) (eq (+pair--syntax-at (point)) ?|)))))
 
 (defun +pair--in-char-literal-p ()
   "Return non-nil if the opener before point follows a punctuation \\='."
@@ -56,7 +70,16 @@ Space, closers, punctuation and comment ends do not count."
   (or (eq char ?<)
       (+pair--before-text-p)
       (+pair--in-char-literal-p)
+      (+pair--quote-in-other-string-p char)
       (electric-pair-default-inhibit char)))
+
+(defun +pair--quote-in-other-string-p (char)
+  "Return non-nil if CHAR, just typed, is a quote in a string of another.
+There it is text, as \" in Python's \\='say \"hi\"\\=', and its closer would
+stay behind."
+  (and (seq-contains-p "\"'`" char)
+       (let ((delimiter (nth 3 (save-excursion (syntax-ppss (1- (point)))))))
+         (and delimiter (not (eq delimiter char))))))
 #+end_src
 
 Org gives =<= and =>= bracket syntax, for its timestamps. Then in =(< a b)= the =<= has no closer, so in Normal state =di(= and =%= found the wrong bracket. Most Lisp in this configuration is in Org source blocks, so make them punctuation. Evil's =i<= and =a<= find angle brackets without the syntax table.
@@ -70,11 +93,13 @@ Org gives =<= and =>= bracket syntax, for its timestamps. Then in =(< a b)= the 
 
 Org's own syntax table suits neither its prose nor its source blocks. It gives ="= string syntax, and Electric Pair counts quotes from the start of the buffer, so one unmatched ="= in prose, such as Org's ~="=~ or =5" screen=, made every later ="= pair wrongly. It has no escapes or comments, so in Lisp ="\""= or a ="= in a comment did the same. And Rust's ='= is a word character there, so ='('= paired.
 
-So in Org, pairing sees only the element at point, with the syntax of what it holds: a source block's body with its language's syntax table, and other text with Text mode's, as in Markdown. A heading counts as its line, not its subtree, and a line outside any of these, such as a block's header, as itself. The table of each language comes from its major mode, started once without hooks. Org names the mode =LANG-mode=; this configuration has some languages only as =LANG-ts-mode=, such as =nix-ts-mode=, so try that too. A language without a mode keeps Org's table.
+So in Org, pairing sees only the element at point, with the syntax of what it holds: a source or export block's body with its language's syntax table and Electric Pair settings, and other text with Text mode's table, as in Markdown. A heading counts as its line, not its subtree, and a line outside any of these, such as a block's header, as itself. Each language's table and settings come from its major mode, started once without hooks; in Emacs Lisp, for example, =RET= between =()= does not open a line, and =`= pairs with ='= in comments. Prefer the Tree-sitter mode, =LANG-ts-mode=, which this configuration uses, then Org's =LANG-mode=. A language without either keeps Org's table.
+
+Plain text and Markdown have the same fault without Org: Electric Pair and Evil scan from the start of the buffer, so one =:(= or =5"= anywhere stopped pairing and =ci"=. There the scope is the paragraph at point, between blank lines. Code is left whole, as code may hold blank lines inside brackets: Markdown code and HTML blocks, and other modes that derive from Text mode, such as YAML, TOML and LaTeX. An inch mark before a quotation in the same paragraph, as in =A 5" screen and "hi"=, still stops =ci"=.
 
 In Markdown code fences, quotes stay unpaired, as in Markdown prose.
 
-Python's triple quotes need text properties that only Python mode sets, so they pair as single quotes there. Edit Python with =C-c '=, in Python's mode.
+Some syntax comes from text properties that only the language's own mode sets, from its parser. In Org these are missing: Python's triple quotes pair as single quotes, and a Rust character literal such as ='"'= counts as a quote. To edit such code, use =C-c '=, which opens the block in the language's mode.
 
 #+begin_src emacs-lisp
 (declare-function org-element-at-point "org-element")
@@ -82,90 +107,227 @@ Python's triple quotes need text properties that only Python mode sets, so they 
 (declare-function org-element-begin "org-element")
 (declare-function org-element-end "org-element")
 (declare-function org-element-property "org-element-ast")
+(declare-function org-element-post-affiliated "org-element")
 (declare-function org-src-get-lang-mode "org-src")
+(declare-function treesit-parent-until "treesit")
+(declare-function treesit-node-at "treesit")
+(declare-function treesit-node-type "treesit")
+(declare-function treesit-node-start "treesit")
+(declare-function treesit-node-end "treesit")
 
-(defvar +pair--syntax-tables (make-hash-table :test #'equal)
-  "Syntax table of each Org source language, or `none' without a mode.")
+(defconst +pair--language-variables
+  '(electric-pair-pairs electric-pair-text-pairs electric-pair-skip-whitespace
+    electric-pair-open-newline-between-pairs)
+  "Electric Pair settings that a major mode may set for its buffers.")
 
-(defun +pair--language-syntax-table (language)
-  "Return the syntax table of the major mode for Org source LANGUAGE, or nil."
-  (let ((table (gethash language +pair--syntax-tables 'unknown)))
-    (when (eq table 'unknown)
-      (setq table (or (when-let* ((mode (seq-find #'functionp
-                                                   (list (org-src-get-lang-mode language)
-                                                         (intern (concat language "-ts-mode"))))))
-                        ;; A Tree-sitter mode without its grammar signals.
-                        ;; Some modes report their setup in the echo area.
-                        (ignore-errors
-                          (let ((inhibit-message t)
-                                (message-log-max nil))
-                            (with-temp-buffer
-                              (delay-mode-hooks (funcall mode))
-                              (syntax-table)))))
-                      'none))
-      (puthash language table +pair--syntax-tables))
-    (and (syntax-table-p table) table)))
+(defvar +pair--languages (make-hash-table :test #'equal)
+  "Pairing syntax of each Org source language, or `none' without a mode.
+Each value is (TABLE . VARIABLES); VARIABLES are the mode's local
+values of `+pair--language-variables', as (SYMBOL . VALUE).")
+
+(defun +pair--language (language)
+  "Return (TABLE . VARIABLES) for Org source LANGUAGE, or nil.
+See `+pair--languages'."
+  (let ((syntax (gethash language +pair--languages 'unknown)))
+    (when (eq syntax 'unknown)
+      (require 'org-src)
+      (setq syntax (or (when-let* ((mode (seq-find #'functionp
+                                                    (list (intern (concat language "-ts-mode"))
+                                                          (org-src-get-lang-mode language)))))
+                         ;; A Tree-sitter mode without its grammar signals.
+                         ;; Some modes report their setup in the echo area.
+                         (ignore-errors
+                           (let ((inhibit-message t)
+                                 (message-log-max nil))
+                             (with-temp-buffer
+                               (delay-mode-hooks (funcall mode))
+                               (cons (syntax-table)
+                                     (mapcan (lambda (symbol)
+                                               (and (local-variable-p symbol)
+                                                    (list (cons symbol (symbol-value symbol)))))
+                                             +pair--language-variables))))))
+                       'none))
+      (puthash language syntax +pair--languages))
+    (and (consp syntax) syntax)))
 
 (defun +pair--org-context ()
-  "Return (BEG END TABLE) for pairing in the Org element at point.
+  "Return (BEG END TABLE VARIABLES) for the Org element at point.
 BEG and END bound the source block's body, a heading's line, or the
-element, within any narrowing; elsewhere, such as on a block's header
-line, the line at point.  TABLE is the syntax table to pair with."
+element; elsewhere, such as on a block's header line, the line at
+point.  TABLE is the syntax table to pair with, and VARIABLES are
+settings to bind, as (SYMBOL . VALUE)."
   (let* ((element (org-element-at-point))
          (type (and element (org-element-type element)))
          (beg (if element (org-element-begin element) (pos-bol)))
          (end (if element (org-element-end element) (pos-eol)))
-         (table text-mode-syntax-table))
+         (table text-mode-syntax-table)
+         variables)
     (when (memq type '(headline inlinetask))
       (setq end (save-excursion (goto-char beg) (pos-eol))))
-    (when (eq type 'src-block)
-      (setq beg (save-excursion (goto-char beg) (pos-bol 2))
-            end (save-excursion (goto-char end)
-                                (skip-chars-backward " \t\n")
-                                (pos-bol))
-            table (or (+pair--language-syntax-table
-                       (org-element-property :language element))
-                      (syntax-table))))
+    (when (memq type '(src-block export-block))
+      (let ((language (+pair--language
+                       (downcase (or (org-element-property
+                                      (if (eq type 'src-block) :language :type)
+                                      element)
+                                     "")))))
+        ;; After the #+begin_src line, not after #+name: or #+caption:.
+        (setq beg (save-excursion (goto-char (org-element-post-affiliated element))
+                                  (pos-bol 2))
+              end (save-excursion (goto-char end)
+                                  (skip-chars-backward " \t\n")
+                                  (pos-bol))
+              table (or (car language) (syntax-table))
+              variables (cdr language))))
     (unless (<= beg (point) end)
       (setq beg (pos-bol)
             end (pos-eol)
-            table text-mode-syntax-table))
-    (list (max beg (point-min)) (min end (point-max)) table)))
+            table text-mode-syntax-table
+            variables nil))
+    (list beg end table variables)))
 
-(defun +pair-in-org-element (function &rest args)
-  "Call FUNCTION with ARGS in the Org element at point, with its syntax.
-Outside Org, just call it.  See `+pair--org-context'."
-  (if (not (derived-mode-p 'org-mode))
-      (apply function args)
-    (pcase-let ((`(,beg ,end ,table) (+pair--org-context)))
-      (save-restriction
-        (narrow-to-region beg end)
-        ;; `syntax-ppss' caches results per buffer; drop the ones made
-        ;; with the other table before and after, as Electric Pair does
-        ;; in comments.
-        (syntax-ppss-flush-cache beg)
-        (unwind-protect
-            ;; Org does not skip comments when it scans brackets.
-            (let ((parse-sexp-ignore-comments t))
-              (with-syntax-table table
-                (apply function args)))
-          (syntax-ppss-flush-cache beg))))))
+(defun +pair--paragraph-context ()
+  "Return (BEG END TABLE VARIABLES) for the paragraph at point.
+A paragraph lies between blank lines; on a blank line, it is the line.
+In a Markdown list item, it is the item, so that the 1) of the items
+around it do not count as closers."
+  (let* ((item (and (treesit-parser-list)
+                    (treesit-parent-until (treesit-node-at (point))
+                                          (lambda (node)
+                                            (equal (treesit-node-type node) "list_item"))
+                                          t)))
+         (beg (if item
+                  (treesit-node-start item)
+                (save-excursion
+                  (if (re-search-backward "^[ \t]*$" nil t) (pos-bol 2) (point-min)))))
+         (end (if item
+                  (treesit-node-end item)
+                (save-excursion
+                  (if (re-search-forward "^[ \t]*$" nil t) (match-beginning 0) (point-max))))))
+    (unless (<= beg (point) end)
+      (setq beg (pos-bol)
+            end (pos-eol)))
+    (list beg end (syntax-table) nil)))
 
-(defun +pair--org-pair (pair &rest args)
-  "Call PAIR with ARGS in the Org element at point, for brackets and quotes.
-Other characters skip the element lookup."
+(defun +pair--context ()
+  "Return (BEG END TABLE VARIABLES) for delimiters at point, or nil.
+In Org, see `+pair--org-context'; in prose, the paragraph; in code,
+nil, for the whole buffer with its own syntax."
+  (cond ((derived-mode-p 'org-mode) (+pair--org-context))
+        ((+pair--prose-p) (+pair--paragraph-context))))
+
+(defun +pair--prose-p ()
+  "Return non-nil if point is in prose, outside Org.
+That is, plain Text mode, as in commit messages, or Markdown outside
+code and HTML blocks, whose code may hold blank lines.  Other modes
+that derive from Text mode, such as YAML, TOML and LaTeX, hold code."
+  (and (or (eq major-mode 'text-mode)
+           (derived-mode-p 'markdown-ts-mode 'markdown-mode))
+       (not (and (treesit-parser-list)
+                 (treesit-parent-until (treesit-node-at (point))
+                                       (lambda (node)
+                                         (member (treesit-node-type node)
+                                                 '("fenced_code_block"
+                                                   "indented_code_block"
+                                                   "html_block")))
+                                       t)))))
+
+(defvar +pair--in-context nil
+  "Non-nil while `+pair-in-context' runs, so nested calls skip the lookup.")
+
+(defun +pair-in-context (function &rest args)
+  "Call FUNCTION with ARGS in the text that holds point, with its syntax.
+See `+pair--context'.  Without a context, or inside one already, just
+call FUNCTION."
+  (if-let* (((not +pair--in-context))
+            (context (+pair--context)))
+      (pcase-let ((`(,beg ,end ,table ,variables) context)
+                  (+pair--in-context t))
+        (save-restriction
+          (narrow-to-region (max beg (point-min)) (min end (point-max)))
+          ;; `syntax-ppss' caches results per buffer; drop the ones made
+          ;; with the other table before and after, as Electric Pair does
+          ;; in comments.
+          (syntax-ppss-flush-cache (point-min))
+          (unwind-protect
+              ;; Org does not skip comments when it scans brackets.
+              (let ((parse-sexp-ignore-comments t))
+                (cl-progv (mapcar #'car variables) (mapcar #'cdr variables)
+                  (+pair--with-own-change-hooks
+                   (lambda ()
+                     (with-syntax-table table
+                       (apply function args))))))
+            (syntax-ppss-flush-cache (point-min)))))
+    (apply function args)))
+
+(defun +pair--with-own-change-hooks (body)
+  "Call BODY, but run the buffer's change hooks with its own syntax table.
+BODY may insert a closer under another table.  Org's change hooks parse
+the text around a change, and under a language's table they read a
+block's header line wrongly, such as its language as \"python\\nx\".
+Within BODY, the hooks see the buffer as it is outside it, widened."
+  (let ((own (syntax-table))
+        (saved (mapcar (lambda (hook)
+                         (list hook (local-variable-p hook) (symbol-value hook)))
+                       '(before-change-functions after-change-functions))))
+    (pcase-dolist (`(,hook ,_ ,functions) saved)
+      (set (make-local-variable hook)
+           (list (lambda (&rest args)
+                   (with-syntax-table own
+                     (save-restriction
+                       (widen)
+                       (cl-progv (list hook) (list functions)
+                         (apply #'run-hook-with-args hook args))))))))
+    (unwind-protect (funcall body)
+      (pcase-dolist (`(,hook ,local ,functions) saved)
+        (if local
+            (set hook functions)
+          (kill-local-variable hook))))))
+
+(defun +pair--pair-in-context (pair &rest args)
+  "Call PAIR with ARGS in context, for brackets and quotes.
+Other characters skip the context lookup."
   (if (seq-contains-p "([{)]}\"'`" last-command-event)
-      (apply #'+pair-in-org-element pair args)
+      (apply #'+pair-in-context pair args)
     (apply pair args)))
 
-(advice-add 'electric-pair-post-self-insert-function :around #'+pair--org-pair)
+(advice-add 'electric-pair-post-self-insert-function :around #'+pair--pair-in-context)
+
+;; DEL deletes both delimiters of a pair if this says they pair.
+(defun +pair--syntax-info-in-context (info char)
+  "Call INFO for CHAR in context, for brackets and quotes."
+  (if (seq-contains-p "([{)]}\"'`" char)
+      (+pair-in-context info char)
+    (funcall info char)))
+
+(advice-add 'electric-pair-syntax-info :around #'+pair--syntax-info-in-context)
 #+end_src
 
-Evil's quote and bracket text objects, such as =ci"= and =da(=, scan with the syntax table too, and so do =ds= and =cs=, which use them. In Org they had the same faults: after a stray ="= or an escaped =\"=, =ds"= failed or deleted the wrong quotes. So they also see only the element at point, with its syntax. In plain text and Markdown, Evil's quote objects still read the paragraph before point, so an inch mark such as =5"= before a quotation in the same paragraph stops =ci"=.
+Evil's quote and bracket text objects, such as =ci"= and =da(=, scan with the syntax table too, as do =%= and =ds= and =cs=, which use them. In Org and plain text they had the same faults: after a stray ="= or an escaped =\"=, =ds"= failed or deleted the wrong quotes. So they also see only the element at point, with its syntax; =%= with a count, such as =50%=, still goes to that part of the whole buffer. A bracket that spans elements, such as from a paragraph or list item into the next, is therefore not found. A wider scope would bring back the faults: one stray quote, or a =(= in a regular expression in a nested source block, anywhere in it broke every object, and in a long list each key took a second.
 
 #+begin_src emacs-lisp
-(advice-add 'evil-select-quote :around #'+pair-in-org-element)
-(advice-add 'evil-select-paren :around #'+pair-in-org-element)
+(advice-add 'evil-select-quote :around #'+pair-in-context)
+(advice-add 'evil-select-paren :around #'+pair-in-context)
+
+(defun +pair--jump-item-in-context (jump &optional count)
+  "Call JUMP with COUNT, in context unless COUNT is set; see `+pair-in-context'.
+With a count, % goes to that percentage of the buffer."
+  (if count
+      (funcall jump count)
+    (+pair-in-context jump)))
+
+(advice-add 'evil-jump-item :around #'+pair--jump-item-in-context)
+#+end_src
+
+=a"=, and so =ds"= and =cs"=, add the spaces after the string, or else before it. Evil finds them with =[:space:]=, which follows the syntax table, and in Rust or Python a newline is a comment end, not a space. With no space after the string, as in =f("a")= at the end of a file or in a one-line source block, the search ran to both ends of the buffer, and =da"= deleted everything from the string to the end. So take the spaces and tabs around point on the line, as Vim does.
+
+#+begin_src emacs-lisp
+(defun +pair--space-bounds ()
+  "Return the bounds of the spaces and tabs around point on the line, or nil."
+  (let ((beg (save-excursion (skip-chars-backward " \t" (pos-bol)) (point)))
+        (end (save-excursion (skip-chars-forward " \t" (pos-eol)) (point))))
+    (and (< beg end) (cons beg end))))
+
+(put 'evil-space 'bounds-of-thing-at-point #'+pair--space-bounds)
 #+end_src
 
 Python pairs =""" """= itself. Inside a triple-quoted string, a quote is text: it neither pairs nor moves over the quote after it, so =Return "foo".= stays as typed before the closing =""" """=. Typing the closing ="""= in front of the inserted one removes the inserted one. Otherwise each typed quote moved over one closing quote, and the docstring ended early.
@@ -290,11 +452,31 @@ the CHARs."
                                  (search-forward string (pos-eol) t)))
                       ((< run-start run-end) (1+ run-start))
                       (t (save-excursion (search-forward string (pos-eol) t))))))
-    (unless close
+    (unless (and close (+pair--markup-span-p char open close))
       (user-error "No text between %c and %c here" char char))
     (if inner
         (evil-range (1+ open) (1- close))
       (evil-range open close))))
+
+(defun +pair--markup-span-p (char open close)
+  "Return non-nil if the CHARs at OPEN and before CLOSE mark up text.
+The opening run of CHARs starts the line or follows a space or, in
+Org, one of - ( { \\=' \", or elsewhere, as in Markdown, any character
+but a letter or digit, as in [**link**].  Text that does not start or
+end with a space lies between them.  Otherwise, as between two spans
+or in a = b, the CHARs are not markup, and deleting them would be wrong."
+  (let* ((open-run (save-excursion
+                     (goto-char open)
+                     (skip-chars-backward (string char) (pos-bol))
+                     (point)))
+         (before (char-before open-run)))
+    (and (< (1+ open) (1- close))
+         (or (= open-run (pos-bol))
+             (if (derived-mode-p 'org-mode)
+                 (seq-contains-p " \t-({'\"" before)
+               (not (eq (char-syntax before) ?w))))
+         (not (memq (char-after (1+ open)) '(?\s ?\t)))
+         (not (memq (char-before (1- close)) '(?\s ?\t))))))
 
 (defun +pair--markup-object (char inner)
   "Return a function that selects the text between two CHARs on the line.
@@ -345,7 +527,7 @@ A call whose name holds point comes first.  See `+pair--call-at'."
 (defun +pair--call (count)
   "Return the COUNTth function call around point; see `+pair--call-at'.
 In Org, look only in the element at point, with its syntax."
-  (or (nth (1- (or count 1)) (+pair-in-org-element #'+pair--calls))
+  (or (nth (1- (or count 1)) (+pair-in-context #'+pair--calls))
       (user-error "No function call here")))
 
 (evil-define-text-object +pair-a-call (count &optional _beg _end _type)
@@ -386,7 +568,8 @@ Emacs Lisp quotes symbols in comments and docstrings as =`foo'=, so there =`= ad
   "Return non-nil if point is in Emacs Lisp, also in an Org source block."
   (or (derived-mode-p 'emacs-lisp-mode)
       (and (derived-mode-p 'org-mode)
-           (member (car (org-babel-get-src-block-info t)) '("emacs-lisp" "elisp")))))
+           (member (downcase (or (car (org-babel-get-src-block-info t)) ""))
+                   '("emacs-lisp" "elisp")))))
 
 (defun +pair--backquote-pair ()
   "Return the delimiters that ` adds at point, as (OPEN . CLOSE)."
