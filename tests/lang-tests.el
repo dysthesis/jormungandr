@@ -344,6 +344,16 @@ as loading Magit for a file in a Git repository, does not run."
     (emacs-lisp-mode)
     (should-not (apheleia--get-formatters))))
 
+(ert-deftest lang-format-keeps-project-indent ()
+  "Prettier gets no indent width from Emacs, so the project's settings apply."
+  (require 'apheleia)
+  (with-temp-buffer
+    (js-ts-mode)
+    (should-not (seq-find (lambda (arg) (equal arg "--tab-width"))
+                          (flatten-tree
+                           (mapcar (lambda (arg) (if (consp arg) (eval arg t) arg))
+                                   (alist-get 'prettier-javascript apheleia-formatters)))))))
+
 (ert-deftest lang-format-off-from-dir-locals ()
   "`apheleia-inhibit' in .dir-locals.el turns formatting off."
   (let ((dir (make-temp-file "lang-format" t)))
