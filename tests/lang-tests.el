@@ -347,12 +347,6 @@ as loading Magit for a file in a Git repository, does not run."
     (emacs-lisp-mode)
     (should-not (apheleia--get-formatters))))
 
-(ert-deftest lang-format-choice-is-safe-before-apheleia-loads ()
-  "A formatter chosen in .dir-locals.el is safe before Apheleia loads."
-  (should (safe-local-variable-p 'apheleia-formatter 'alejandra))
-  (should (safe-local-variable-p 'apheleia-formatter '(eglot alejandra)))
-  (should-not (safe-local-variable-p 'apheleia-formatter "alejandra")))
-
 (ert-deftest lang-format-keeps-project-indent ()
   "Prettier gets no indent width from Emacs, so the project's settings apply."
   (require 'apheleia)
@@ -517,18 +511,29 @@ replacement at the same place."
 (ert-deftest lang-nix-server-does-not-format ()
   "Nix keeps the mode's formatter after a server connects; .dir-locals.el may choose."
   (require 'eglot)
+  (require 'apheleia)
   (let ((dir (make-temp-file "lang-nix" t)))
     (with-current-buffer (find-file-noselect (expand-file-name "a.nix" dir))
       (cl-letf (((symbol-function 'eglot-managed-p) #'always)
                 ((symbol-function 'eglot-server-capable) #'always))
         (+lang--prefer-server-formatter))
-      (should (eq apheleia-formatter 'nixfmt))
+      (should-not apheleia-formatter)
+      (should (equal (apheleia--get-formatters) '(nixfmt)))
       (kill-buffer))
     (with-temp-file (expand-file-name ".dir-locals.el" dir)
       (insert "((nix-ts-mode . ((apheleia-formatter . alejandra))))\n"))
-    (with-current-buffer (find-file-noselect (expand-file-name "b.nix" dir))
-      (should (eq apheleia-formatter 'alejandra))
-      (kill-buffer))))
+    (let ((file (expand-file-name "b.nix" dir)))
+      (with-temp-file file (insert "{a=1;}\n"))
+      (with-current-buffer (find-file-noselect file)
+        (should (eq apheleia-formatter 'alejandra))
+        (should (assq 'alejandra apheleia-formatters))
+        (kill-buffer)))))
+
+(ert-deftest lang-format-choice-is-safe-before-apheleia-loads ()
+  "A formatter chosen in .dir-locals.el is safe before Apheleia loads."
+  (should (safe-local-variable-p 'apheleia-formatter 'alejandra))
+  (should (safe-local-variable-p 'apheleia-formatter '(eglot alejandra)))
+  (should-not (safe-local-variable-p 'apheleia-formatter "alejandra")))
 
 (ert-deftest lang-lean-abbrev-input ()
   "Typing \\a and a space in a Lean buffer inserts alpha."

@@ -222,10 +222,15 @@ Lisp indentation depends on which macros the session has loaded, so it is not a 
         (seq-remove (lambda (entry) (eq (cdr entry) 'lisp-indent))
                     apheleia-mode-alist)))
 
+(defvar-local +lang-server-formats t
+  "Non-nil means a language server that can format formats this buffer.
+A language module sets it to nil where servers format unlike the project.")
+
 (defun +lang--prefer-server-formatter ()
   "Format with the language server once it manages this buffer and can format.
 Keep a formatter already chosen for the buffer, as by .dir-locals.el."
-  (when (and (eglot-managed-p)
+  (when (and +lang-server-formats
+             (eglot-managed-p)
              (eglot-server-capable :documentFormattingProvider)
              (not (local-variable-p 'apheleia-formatter)))
     (setq-local apheleia-formatter 'eglot)))
