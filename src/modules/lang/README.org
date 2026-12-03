@@ -191,3 +191,77 @@ root and returns non-nil to start no server."
              (message "%s: %s did not start: %s" (car modes) (car contact)
                       (error-message-string err)))))))))
 #+end_src
+
+* Formatting
+
+Saving a file formats it with [[https://github.com/radian-software/apheleia][Apheleia]], which runs the formatter after the save, in the background, keeps point and saves again. Apheleia knows a formatter for most major modes. A language server that can format takes precedence while it manages the buffer, because it reads the project's settings: rust-analyzer gives rustfmt the crate's edition, which rustfmt alone does not read. A formatter that is not on PATH is skipped, as if there were none, because most files outside a devshell have none; a formatter that fails says so. In =.dir-locals.el=, set =apheleia-formatter= to choose a formatter, or =apheleia-inhibit= to t to format nothing.
+
+#+begin_src emacs-lisp
+(use-package apheleia :defer t
+  :defines apheleia-formatter
+  :init (+set apheleia-global-mode t)
+  :config
+  (+set apheleia-formatters
+        (cons '(eglot . +lang-format-with-server) apheleia-formatters)))
+
+(defun +lang--prefer-server-formatter ()
+  "Format with the language server while it manages this buffer and can format.
+Keep a formatter that .dir-locals.el chose."
+  (cond ((and (eglot-managed-p) (eglot-server-capable :documentFormattingProvider))
+         (unless (local-variable-p 'apheleia-formatter)
+           (setq-local apheleia-formatter 'eglot)))
+        ((eq apheleia-formatter 'eglot)
+         (kill-local-variable 'apheleia-formatter))))
+
+(add-hook 'eglot-managed-mode-hook #'+lang--prefer-server-formatter)
+#+end_src
+
+Apheleia gives a formatter a copy of the buffer. Ask the server for the edits that format the buffer, without waiting, and apply them to the copy.
+
+#+begin_src emacs-lisp
+(use-package eglot :ensure nil :defer t
+  :functions (eglot-server-capable eglot-path-to-uri eglot-range-region))
+(declare-function eglot--signal-textDocument/didChange "eglot")
+(declare-function jsonrpc-async-request "jsonrpc")
+(defvar eglot-move-to-linepos-function)
+
+(defun +lang--apply-edits (edits)
+  "Apply the LSP text EDITS to this buffer, last first, as Eglot does."
+  (pcase-dolist (`(,text ,beg . ,end)
+                 (mapcar (lambda (edit)
+                           (cons (plist-get edit :newText)
+                                 (eglot-range-region (plist-get edit :range) t)))
+                         (reverse edits)))
+    (goto-char beg)
+    (delete-region beg end)
+    (insert text)))
+
+(cl-defun +lang-format-with-server (&key buffer scratch callback &allow-other-keys)
+  "Format SCRATCH, a copy of BUFFER, as BUFFER's language server says.
+Then call CALLBACK, with an error if the request failed.  This is
+Apheleia's `eglot' formatter."
+  (cl-flet ((fail (reason)
+              (message "eglot: not formatted: %s" reason)
+              (funcall callback (cons 'error reason))))
+    (condition-case err
+        (with-current-buffer buffer
+          (let ((server (or (eglot-current-server) (error "No language server")))
+                (move eglot-move-to-linepos-function))
+            (eglot--signal-textDocument/didChange)
+            (jsonrpc-async-request
+             server :textDocument/formatting
+             (list :textDocument (list :uri (eglot-path-to-uri buffer-file-name))
+                   ;; The options that `eglot-format' sends.
+                   :options (list :tabSize tab-width
+                                  :insertSpaces (if indent-tabs-mode :json-false t)
+                                  :insertFinalNewline (if require-final-newline t :json-false)
+                                  :trimFinalNewlines (if delete-trailing-lines t :json-false)))
+             :success-fn (lambda (edits)
+                           (with-current-buffer scratch
+                             (let ((eglot-move-to-linepos-function move))
+                               (+lang--apply-edits edits)))
+                           (funcall callback))
+             :error-fn (lambda (error) (fail (plist-get error :message)))
+             :timeout-fn (lambda () (fail "the server did not answer")))))
+      (error (fail (error-message-string err))))))
+#+end_src

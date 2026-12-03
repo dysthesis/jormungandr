@@ -300,6 +300,121 @@ as loading Magit for a file in a Git repository, does not run."
       (should-not (buffer-local-value 'flymake-mode store))
       (mapc #'kill-buffer (list lisp text store)))))
 
+;;;; Formatting
+
+(defun lang-tests--wait (condition)
+  "Wait up to 10 s for CONDITION to return non-nil, and return its value."
+  (let ((deadline (+ (float-time) 10)) value)
+    (while (and (not (setq value (funcall condition))) (< (float-time) deadline))
+      (accept-process-output nil 0.05))
+    value))
+
+(ert-deftest lang-format-on-save ()
+  "Saving formats the file after the write and writes it again."
+  (let* ((file (expand-file-name "a.el" (make-temp-file "lang-format" t)))
+         (buffer (progn (with-temp-file file (insert "(defun f ()\n'x)\n"))
+                        (find-file-noselect file))))
+    (with-current-buffer buffer
+      (should apheleia-mode)
+      (goto-char (point-max))
+      (insert ";; End\n")
+      (save-buffer)
+      (should (lang-tests--wait
+               (lambda () (and (not (buffer-modified-p))
+                               (equal (with-temp-buffer (insert-file-contents file)
+                                                        (buffer-string))
+                                      "(defun f ()\n  'x)\n;; End\n")))))
+      (kill-buffer))))
+
+(ert-deftest lang-format-off-from-dir-locals ()
+  "`apheleia-inhibit' in .dir-locals.el turns formatting off."
+  (let ((dir (make-temp-file "lang-format" t)))
+    (with-temp-file (expand-file-name ".dir-locals.el" dir)
+      (insert "((nil . ((apheleia-inhibit . t))))\n"))
+    (with-current-buffer (find-file-noselect (expand-file-name "a.el" dir))
+      (should-not apheleia-mode)
+      (kill-buffer))))
+
+(ert-deftest lang-format-prefers-server ()
+  "A server that can format replaces the mode's formatter while it manages the buffer.
+A formatter chosen in .dir-locals.el stays."
+  (require 'eglot)
+  (dolist (case '((nil nil eglot) (black nil black) (nil t nil)))
+    (pcase-let ((`(,chosen ,incapable ,expected) case))
+      (with-temp-buffer
+        (when chosen (setq-local apheleia-formatter chosen))
+        (cl-letf (((symbol-function 'eglot-managed-p) #'always)
+                  ((symbol-function 'eglot-server-capable) (lambda (&rest _) (not incapable))))
+          (+lang--prefer-server-formatter))
+        (should (eq apheleia-formatter expected))
+        (cl-letf (((symbol-function 'eglot-managed-p) #'ignore))
+          (+lang--prefer-server-formatter))
+        (should (eq apheleia-formatter chosen))))))
+
+(defmacro lang-tests--server-formatting (reply &rest body)
+  "Run BODY with a stub server that calls the function named by REPLY.
+REPLY is :success-fn, :error-fn or :timeout-fn; the stub passes it
+`answer'.  Bind `messages' to the messages."
+  (declare (indent 1))
+  `(let (messages answer)
+     (require 'eglot)
+     (cl-letf (((symbol-function 'eglot-current-server) (lambda () 'server))
+               ((symbol-function 'eglot--signal-textDocument/didChange) #'ignore)
+               ((symbol-function 'jsonrpc-async-request)
+                (lambda (_server method _params &rest args)
+                  (should (eq method :textDocument/formatting))
+                  (if (eq ,reply :timeout-fn)
+                      (funcall (plist-get args ,reply))
+                    (funcall (plist-get args ,reply) answer))))
+               ((symbol-function 'message)
+                (lambda (format &rest args)
+                  (push (apply #'format-message format args) messages))))
+       ,@body)))
+
+(defun lang-tests--format-with-server (text)
+  "Format TEXT with `+lang-format-with-server'; return (RESULT ERROR)."
+  (let ((buffer (generate-new-buffer " lang-format"))
+        (scratch (generate-new-buffer " lang-format-scratch"))
+        result)
+    (unwind-protect
+        (progn
+          (with-current-buffer buffer
+            (insert text)
+            (setq buffer-file-name (expand-file-name "a.rs" temporary-file-directory)))
+          (with-current-buffer scratch (insert text))
+          (+lang-format-with-server
+           :buffer buffer :scratch scratch
+           :callback (lambda (&optional err)
+                       (setq result (list (with-current-buffer scratch (buffer-string)) err))))
+          result)
+      (with-current-buffer buffer (set-buffer-modified-p nil))
+      (mapc #'kill-buffer (list buffer scratch)))))
+
+(ert-deftest lang-format-with-server-applies-edits ()
+  "Server edits apply in UTF-16 columns, and inserts at one place keep their order."
+  (lang-tests--server-formatting :success-fn
+    (setq answer
+          (vector '(:range (:start (:line 0 :character 3) :end (:line 0 :character 4))
+                   :newText " = ")
+                  '(:range (:start (:line 1 :character 0) :end (:line 1 :character 0))
+                   :newText "a")
+                  '(:range (:start (:line 1 :character 0) :end (:line 1 :character 0))
+                   :newText "b")))
+    (should (equal (lang-tests--format-with-server "😀x=1\nc\n")
+                   '("😀x = 1\nabc\n" nil)))
+    (should-not messages)))
+
+(ert-deftest lang-format-with-server-reports-failure ()
+  "A failed or unanswered request is a message and an error for Apheleia."
+  (lang-tests--server-formatting :error-fn
+    (setq answer '(:code -32603 :message "Failed to spawn rustfmt"))
+    (should (equal (lang-tests--format-with-server "x\n")
+                   '("x\n" (error . "Failed to spawn rustfmt"))))
+    (should (equal messages '("eglot: not formatted: Failed to spawn rustfmt"))))
+  (lang-tests--server-formatting :timeout-fn
+    (should (equal (cadr (lang-tests--format-with-server "x\n"))
+                   '(error . "the server did not answer")))))
+
 ;;;; Nix and Lean
 
 (ert-deftest lang-nix-highlighting ()
