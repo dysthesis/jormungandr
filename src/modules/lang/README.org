@@ -305,13 +305,29 @@ root and returns non-nil to start no server."
 
 Saving a file formats it with [[https://github.com/radian-software/apheleia][Apheleia]], which runs the formatter after the save, in the background, keeps point and saves again. Apheleia knows a formatter for most major modes. A language server that can format takes precedence once it manages the buffer, because it reads the project's settings: rust-analyzer gives rustfmt the crate's edition, which rustfmt alone does not read, once it has loaded the workspace; a save in the seconds before that may format as edition 2015, and the next save corrects it. It stays the formatter if the server stops, so that a save says it did not format rather than use a formatter that disagrees with the project. A formatter that is not on PATH is skipped, as if there were none, because most files outside a devshell have none. Apheleia runs mix and stree through a script that is always on PATH, so look for the program itself; a formatter or server that fails says so. Remote and narrowed buffers are not formatted. In =.dir-locals.el=, set =apheleia-formatter= to choose a formatter, or =apheleia-inhibit= to t to format nothing.
 
-Some of Apheleia's formatters are Emacs commands, such as Lisp indentation and =bibtex-reformat=. Their result depends on the session: indentation on which macros have loaded, =bibtex-reformat= on =bibtex-entry-format=, which drops empty fields. So no mode uses them, and Lisp and BibTeX files keep their layout. Emacs 31's Tree-sitter modes name extra parent modes, which Apheleia takes as the mode's own: HTML gets the CSS formatter, through =mhtml-ts-mode='s CSS parent, HEEx templates the HTML one, which quotes their dynamic attributes, and LESS the CSS one. Name their formatters. Formatters read the project's settings, such as =.prettierrc=, so do not pass them Emacs's indent width, which would override those settings. Apheleia marks =apheleia-formatter= safe only when it loads, at the first save, so mark it at startup; otherwise =.dir-locals.el= asks about it. Apheleia has no entry for alejandra, a common Nix formatter, so add one. alejandra reads =alejandra.toml= from its working directory only, which is the file's, so name the project's file.
+Some of Apheleia's formatters are Emacs commands, such as Lisp indentation and =bibtex-reformat=. Their result depends on the session: indentation on which macros have loaded, =bibtex-reformat= on =bibtex-entry-format=, which drops empty fields. So no mode uses them, and Lisp and BibTeX files keep their layout. Emacs 31's Tree-sitter modes name extra parent modes, which Apheleia takes as the mode's own: HTML gets the CSS formatter, through =mhtml-ts-mode='s CSS parent, HEEx templates the HTML one, which quotes their dynamic attributes, and LESS the CSS one. Name their formatters. Formatters read the project's settings, such as =.prettierrc=, so do not pass them Emacs's indent width, which would override those settings. Apheleia marks =apheleia-formatter= safe only when it loads, at the first save, so mark it at startup; otherwise =.dir-locals.el= asks about it. Apheleia has no entry for alejandra, a common Nix formatter, so add one. alejandra reads =alejandra.toml= from its working directory only, which is the file's, so name the project's file. A Nix project's devshell supplies nixfmt or alejandra, so Nix files use the one that comes first on the buffer's PATH, at each save. The devshell's directories come before the user's, so its formatter wins. With neither, Apheleia skips nixfmt.
 
 #+begin_src emacs-lisp
 (defun +lang--alejandra-config ()
   "Return alejandra's option for the nearest alejandra.toml, or nil."
   (when-let* ((dir (locate-dominating-file default-directory "alejandra.toml")))
     (list "--experimental-config" (expand-file-name "alejandra.toml" dir))))
+
+(defun +lang--alejandra-command ()
+  "Return alejandra's command for this buffer."
+  `("alejandra" "--quiet" ,@(+lang--alejandra-config) "-"))
+
+(defun +lang--nix-formatter-command ()
+  "Return the command of the Nix formatter that comes first on PATH.
+Return nixfmt's if there is neither, so that Apheleia skips it."
+  (if (equal (seq-some (lambda (dir)
+                         (seq-find (lambda (program)
+                                     (file-executable-p (expand-file-name program dir)))
+                                   '("nixfmt" "alejandra")))
+                       exec-path)
+             "alejandra")
+      (+lang--alejandra-command)
+    (list "nixfmt")))
 
 (use-package apheleia :defer t
   :defines apheleia-formatter
@@ -325,13 +341,15 @@ Some of Apheleia's formatters are Emacs commands, such as Lisp indentation and =
   :config
   (+set apheleia-formatters
         (append '((eglot . +lang-format-with-server)
-                  (alejandra "alejandra" "--quiet" (+lang--alejandra-config) "-")
+                  (alejandra (+lang--alejandra-command))
+                  (nix (+lang--nix-formatter-command))
                   (prettier-less "apheleia-npx" "prettier" "--stdin-filepath" filepath
                                  "--parser=less"))
                 apheleia-formatters)
         apheleia-mode-alist
         (append
-         '((mhtml-ts-mode . prettier-html)
+         '((nix-ts-mode . nix)
+           (mhtml-ts-mode . prettier-html)
            (heex-ts-mode . mix-format)
            (less-css-mode . prettier-less))
          ;; Keep only formatters that are programs, not Emacs functions.
