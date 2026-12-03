@@ -235,20 +235,23 @@ Loading Eglot takes 120 to 200 ms and cannot be split, so connect in idle time, 
 
 (defun +lang--when-ready (name buffer function)
   "Call FUNCTION in BUFFER in idle time, once direnv has loaded the environment.
-Skip it if BUFFER no longer edits its own file.  NAME identifies the
-work in reports."
-  (plus-defer-function
-   '+lang name
-   (lambda ()
-     (when (buffer-live-p buffer)
-       (with-current-buffer buffer
-         (cond ((not (+lang--own-file-p)))
-               ;; envrc has no hook for a finished load, so try again later.
-               ((+direnv-pending-p)
-                (run-with-timer 1 nil #'+lang--when-ready name buffer function))
-               (t (funcall function)))))
-     nil)
-   t))
+Skip it if BUFFER no longer edits its own file, or has another major
+mode, whose hooks queue their own steps.  NAME identifies the work in
+reports."
+  (let ((mode (buffer-local-value 'major-mode buffer)))
+    (plus-defer-function
+     '+lang name
+     (lambda ()
+       (when (buffer-live-p buffer)
+         (with-current-buffer buffer
+           (cond ((not (eq major-mode mode)))
+                 ((not (+lang--own-file-p)))
+                 ;; envrc has no hook for a finished load, so try again later.
+                 ((+direnv-pending-p)
+                  (run-with-timer 1 nil #'+lang--when-ready name buffer function))
+                 (t (funcall function)))))
+       nil)
+     t)))
 
 (defun +lang-connect-when-idle (modes contacts language-ids &optional skip)
   "Queue a connection of this buffer to a language server for MODES.
