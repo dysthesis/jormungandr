@@ -529,6 +529,16 @@ replacement at the same place."
         (should (assq 'alejandra apheleia-formatters))
         (kill-buffer)))))
 
+(ert-deftest lang-alejandra-finds-project-config ()
+  "alejandra gets the nearest alejandra.toml, also from a subdirectory."
+  (let* ((root (file-name-as-directory (make-temp-file "lang-alejandra" t)))
+         (default-directory (expand-file-name "sub/" root)))
+    (make-directory default-directory)
+    (should-not (+lang--alejandra-config))
+    (with-temp-file (expand-file-name "alejandra.toml" root))
+    (should (equal (+lang--alejandra-config)
+                   (list "--experimental-config" (expand-file-name "alejandra.toml" root))))))
+
 (ert-deftest lang-format-choice-is-safe-before-apheleia-loads ()
   "A formatter chosen in .dir-locals.el is safe before Apheleia loads."
   (should (safe-local-variable-p 'apheleia-formatter 'alejandra))
