@@ -107,6 +107,17 @@ Bind `queued' to the deferred work and `messages' to the messages."
                                    '("rust-analyzer") '("rust" "rust")))))
         (mapc #'kill-buffer (list a b))))))
 
+(ert-deftest rust-managed-buffer-is-not-an-attempt ()
+  "A file that another workspace's server manages leaves its root untried."
+  (require 'eglot)
+  (let ((dir (rust-tests--copy)))
+    (rust-tests--with '("cargo" "rust-analyzer")
+      (let ((buffer (rust-tests--visit (expand-file-name "demo/src/main.rs" dir))))
+        (cl-letf (((symbol-function 'eglot-managed-p) #'always))
+          (funcall (nth 1 (car queued))))
+        (should-not +rust--attempted)
+        (kill-buffer buffer)))))
+
 (ert-deftest rust-connect-failure-is-a-message ()
   "A server that cannot start leaves a message and no process.
 The check has no rust-analyzer, so the real start fails."

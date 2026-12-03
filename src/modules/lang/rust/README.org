@@ -108,25 +108,26 @@ Files under =$CARGO_HOME= and other read-only roots, which Xref often opens, do 
        root (or (getenv "CARGO_HOME") (expand-file-name "~/.cargo")))))
 
 (defun +rust--connect (root)
-  "Connect this buffer to rust-analyzer, if workspace ROOT had no attempt."
-  (unless (member root +rust--attempted)
+  "Connect this buffer to rust-analyzer, if workspace ROOT had no attempt.
+A buffer that another workspace's server already manages, as after an
+Xref jump into a path dependency, does not count as an attempt."
+  ;; The atomic step pays for loading Eglot; its predicates are not autoloaded.
+  (require 'eglot)
+  (unless (or (member root +rust--attempted) (eglot-managed-p) (eglot-current-server))
     (push root +rust--attempted)
     (if (not (and (executable-find "rust-analyzer") (executable-find "cargo")))
         (message "rust: no rust-analyzer or cargo on PATH; %s has no language server"
                  (abbreviate-file-name root))
-      ;; The atomic step pays for loading Eglot; its predicates are not autoloaded.
-      (require 'eglot)
-      (unless (or (eglot-managed-p) (eglot-current-server))
-        (let ((before (process-list)))
-          (condition-case err
-              (eglot '(rust-ts-mode rust-mode)
-                     (let ((eglot-lsp-context t)) (project-current))
-                     'eglot-lsp-server '("rust-analyzer") '("rust" "rust"))
-            (error
-             ;; A failed start leaves Eglot's stderr pipe open.
-             (mapc #'delete-process (seq-difference (process-list) before))
-             (message "rust: rust-analyzer did not start: %s"
-                      (error-message-string err)))))))))
+      (let ((before (process-list)))
+        (condition-case err
+            (eglot '(rust-ts-mode rust-mode)
+                   (let ((eglot-lsp-context t)) (project-current))
+                   'eglot-lsp-server '("rust-analyzer") '("rust" "rust"))
+          (error
+           ;; A failed start leaves Eglot's stderr pipe open.
+           (mapc #'delete-process (seq-difference (process-list) before))
+           (message "rust: rust-analyzer did not start: %s"
+                    (error-message-string err))))))))
 
 (defun +rust-maybe-connect ()
   "Queue a rust-analyzer connection for this buffer's Cargo workspace."
