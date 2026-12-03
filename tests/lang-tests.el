@@ -312,7 +312,8 @@ as loading Magit for a file in a Git repository, does not run."
       (mapc #'kill-buffer (list lisp gone off text store locked)))))
 
 (defun lang-tests--yaml-report (output &optional status text)
-  "Check TEXT with a yamllint that prints OUTPUT and exits with STATUS.
+  "Check TEXT with a yamllint that prints OUTPUT and exits with STATUS,
+or is killed if STATUS is `killed'.
 Return the reports, each as a list of (LINE TYPE MESSAGE), or the
 symbol `panic'."
   (let* ((bin (make-temp-file "lang-yamllint" t))
@@ -321,7 +322,7 @@ symbol `panic'."
          reports)
     (with-temp-file script
       (insert "#!/bin/sh\ncat >/dev/null\nprintf '%s' " (shell-quote-argument output)
-              (format "\nexit %d\n" (or status 1))))
+              (if (eq status 'killed) "\nkill -9 $$\n" (format "\nexit %d\n" (or status 1)))))
     (set-file-modes script #o755)
     (with-temp-buffer
       (insert (or text "a: 1\nb: 2\nc: 3\n"))
@@ -353,6 +354,8 @@ A failed yamllint is a failure, not a clean file."
   (dolist (status '(1 255))
     (should (equal (lang-tests--yaml-report "invalid config" status)
                    '(((1 :error "yamllint failed: invalid config"))))))
+  (should (equal (lang-tests--yaml-report "" 'killed)
+                 '(((1 :error "yamllint failed: ")))))
   ;; A problem past the last character still covers one.
   (let ((report (car (lang-tests--yaml-report "stdin:2:1: [error] syntax error (syntax)\n"
                                                1 "a: [1, 2\n"))))
