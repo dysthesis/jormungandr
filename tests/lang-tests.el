@@ -385,6 +385,20 @@ as loading Magit for a file in a Git repository, does not run."
                            (mapcar (lambda (arg) (if (consp arg) (eval arg t) arg))
                                    (alist-get 'prettier-javascript apheleia-formatters)))))))
 
+(ert-deftest lang-format-error-does-not-stop-saves ()
+  "An unknown formatter is a message, and the other buffers still save."
+  (let* ((dir (make-temp-file "lang-format" t))
+         (a (find-file-noselect (expand-file-name "a.txt" dir)))
+         (b (find-file-noselect (expand-file-name "b.txt" dir))))
+    (with-current-buffer a
+      (setq-local apheleia-formatter 'lang-tests-no-such-formatter)
+      (insert "a\n"))
+    (with-current-buffer b (insert "b\n"))
+    (save-some-buffers t (lambda () (memq (current-buffer) (list a b))))
+    (should-not (buffer-modified-p a))
+    (should-not (buffer-modified-p b))
+    (mapc #'kill-buffer (list a b))))
+
 (ert-deftest lang-format-off-from-dir-locals ()
   "`apheleia-inhibit' in .dir-locals.el turns formatting off."
   (let ((dir (make-temp-file "lang-format" t)))
