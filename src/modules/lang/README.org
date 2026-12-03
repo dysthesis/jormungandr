@@ -30,6 +30,20 @@ The built-in Flymake 1.4.6 names this option differently, so use the ELPA packag
   :init (+set flymake-inline-diagnostics '((current-line . short) (t))))
 #+end_src
 
+Flymake checks each file you can edit whose major mode has a checker, such as Emacs Lisp, Python, shell, Ruby and YAML. A checker whose program is not on PATH turns itself off. While a language server manages the buffer, Eglot replaces the mode's checkers with the server's. Loading Flymake takes about 40 ms, so start it in idle time.
+
+#+begin_src emacs-lisp
+(defun +lang-check-when-idle ()
+  "Queue Flymake for this buffer if it is a file you can edit with a checker."
+  (when (and (+lang--own-file-p) (bound-and-true-p flymake-diagnostic-functions))
+    (let ((buffer (current-buffer)))
+      (+defer start-flymake :atomic
+        (when (buffer-live-p buffer)
+          (with-current-buffer buffer (flymake-mode 1)))))))
+
+(add-hook 'after-change-major-mode-hook #'+lang-check-when-idle)
+#+end_src
+
 * Compilation output
 
 Raw ANSI codes hide error locations from =next-error=, and converting them to faces made the output filter three times slower. Ask for plain output instead.
@@ -112,7 +126,7 @@ Servers send references unordered.
 
 * Connecting in idle time
 
-Loading Eglot takes 120 to 200 ms and cannot be split, so connect in idle time, after direnv supplies the devshell. Each project gets one automatic attempt per session. Files in read-only directories, such as the Nix store, do not start a server.
+Loading Eglot takes 120 to 200 ms and cannot be split, so connect in idle time, after direnv supplies the devshell. Each project gets one automatic attempt per session. Files in read-only directories, such as the Nix store, do not start a server or Flymake.
 
 #+begin_src emacs-lisp
 (use-package +direnv :demand t)
@@ -122,15 +136,19 @@ Loading Eglot takes 120 to 200 ms and cannot be split, so connect in idle time, 
 (defvar +lang--attempted nil
   "Projects that have had an automatic connection, as (ROOT . MODES).")
 
+(defun +lang--own-file-p ()
+  "Return non-nil if this buffer visits a local file in a writable directory."
+  (when-let* ((file buffer-file-name))
+    (and (not (file-remote-p file))
+         (file-writable-p (file-name-directory file)))))
+
 (defun +lang-connect-when-idle (modes contacts language-ids &optional skip)
   "Queue a connection of this buffer to a language server for MODES.
 CONTACTS is a list of commands, such as ((\"nil\") (\"nixd\")).  Use
 the first whose program is on the buffer's PATH.  LANGUAGE-IDS are
 as in `eglot'.  If SKIP is non-nil, it is called with the project
 root and returns non-nil to start no server."
-  (when-let* ((file buffer-file-name)
-              ((not (file-remote-p file)))
-              ((file-writable-p (file-name-directory file))))
+  (when (+lang--own-file-p)
     (+lang--queue-connect (current-buffer) modes contacts language-ids skip)))
 
 (defun +lang--queue-connect (buffer &rest args)
