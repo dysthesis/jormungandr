@@ -311,6 +311,34 @@ as loading Magit for a file in a Git repository, does not run."
       (with-current-buffer gone (set-buffer-modified-p nil))
       (mapc #'kill-buffer (list lisp gone off text store locked)))))
 
+(defun lang-tests--yaml-report (output)
+  "Check a YAML buffer with a yamllint that prints OUTPUT; return the reports."
+  (let* ((bin (make-temp-file "lang-yamllint" t))
+         (script (expand-file-name "yamllint" bin))
+         (exec-path (cons bin exec-path))
+         reports)
+    (with-temp-file script
+      (insert "#!/bin/sh\ncat >/dev/null\nprintf '%s' " (shell-quote-argument output) "\nexit 1\n"))
+    (set-file-modes script #o755)
+    (with-temp-buffer
+      (insert "a: 1\nb: 2\nc: 3\n")
+      (yaml-ts-mode)
+      (should (memq #'+lang--yaml-flymake flymake-diagnostic-functions))
+      (+lang--yaml-flymake (lambda (diagnostics &rest _) (push diagnostics reports)))
+      (lang-tests--wait (lambda () (not (process-live-p yaml-ts-mode--flymake-process))))
+      (accept-process-output nil 0.1))
+    reports))
+
+(ert-deftest lang-yaml-checker-reports-once ()
+  "The YAML checker reports once with every problem, and once when there are none."
+  (let ((reports (lang-tests--yaml-report
+                  (concat "stdin:1:1: [error] one (x)\n"
+                          "stdin:2:1: [warning] two (y)\n"
+                          "stdin:3:1: [error] three (z)\n"))))
+    (should (= 1 (length reports)))
+    (should (= 3 (length (car reports)))))
+  (should (equal (lang-tests--yaml-report "") '(nil))))
+
 ;;;; Formatting
 
 (defun lang-tests--wait (condition)
