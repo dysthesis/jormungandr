@@ -45,6 +45,17 @@ Flymake checks each file you can edit whose major mode has a checker, such as Py
 (add-hook 'after-change-major-mode-hook #'+lang-check-when-idle)
 #+end_src
 
+Emacs's HTML checker runs tidy, an HTML 4 era validator: it marks valid modern HTML, such as custom elements, partials and =hx-= attributes, as errors, and leaves a buffer behind for each check it cancels. So HTML has no checker.
+
+#+begin_src emacs-lisp
+(declare-function mhtml-ts-mode-flymake-mhtml "mhtml-ts-mode")
+(defun +lang--no-tidy ()
+  "Remove the tidy checker from this HTML buffer."
+  (remove-hook 'flymake-diagnostic-functions #'mhtml-ts-mode-flymake-mhtml t))
+
+(add-hook 'mhtml-ts-mode-hook #'+lang--no-tidy)
+#+end_src
+
 A new major mode, as on a revert, forgets Flymake's records but not its overlays, which then stay after every later check. Turn Flymake off first, which removes them.
 
 #+begin_src emacs-lisp
