@@ -413,6 +413,16 @@ A failed yamllint is a failure, not a clean file."
     (python-ts-mode)
     (should (apheleia--get-formatters))))
 
+(ert-deftest lang-format-web-templates ()
+  "Modes with extra parent modes get their own formatter, not a parent's."
+  (require 'apheleia)
+  (pcase-dolist (`(,mode ,formatter) '((mhtml-ts-mode prettier-html)
+                                       (heex-ts-mode mix-format)
+                                       (css-ts-mode prettier-css)))
+    (with-temp-buffer
+      (funcall mode)
+      (should (equal (list mode (apheleia--get-formatters)) (list mode (list formatter)))))))
+
 (ert-deftest lang-format-keeps-project-indent ()
   "Prettier gets no indent width from Emacs, so the project's settings apply."
   (require 'apheleia)
