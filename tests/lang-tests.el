@@ -285,6 +285,21 @@ as loading Magit for a file in a Git repository, does not run."
                          (file-name-as-directory dir))))
         (mapc #'kill-buffer (list loose buffer))))))
 
+;;;; Checking
+
+(ert-deftest lang-check-editable-files-with-a-checker ()
+  "Flymake starts in idle time only in an editable file whose mode has a checker."
+  (lang-tests--connecting nil
+    (let ((lisp (lang-tests--visit "a.el"))
+          (text (lang-tests--visit "a.txt"))
+          (store (find-file-noselect (locate-library "plus.el"))))
+      (should (= 1 (length queued)))
+      (lang-tests--run queued)
+      (should (buffer-local-value 'flymake-mode lisp))
+      (should-not (buffer-local-value 'flymake-mode text))
+      (should-not (buffer-local-value 'flymake-mode store))
+      (mapc #'kill-buffer (list lisp text store)))))
+
 ;;;; Nix and Lean
 
 (ert-deftest lang-nix-highlighting ()
