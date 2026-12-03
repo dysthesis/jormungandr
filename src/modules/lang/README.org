@@ -226,21 +226,36 @@ Apheleia gives a formatter a copy of the buffer. Ask the server for the edits th
 
 #+begin_src emacs-lisp
 (use-package eglot :ensure nil :defer t
-  :functions (eglot-server-capable eglot-path-to-uri eglot-range-region))
+  :functions (eglot-server-capable eglot-path-to-uri))
 (declare-function eglot--signal-textDocument/didChange "eglot")
 (declare-function jsonrpc-async-request "jsonrpc")
 (defvar eglot-move-to-linepos-function)
 
 (defun +lang--apply-edits (edits)
-  "Apply the LSP text EDITS to this buffer, last first, as Eglot does."
-  (pcase-dolist (`(,text ,beg . ,end)
-                 (mapcar (lambda (edit)
-                           (cons (plist-get edit :newText)
-                                 (eglot-range-region (plist-get edit :range) t)))
-                         (reverse edits)))
-    (goto-char beg)
-    (delete-region beg end)
-    (insert text)))
+  "Apply the LSP text EDITS to this buffer.
+Find every position in one pass from the start, then edit from the
+end, where an edit does not move the text that the others name.
+Edits at one place keep their order."
+  (let ((line 0) regions)
+    (cl-flet ((move (position)
+                (forward-line (- (plist-get position :line) line))
+                (setq line (plist-get position :line))
+                (unless (eobp)
+                  (funcall eglot-move-to-linepos-function (plist-get position :character)))
+                (point)))
+      (goto-char (point-min))
+      (dolist (edit (sort (append edits nil)
+                          :key (lambda (edit)
+                                 (let ((start (plist-get (plist-get edit :range) :start)))
+                                   (list (plist-get start :line) (plist-get start :character))))))
+        (let* ((range (plist-get edit :range))
+               (beg (move (plist-get range :start))))
+          (push (list beg (move (plist-get range :end)) (plist-get edit :newText))
+                regions))))
+    (pcase-dolist (`(,beg ,end ,text) regions)
+      (goto-char beg)
+      (delete-region beg end)
+      (insert text))))
 
 (cl-defun +lang-format-with-server (&key buffer scratch callback &allow-other-keys)
   "Format SCRATCH, a copy of BUFFER, as BUFFER's language server says.
