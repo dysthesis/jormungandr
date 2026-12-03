@@ -30,13 +30,17 @@ The built-in Flymake 1.4.6 names this option differently, so use the ELPA packag
   :init (+set flymake-inline-diagnostics '((current-line . short) (t))))
 #+end_src
 
-Flymake checks each file you can edit whose major mode has a checker, such as Python, shell, Ruby and YAML. Emacs Lisp gets checkdoc only; byte compilation runs the file's macros, so it waits for =trusted-content=. A checker whose program is not on PATH turns itself off and says so in the Flymake log. While a language server manages the buffer, Eglot replaces the mode's checkers with the server's. Loading Flymake takes about 40 ms, so start it in idle time, after direnv supplies the devshell's checkers; see [[*Connecting in idle time][Connecting in idle time]].
+Flymake checks each file you can edit whose major mode has a checker, such as Python, shell, Ruby and YAML. Emacs Lisp gets checkdoc only; byte compilation runs the file's macros, so it waits for =trusted-content=. A checker whose program is not on PATH turns itself off and says so in the Flymake log. While a language server manages the buffer, Eglot replaces the mode's checkers with the server's. Loading Flymake takes about 40 ms, so start it in idle time, after direnv supplies the devshell's checkers; see [[*Connecting in idle time][Connecting in idle time]]. If you or =.dir-locals.el= turn Flymake on or off in the buffer before then, that choice stands.
 
 #+begin_src emacs-lisp
 (defun +lang-check-when-idle ()
   "Queue Flymake for this buffer if it is a file you can edit with a checker."
   (when (and (+lang--own-file-p) (bound-and-true-p flymake-diagnostic-functions))
-    (+lang--when-ready 'start-flymake (current-buffer) (lambda () (flymake-mode 1)))))
+    (+lang--when-ready 'start-flymake (current-buffer)
+                       (lambda ()
+                         ;; Only a toggle in this buffer makes the mode variable local.
+                         (unless (local-variable-p 'flymake-mode)
+                           (flymake-mode 1))))))
 
 (add-hook 'after-change-major-mode-hook #'+lang-check-when-idle)
 #+end_src
