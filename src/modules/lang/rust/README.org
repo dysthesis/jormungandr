@@ -195,6 +195,21 @@ CALLBACK and ARGS are as in `eldoc-documentation-functions'."
 (add-hook 'eglot-managed-mode-hook #'+rust--use-hover-echo)
 #+end_src
 
+** One checker per file
+
+=rust-ts-mode='s own checker reads one file, so in a Cargo workspace it cannot resolve the crate's modules and reports false errors. There, rust-analyzer alone checks the code.
+
+#+begin_src emacs-lisp
+(declare-function rust-ts-flymake "rust-ts-mode")
+(defun +rust--leave-checks-to-server ()
+  "Remove the single-file checker from a buffer in a Cargo workspace."
+  (when-let* ((file buffer-file-name)
+              ((+rust-workspace-root (file-name-directory file))))
+    (remove-hook 'flymake-diagnostic-functions #'rust-ts-flymake t)))
+
+(add-hook 'rust-ts-mode-hook #'+rust--leave-checks-to-server)
+#+end_src
+
 ** One diagnostic per problem
 
 After a save, =cargo check= can repeat a rust-analyzer diagnostic. Drop the rustc one when rust-analyzer reports the same code on overlapping text, because rust-analyzer's follows edits. Eglot sends its own diagnostics first, then the =cargo check= ones.

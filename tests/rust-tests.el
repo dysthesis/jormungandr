@@ -398,6 +398,20 @@ indents as in real code."
   (let ((+rust--last-run nil))
     (should-error (+rust-run-last) :type 'user-error)))
 
+(ert-deftest rust-workspace-files-skip-single-file-checker ()
+  "Only a Rust file outside a Cargo workspace keeps rust-ts-mode's checker."
+  (let ((loose (expand-file-name "loose.rs" (make-temp-file "rust-loose" t)))
+        (member (expand-file-name "model/src/lib.rs" rust-tests--fixture)))
+    (dolist (case `((,loose t) (,member nil)))
+      (with-temp-buffer
+        (setq buffer-file-name (car case))
+        (rust-ts-mode)
+        (should (eq (and (memq #'rust-ts-flymake
+                               (bound-and-true-p flymake-diagnostic-functions))
+                         t)
+                    (cadr case)))
+        (set-buffer-modified-p nil)))))
+
 (ert-deftest rust-format-on-save-follows-eglot ()
   "Only a Rust buffer that Eglot manages formats before saving."
   (with-temp-buffer
