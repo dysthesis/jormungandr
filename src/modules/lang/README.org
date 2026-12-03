@@ -56,7 +56,7 @@ A new major mode, as on a revert, forgets Flymake's records but not its overlays
 (add-hook 'change-major-mode-hook #'+lang--stop-checks)
 #+end_src
 
-Emacs's YAML checker reports once for each problem, each time with all the problems so far, and finds each problem's line from the start of the buffer, so a large file with many problems blocks Emacs for minutes. It never reports a file with no problems, so fixed problems stay shown. Replace it: report once, when yamllint exits, and find the lines in one pass. yamllint exits with a nonzero status only with problems to show; a nonzero status without them is a failure, such as a bad =.yamllint= or a crash. Show the failure on the first line rather than a clean file, and keep the checker on, so it clears once the cause is fixed. A problem at the very end of the buffer covers the last character, because Flymake drops an empty region.
+Emacs's YAML checker reports once for each problem, each time with all the problems so far, and finds each problem's line from the start of the buffer, so a large file with many problems blocks Emacs for minutes. It never reports a file with no problems, so fixed problems stay shown. Replace it: report once, when yamllint exits, and find the lines in one pass. yamllint exits with a nonzero status only with problems to show; a nonzero status without them is a failure, such as a bad =.yamllint=, a crash or a signal. Show the failure on the first line rather than a clean file, and keep the checker on, so it clears once the cause is fixed. A problem at the very end of the buffer covers the last character, because Flymake drops an empty region.
 
 #+begin_src emacs-lisp
 (declare-function yaml-ts-mode-flymake "yaml-ts-mode")
@@ -107,7 +107,7 @@ Emacs's YAML checker reports once for each problem, each time with all the probl
              (unless (process-live-p process)
                (unwind-protect
                    ;; A newer check replaces the process; its result is obsolete.
-                   (when (and (eq (process-status process) 'exit)
+                   (when (and (memq (process-status process) '(exit signal))
                               (buffer-live-p source)
                               (eq process (buffer-local-value '+lang--yamllint source)))
                      (with-current-buffer (process-buffer process)
