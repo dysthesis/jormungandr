@@ -398,8 +398,10 @@ indents as in real code."
   (let ((+rust--last-run nil))
     (should-error (+rust-run-last) :type 'user-error)))
 
-(ert-deftest rust-workspace-files-skip-single-file-checker ()
-  "Only a Rust file outside a Cargo workspace keeps rust-ts-mode's checker."
+(defvar apheleia-formatter)
+(ert-deftest rust-workspace-files-skip-single-file-tools ()
+  "Only a Rust file outside a Cargo workspace keeps the single-file checker.
+In a workspace, rust-analyzer is the formatter even before it connects."
   (let ((loose (expand-file-name "loose.rs" (make-temp-file "rust-loose" t)))
         (member (expand-file-name "model/src/lib.rs" rust-tests--fixture)))
     (dolist (case `((,loose t) (,member nil)))
@@ -410,6 +412,7 @@ indents as in real code."
                                (bound-and-true-p flymake-diagnostic-functions))
                          t)
                     (cadr case)))
+        (should (eq apheleia-formatter (if (cadr case) nil 'eglot)))
         (set-buffer-modified-p nil)))))
 
 (ert-deftest rust-eglot-policy ()
