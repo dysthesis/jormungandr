@@ -276,7 +276,7 @@ root and returns non-nil to start no server."
 
 Saving a file formats it with [[https://github.com/radian-software/apheleia][Apheleia]], which runs the formatter after the save, in the background, keeps point and saves again. Apheleia knows a formatter for most major modes. A language server that can format takes precedence once it manages the buffer, because it reads the project's settings: rust-analyzer gives rustfmt the crate's edition, which rustfmt alone does not read. It stays the formatter if the server stops, so that a save says it did not format rather than use a formatter that disagrees with the project. A formatter that is not on PATH is skipped, as if there were none, because most files outside a devshell have none; a formatter or server that fails says so. Remote and narrowed buffers are not formatted. In =.dir-locals.el=, set =apheleia-formatter= to choose a formatter, or =apheleia-inhibit= to t to format nothing.
 
-Lisp indentation depends on which macros the session has loaded, so it is not a stable format; Lisp files keep their layout. Formatters read the project's settings, such as =.prettierrc=, so do not pass them Emacs's indent width, which would override those settings. Apheleia marks =apheleia-formatter= safe only when it loads, at the first save, so mark it at startup; otherwise =.dir-locals.el= asks about it. Apheleia has no entry for alejandra, a common Nix formatter, so add one. alejandra reads =alejandra.toml= from its working directory only, which is the file's, so name the project's file.
+Some of Apheleia's formatters are Emacs commands, such as Lisp indentation and =bibtex-reformat=. Their result depends on the session: indentation on which macros have loaded, =bibtex-reformat= on =bibtex-entry-format=, which drops empty fields. So no mode uses them, and Lisp and BibTeX files keep their layout. Formatters read the project's settings, such as =.prettierrc=, so do not pass them Emacs's indent width, which would override those settings. Apheleia marks =apheleia-formatter= safe only when it loads, at the first save, so mark it at startup; otherwise =.dir-locals.el= asks about it. Apheleia has no entry for alejandra, a common Nix formatter, so add one. alejandra reads =alejandra.toml= from its working directory only, which is the file's, so name the project's file.
 
 #+begin_src emacs-lisp
 (defun +lang--alejandra-config ()
@@ -298,7 +298,10 @@ Lisp indentation depends on which macros the session has loaded, so it is not a 
                   (alejandra "alejandra" "--quiet" (+lang--alejandra-config) "-"))
                 apheleia-formatters)
         apheleia-mode-alist
-        (seq-remove (lambda (entry) (eq (cdr entry) 'lisp-indent))
+        ;; Keep only formatters that are programs, not Emacs functions.
+        (seq-filter (lambda (entry)
+                      (seq-every-p (lambda (name) (consp (alist-get name apheleia-formatters)))
+                                   (ensure-list (cdr entry))))
                     apheleia-mode-alist)))
 
 ;; An error in `after-save-hook', such as an unknown formatter named in
