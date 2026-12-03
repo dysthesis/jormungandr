@@ -45,7 +45,7 @@ Flymake checks each file you can edit whose major mode has a checker, such as Py
 (add-hook 'after-change-major-mode-hook #'+lang-check-when-idle)
 #+end_src
 
-Emacs's YAML checker reports once for each problem, each time with all the problems so far, and finds each problem's line from the start of the buffer, so a large file with many problems blocks Emacs for minutes. It never reports a file with no problems, so fixed problems stay shown. Replace it: report once, when yamllint exits, and find the lines in one pass. yamllint exits with 0, 1 or 2 when it checked the file; any other status is a failure, such as a bad =.yamllint=, so report that rather than a clean file.
+Emacs's YAML checker reports once for each problem, each time with all the problems so far, and finds each problem's line from the start of the buffer, so a large file with many problems blocks Emacs for minutes. It never reports a file with no problems, so fixed problems stay shown. Replace it: report once, when yamllint exits, and find the lines in one pass. yamllint exits with a nonzero status only with problems to show; a nonzero status without them is a failure, such as a bad =.yamllint= or a crash. Show the failure on the first line rather than a clean file, and keep the checker on, so it clears once the cause is fixed. A problem at the very end of the buffer covers the last character, because Flymake drops an empty region.
 
 #+begin_src emacs-lisp
 (declare-function yaml-ts-mode-flymake "yaml-ts-mode")
@@ -73,10 +73,10 @@ Emacs's YAML checker reports once for each problem, each time with all the probl
             (mapcar (pcase-lambda (`(,number ,column ,type ,text))
                       (forward-line (- number line))
                       (setq line number)
-                      (let ((beg (min (+ (point) (1- column)) (line-end-position))))
+                      (let* ((beg (min (+ (point) (1- column)) (line-end-position)))
+                             (end (max (line-end-position) (min (1+ beg) (point-max)))))
                         (flymake-make-diagnostic
-                         source beg (max (line-end-position) (min (1+ beg) (point-max)))
-                         type text)))
+                         source (min beg (max (point-min) (1- end))) end type text)))
                     (sort problems :key #'car))))))))
 
 (defun +lang-yaml-flymake (report-fn &rest _)
@@ -100,10 +100,14 @@ Emacs's YAML checker reports once for each problem, each time with all the probl
                               (buffer-live-p source)
                               (eq process (buffer-local-value '+lang--yamllint source)))
                      (with-current-buffer (process-buffer process)
-                       (if (<= (process-exit-status process) 2)
-                           (funcall report-fn (+lang--yamllint-diagnostics source))
-                         (funcall report-fn :panic
-                                  :explanation (string-trim (buffer-string))))))
+                       (let ((diagnostics (+lang--yamllint-diagnostics source)))
+                         (funcall report-fn
+                                  (if (or diagnostics (zerop (process-exit-status process)))
+                                      diagnostics
+                                    (list (flymake-make-diagnostic
+                                           source 1 (min 2 (1+ (buffer-size source))) :error
+                                           (format "yamllint failed: %s"
+                                                   (string-trim (buffer-string))))))))))
                  (kill-buffer (process-buffer process)))))))
     (save-restriction
       (widen)
