@@ -70,12 +70,13 @@ Bind `queued' to the deferred work and `messages' to the messages."
                      (file-name-as-directory rust-tests--fixture))))))
 
 (ert-deftest rust-missing-tools ()
-  "Without rust-analyzer, a workspace reports once and queues nothing."
+  "Without rust-analyzer, a workspace reports once, in idle time, and starts nothing."
   (let ((dir (rust-tests--copy)))
     (rust-tests--with '("cargo")
       (let ((a (rust-tests--visit (expand-file-name "demo/src/main.rs" dir)))
             (b (rust-tests--visit (expand-file-name "model/src/lib.rs" dir))))
-        (should-not queued)
+        (should-not messages)
+        (mapc (lambda (step) (funcall (nth 1 step))) (reverse queued))
         (should (= 1 (seq-count (lambda (m) (string-match-p "no rust-analyzer" m))
                                 messages)))
         (dolist (buffer (list a b))
@@ -86,25 +87,24 @@ Bind `queued' to the deferred work and `messages' to the messages."
           (kill-buffer buffer))))))
 
 (ert-deftest rust-connect-once-per-workspace ()
-  "Two files in one workspace queue one deferred connection to its root."
+  "Two files in one workspace start one connection to its root, in idle time."
   ;; Load Eglot first, or the step's `require' replaces the stub.
   (require 'eglot)
   (let ((dir (rust-tests--copy)) started)
     (rust-tests--with '("cargo" "rust-analyzer")
       (let ((a (rust-tests--visit (expand-file-name "demo/src/main.rs" dir)))
             (b (rust-tests--visit (expand-file-name "model/src/counter.rs" dir))))
-        (should (= 1 (length queued)))
-        (pcase-let ((`(,name ,function ,atomic) (car queued)))
-          (should (eq name 'connect-rust-analyzer))
-          (should atomic)
-          (cl-letf (((symbol-function 'eglot)
-                     (lambda (modes project class contact ids &rest _)
-                       (setq started (list modes (project-root project)
-                                           class contact ids)))))
-            (funcall function)))
+        (should (equal (mapcar #'car queued)
+                       '(connect-rust-analyzer connect-rust-analyzer)))
+        (should (seq-every-p #'caddr queued))
+        (cl-letf (((symbol-function 'eglot)
+                   (lambda (modes project class contact ids &rest _)
+                     (push (list modes (project-root project) class contact ids)
+                           started))))
+          (mapc (lambda (step) (funcall (nth 1 step))) (reverse queued)))
         (should (equal started
-                       (list '(rust-ts-mode rust-mode) dir 'eglot-lsp-server
-                             '("rust-analyzer") '("rust" "rust"))))
+                       (list (list '(rust-ts-mode rust-mode) dir 'eglot-lsp-server
+                                   '("rust-analyzer") '("rust" "rust")))))
         (mapc #'kill-buffer (list a b))))))
 
 (ert-deftest rust-connect-failure-is-a-message ()

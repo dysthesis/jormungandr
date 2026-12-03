@@ -92,7 +92,7 @@ One server must see the whole Cargo workspace. The root applies only to Eglot; o
 
 ** Connection
 
-Files under =$CARGO_HOME= and other read-only roots, which Xref often opens, do not start a server.
+Files under =$CARGO_HOME= and other read-only roots, which Xref often opens, do not start a server. As for other languages, connect in idle time after direnv supplies the devshell, which may provide rust-analyzer and Cargo; see =+lang--when-ready=.
 
 #+begin_src emacs-lisp
 (use-package eglot :ensure nil :defer t
@@ -107,12 +107,15 @@ Files under =$CARGO_HOME= and other read-only roots, which Xref often opens, do 
       (file-in-directory-p
        root (or (getenv "CARGO_HOME") (expand-file-name "~/.cargo")))))
 
-(defun +rust--connect (buffer)
-  "Connect BUFFER to rust-analyzer unless a server already manages it."
-  (when (buffer-live-p buffer)
-    ;; The atomic step pays for loading Eglot; its predicates are not autoloaded.
-    (require 'eglot)
-    (with-current-buffer buffer
+(defun +rust--connect (root)
+  "Connect this buffer to rust-analyzer, if workspace ROOT had no attempt."
+  (unless (member root +rust--attempted)
+    (push root +rust--attempted)
+    (if (not (and (executable-find "rust-analyzer") (executable-find "cargo")))
+        (message "rust: no rust-analyzer or cargo on PATH; %s has no language server"
+                 (abbreviate-file-name root))
+      ;; The atomic step pays for loading Eglot; its predicates are not autoloaded.
+      (require 'eglot)
       (unless (or (eglot-managed-p) (eglot-current-server))
         (let ((before (process-list)))
           (condition-case err
@@ -132,12 +135,8 @@ Files under =$CARGO_HOME= and other read-only roots, which Xref often opens, do 
               (root (+rust-workspace-root (file-name-directory file)))
               ((not (member root +rust--attempted)))
               ((not (+rust--excluded-p root))))
-    (push root +rust--attempted)
-    (if (not (and (executable-find "rust-analyzer") (executable-find "cargo")))
-        (message "rust: no rust-analyzer or cargo on PATH; %s has no language server"
-                 (abbreviate-file-name root))
-      (let ((buffer (current-buffer)))
-        (+defer connect-rust-analyzer :atomic (+rust--connect buffer))))))
+    (+lang--when-ready 'connect-rust-analyzer (current-buffer)
+                       (lambda () (+rust--connect root)))))
 
 (add-hook 'rust-ts-mode-hook #'+rust-maybe-connect)
 #+end_src
