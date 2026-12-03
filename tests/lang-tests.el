@@ -319,20 +319,30 @@ as loading Magit for a file in a Git repository, does not run."
 
 (ert-deftest lang-format-on-save ()
   "Saving formats the file after the write and writes it again."
-  (let* ((file (expand-file-name "a.el" (make-temp-file "lang-format" t)))
-         (buffer (progn (with-temp-file file (insert "(defun f ()\n'x)\n"))
+  (let* ((file (expand-file-name "a.txt" (make-temp-file "lang-format" t)))
+         (buffer (progn (with-temp-file file (insert "one\n"))
                         (find-file-noselect file))))
     (with-current-buffer buffer
       (should apheleia-mode)
+      (require 'apheleia)
+      (add-to-list 'apheleia-formatters '(lang-tests-upcase "tr" "a-z" "A-Z"))
+      (setq-local apheleia-formatter 'lang-tests-upcase)
       (goto-char (point-max))
-      (insert ";; End\n")
+      (insert "two\n")
       (save-buffer)
       (should (lang-tests--wait
                (lambda () (and (not (buffer-modified-p))
                                (equal (with-temp-buffer (insert-file-contents file)
                                                         (buffer-string))
-                                      "(defun f ()\n  'x)\n;; End\n")))))
+                                      "ONE\nTWO\n")))))
       (kill-buffer))))
+
+(ert-deftest lang-format-leaves-lisp-alone ()
+  "Lisp indentation depends on loaded macros, so Lisp has no formatter."
+  (require 'apheleia)
+  (with-temp-buffer
+    (emacs-lisp-mode)
+    (should-not (apheleia--get-formatters))))
 
 (ert-deftest lang-format-off-from-dir-locals ()
   "`apheleia-inhibit' in .dir-locals.el turns formatting off."
