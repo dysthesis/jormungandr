@@ -422,6 +422,22 @@ REPLY is :success-fn, :error-fn or :timeout-fn; the stub passes it
                    '("😀x = 1\nabc\n" nil)))
     (should-not messages)))
 
+(ert-deftest lang-format-with-server-many-edits ()
+  "An edit on each of 10,000 lines applies in far less than a second."
+  (lang-tests--server-formatting :success-fn
+    (setq answer (vconcat (mapcar (lambda (line)
+                                    (list :range (list :start (list :line line :character 0)
+                                                       :end (list :line line :character 4))
+                                          :newText "  "))
+                                  (number-sequence 0 9999))))
+    (let* ((text (with-temp-buffer
+                   (dotimes (i 10000) (insert (format "    line %d\n" i)))
+                   (buffer-string)))
+           (start (float-time))
+           (result (lang-tests--format-with-server text)))
+      (should (< (- (float-time) start) 0.5))
+      (should (equal (car result) (replace-regexp-in-string "^    " "  " text))))))
+
 (ert-deftest lang-format-with-server-runs-first ()
   "Server edits fit the buffer, so the server refuses text another formatter changed."
   (lang-tests--server-formatting :success-fn
