@@ -202,13 +202,17 @@ root and returns non-nil to start no server."
 
 Saving a file formats it with [[https://github.com/radian-software/apheleia][Apheleia]], which runs the formatter after the save, in the background, keeps point and saves again. Apheleia knows a formatter for most major modes. A language server that can format takes precedence once it manages the buffer, because it reads the project's settings: rust-analyzer gives rustfmt the crate's edition, which rustfmt alone does not read. It stays the formatter if the server stops, so that a save says it did not format rather than use a formatter that disagrees with the project. A formatter that is not on PATH is skipped, as if there were none, because most files outside a devshell have none; a formatter or server that fails says so. Remote and narrowed buffers are not formatted. In =.dir-locals.el=, set =apheleia-formatter= to choose a formatter, or =apheleia-inhibit= to t to format nothing.
 
-Lisp indentation depends on which macros the session has loaded, so it is not a stable format; Lisp files keep their layout. Formatters read the project's settings, such as =.prettierrc=, so do not pass them Emacs's indent width, which would override those settings.
+Lisp indentation depends on which macros the session has loaded, so it is not a stable format; Lisp files keep their layout. Formatters read the project's settings, such as =.prettierrc=, so do not pass them Emacs's indent width, which would override those settings. Apheleia marks =apheleia-formatter= safe only when it loads, at the first save, so mark it at startup; otherwise =.dir-locals.el= asks about it.
 
 #+begin_src emacs-lisp
 (use-package apheleia :defer t
   :defines apheleia-formatter
-  :init (+set apheleia-global-mode t
-              apheleia-formatters-respect-indent-level nil)
+  :init
+  (+set apheleia-global-mode t
+        apheleia-formatters-respect-indent-level nil)
+  ;; Apheleia's own test, a symbol or a list of symbols.
+  (put 'apheleia-formatter 'safe-local-variable
+       (lambda (value) (seq-every-p #'symbolp (ensure-list value))))
   :config
   (+set apheleia-formatters
         (cons '(eglot . +lang-format-with-server) apheleia-formatters)
