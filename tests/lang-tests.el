@@ -347,6 +347,12 @@ as loading Magit for a file in a Git repository, does not run."
     (emacs-lisp-mode)
     (should-not (apheleia--get-formatters))))
 
+(ert-deftest lang-format-choice-is-safe-before-apheleia-loads ()
+  "A formatter chosen in .dir-locals.el is safe before Apheleia loads."
+  (should (safe-local-variable-p 'apheleia-formatter 'alejandra))
+  (should (safe-local-variable-p 'apheleia-formatter '(eglot alejandra)))
+  (should-not (safe-local-variable-p 'apheleia-formatter "alejandra")))
+
 (ert-deftest lang-format-keeps-project-indent ()
   "Prettier gets no indent width from Emacs, so the project's settings apply."
   (require 'apheleia)
