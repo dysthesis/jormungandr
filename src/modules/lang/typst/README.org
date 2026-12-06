@@ -59,17 +59,27 @@ WINDOW defaults to the current buffer's."
 
 * Preview
 
-=C-c C-p= shows the PDF in another window and leaves point in the source. The window then follows each export; see =+pdf=.
+=C-c C-p= has tinymist export the PDF, then shows it in another window and leaves point in the source. The export covers a document that you have not edited since it opened, or that changed on disk. The window then follows each export; see =+pdf=.
 
 #+begin_src emacs-lisp
 (use-package +pdf :demand t)
 
-(defun +typst-show-pdf (file)
-  "Show the PDF FILE in another window without selecting it."
-  (unless (and file (file-exists-p file))
-    (user-error "No PDF yet; tinymist writes it once it has compiled the document"))
-  (display-buffer (find-file-noselect file) '(nil (inhibit-same-window . t))))
+(defun +typst-preview ()
+  "Export this document's PDF with tinymist and show it in another window."
+  (interactive)
+  (unless (eglot-managed-p)
+    (user-error "No tinymist manages this buffer"))
+  (let ((pdf (file-name-with-extension buffer-file-name "pdf")))
+    (jsonrpc-async-request
+     (eglot-current-server) :workspace/executeCommand
+     `(:command "tinymist.exportPdf" :arguments [,buffer-file-name])
+     :success-fn (lambda (_)
+                   (display-buffer (or (get-file-buffer pdf) (find-file-noselect pdf))
+                                   '(nil (inhibit-same-window . t))))
+     :error-fn (lambda (error)
+                 (message "tinymist: no PDF: %s" (plist-get error :message))))))
 
 (use-package typst-ts-mode :defer t
-  :init (+set typst-ts-preview-function #'+typst-show-pdf))
+  :defines typst-ts-mode-map
+  :config (+bind typst-ts-mode-map "<remap> <typst-ts-preview>" #'+typst-preview))
 #+end_src

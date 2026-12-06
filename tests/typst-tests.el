@@ -71,20 +71,17 @@ does not run here, so call the hook function as redisplay would."
     (set-buffer-modified-p nil)
     (kill-buffer)))
 
-(ert-deftest typst-pdf-as-you-type ()
-  "tinymist writes the PDF on an edit, and the preview follows it."
+(ert-deftest typst-preview ()
+  "The preview key exports an unedited document and shows its PDF beside it.
+The PDF then follows each export as you type."
   (let ((buffer (typst-tests--visit "= Title\n\nText.\n")))
     (with-current-buffer buffer
       (let ((pdf (typst-tests--pdf)))
         (should-not (file-exists-p pdf))
-        (should-error (typst-ts-preview) :type 'user-error)
-        (goto-char (point-max))
-        (insert "More text.\n")
-        (eglot--signal-textDocument/didChange)
-        (should (typst-tests--wait (lambda () (file-exists-p pdf))))
-        (delete-other-windows)
-        (set-window-buffer nil buffer)
-        (typst-ts-preview)
+        (typst-tests--select buffer)
+        (should (eq (key-binding (kbd "C-c C-p")) #'+typst-preview))
+        (call-interactively #'+typst-preview)
+        (should (typst-tests--wait (lambda () (get-file-buffer pdf))))
         (should (eq (window-buffer) buffer))
         (let ((view (get-file-buffer pdf)))
           (should (get-buffer-window view))
@@ -92,6 +89,7 @@ does not run here, so call the hook function as redisplay would."
             (should (eq major-mode 'pdf-view-mode))
             (should (equal evil-normal-state-cursor '(nil)))
             (should (= 1 (pdf-cache-number-of-pages))))
+          (goto-char (point-max))
           (insert "#pagebreak()\nPage two.\n")
           (eglot--signal-textDocument/didChange)
           (should (typst-tests--wait
