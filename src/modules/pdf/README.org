@@ -1,0 +1,21 @@
+#+title: PDF viewer
+
+* Viewing
+
+PDF files open in [[https://github.com/vedang/pdf-tools][PDF Tools]], which renders pages with Poppler, not as images from Ghostscript. Its loader puts it in place at startup and loads it with the first PDF. =global-auto-revert-mode= shows a changed file, such as a compiler's output, and keeps the page.
+
+#+begin_src emacs-lisp
+(use-package pdf-loader :ensure pdf-tools :defer t
+  :init (pdf-loader-install))
+#+end_src
+
+PDF Tools hides the cursor, but Evil shows its own in Normal state, which then blinks over the page and makes it flicker. Hide it, as [[https://github.com/doomemacs/modules][Doom]] does.
+
+#+begin_src emacs-lisp
+(defvar evil-normal-state-cursor)
+(defun +pdf--hide-cursor ()
+  "Keep Evil's Normal-state cursor off this PDF buffer."
+  (setq-local evil-normal-state-cursor (list nil)))
+
+(add-hook 'pdf-view-mode-hook #'+pdf--hide-cursor)
+#+end_src
