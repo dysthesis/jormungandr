@@ -88,8 +88,9 @@ the test types, so call the hook function as redisplay would."
 
 (ert-deftest typst-preview ()
   "The preview key exports an unedited document and shows its PDF beside it.
-The PDF then follows each export as you type, and stays on a page that
-exists.  A large PDF opens without a question."
+The PDF then follows each export as you type, and a window that shows
+it again stays on a page that exists.  A large PDF opens without a
+question."
   (let ((buffer (typst-tests--visit "= Title\n\nText.\n"))
         (threshold large-file-warning-threshold))
     (setq large-file-warning-threshold 1)
@@ -118,12 +119,15 @@ exists.  A large PDF opens without a question."
                                     (= 2 (pdf-cache-number-of-pages))))))
               (with-current-buffer view
                 (pdf-view-goto-page 2 window))
+              ;; As after quitting the PDF window, then showing it again.
+              (set-window-buffer window (get-buffer-create "*notes*"))
               (search-backward "#pagebreak")
               (delete-region (point) (point-max))
               (eglot--signal-textDocument/didChange)
               (should (typst-tests--wait
                        (lambda () (with-current-buffer view
                                     (= 1 (pdf-cache-number-of-pages))))))
+              (set-window-buffer window view)
               (with-current-buffer view
                 (should (= 1 (pdf-view-current-page window)))))))
       (setq large-file-warning-threshold threshold)

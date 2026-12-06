@@ -24,16 +24,21 @@ A PDF buffer shows each change to its file, such as a compiler's output, and kee
 
 #+begin_src emacs-lisp
 (eval-when-compile (require 'pdf-view)) ; `pdf-view-current-page' is a macro
-(declare-function image-mode-window-get "image-mode") ; which calls this
+(declare-function image-mode-window-get "image-mode") ; that expands to these
+(declare-function image-mode-window-put "image-mode")
 (declare-function pdf-cache-number-of-pages "pdf-cache")
-(declare-function pdf-view-goto-page "pdf-view")
+(defvar image-mode-winprops-alist)
 
 (defun +pdf--keep-page-in-range ()
-  "Show the last page in each window whose page this revert removed."
+  "Move each window's page to the last page if this revert removed it.
+That includes a window that shows another buffer now and this one
+later.  PDF Tools redraws the windows that show it after this hook."
   (let ((last (pdf-cache-number-of-pages)))
-    (dolist (window (get-buffer-window-list nil nil t))
-      (when (> (pdf-view-current-page window) last)
-        (pdf-view-goto-page last window)))))
+    (dolist (props (and (listp image-mode-winprops-alist) image-mode-winprops-alist))
+      (let ((window (car props)))
+        (when (and (window-live-p window)
+                   (> (or (pdf-view-current-page window) 0) last))
+          (setf (pdf-view-current-page window) last))))))
 
 (defun +pdf--follow-file ()
   "Revert this PDF buffer as soon as its file changes."
