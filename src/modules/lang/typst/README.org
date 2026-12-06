@@ -79,22 +79,28 @@ WINDOW defaults to the current buffer's."
 
 (add-hook 'typst-ts-mode-hook #'+typst--preload-viewer)
 
+(defun +typst--show-pdf (pdf window)
+  "Show the file PDF in a window other than WINDOW, without selecting it."
+  ;; A PDF with many images can pass the size that asks first.
+  (let ((large-file-warning-threshold nil))
+    (with-selected-window (if (window-live-p window) window (selected-window))
+      (display-buffer (or (get-file-buffer pdf) (find-file-noselect pdf))
+                      '(nil (inhibit-same-window . t))))))
+
 (defun +typst-preview ()
-  "Export this document's PDF with tinymist and show it in another window."
+  "Export this document's PDF with tinymist and show it in another window.
+tinymist answers with the PDF's file, wherever its settings put it.  A
+document that does not compile has no PDF; its diagnostics say why."
   (interactive)
-  (let* ((file (or (+typst--managed-file)
-                   (user-error "No tinymist manages this buffer's file")))
-         (pdf (file-name-with-extension file "pdf")))
+  (let ((file (or (+typst--managed-file)
+                  (user-error "No tinymist manages this buffer's file")))
+        (window (selected-window)))
     (jsonrpc-async-request
      (eglot-current-server) :workspace/executeCommand
      `(:command "tinymist.exportPdf" :arguments [,file])
-     :success-fn (lambda (_)
-                   ;; A PDF with many images can pass the size that asks first.
-                   (let ((large-file-warning-threshold nil))
-                     (display-buffer (or (get-file-buffer pdf) (find-file-noselect pdf))
-                                     '(nil (inhibit-same-window . t)))))
-     :error-fn (lambda (error)
-                 (message "tinymist: no PDF: %s" (plist-get error :message))))))
+     :success-fn (lambda (result) (+typst--show-pdf (plist-get result :path) window))
+     :error-fn (lambda (_)
+                 (message "tinymist exported no PDF; see the document's diagnostics")))))
 
 (use-package typst-ts-mode :defer t
   :defines typst-ts-mode-map

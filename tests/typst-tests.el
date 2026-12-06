@@ -144,6 +144,36 @@ exists.  A large PDF opens without a question."
       (should-not (file-exists-p (typst-tests--pdf))))
     (typst-tests--done a b)))
 
+(ert-deftest typst-preview-where-tinymist-writes ()
+  "The preview shows the PDF that tinymist wrote, wherever its settings put it.
+It shows the PDF beside the window it ran in, even if another window
+is selected when the PDF is ready."
+  (let ((dir (make-temp-file "typst-tests" t)))
+    (with-temp-file (expand-file-name ".dir-locals.el" dir)
+      (prin1 '((nil . ((eglot-workspace-configuration
+                        . (:tinymist (:exportPdf "onType" :outputPath "$root/out/$name"))))))
+             (current-buffer)))
+    (let ((buffer (typst-tests--visit "= Title\n" (expand-file-name "doc.typ" dir)))
+          (pdf (expand-file-name "out/doc.pdf" dir)))
+      (typst-tests--select buffer)
+      (set-window-buffer (split-window-right) (get-buffer-create "*notes*"))
+      (with-current-buffer buffer (call-interactively #'+typst-preview))
+      (other-window 1)
+      (should (typst-tests--wait (lambda () (get-file-buffer pdf))))
+      (should (get-buffer-window buffer))
+      (should (get-buffer-window (get-file-buffer pdf)))
+      (typst-tests--done buffer))))
+
+(ert-deftest typst-preview-refusals ()
+  "The preview says why it shows no PDF."
+  (let ((buffer (typst-tests--visit "#let x = (\n")))
+    (with-current-buffer buffer
+      (call-interactively #'+typst-preview)
+      (should (typst-tests--wait
+               (lambda () (with-current-buffer "*Messages*"
+                            (string-search "tinymist exported no PDF" (buffer-string)))))))
+    (typst-tests--done buffer)))
+
 (ert-deftest typst-file-names ()
   "tinymist gets a document's true file name, through any symbolic link.
 A buffer without a file has none to give."
