@@ -129,6 +129,14 @@
           ui = ert "ui" ./tests/ui-tests.el;
           pair = ert "pair" ./tests/pair-tests.el;
 
+          # Against a live tinymist.
+          typst = pkgs.runCommand "jormungandr-typst-check" {nativeBuildInputs = [pkgs.tinymist pkgs.typstyle];} ''
+            export HOME=$TMPDIR XDG_STATE_HOME=$TMPDIR/state
+            ${emacs} --fg-daemon=typst-check -l ${./tests/typst-tests.el} \
+              --eval "(let ((noninteractive t)) (ert-run-tests-batch-and-exit))"
+            touch $out
+          '';
+
           # Against real Git and Jujutsu repositories.
           vc = pkgs.runCommand "jormungandr-vc-check" {nativeBuildInputs = [pkgs.git pkgs.jujutsu];} ''
             export HOME=$TMPDIR XDG_STATE_HOME=$TMPDIR/state

@@ -1,0 +1,10 @@
+--- a/typst-ts-compile.el
++++ b/typst-ts-compile.el
+@@ -105,7 +105,6 @@
+         '(1 2 3))
+   "Regexp for Error in compilation buffer.")
+ 
+-;;;###autoload
+ (define-compilation-mode typst-ts-compilation-mode "Typst Compilation"
+   "Customized major mode for typst watch compilation."
+   (setq-local compilation-error-regexp-alist-alist nil)

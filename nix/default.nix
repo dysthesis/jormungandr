@@ -84,6 +84,9 @@
       patches = (old.patches or []) ++ [./majutsu-jj-stderr.patch];
     });
     dape = patchElpa prev.dape ./dape-shutdown-no-wait.patch;
+    # Its autoloads defined a compilation mode before compile.el loaded,
+    # which stopped the package quickstart.
+    typst-ts-mode = patchElpa prev.typst-ts-mode ./typst-ts-mode-compile-autoload.patch;
   });
 
   # ELPA packages install from the archive without unpacking it.

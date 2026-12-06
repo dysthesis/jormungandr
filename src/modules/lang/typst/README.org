@@ -1,0 +1,45 @@
+#+title: Typst
+#+grammars: typst
+
+* Mode
+
+#+begin_src emacs-lisp
+(use-package +lang :demand t)
+(use-package typst-ts-mode :defer t)
+#+end_src
+
+* Language server
+
+[[https://github.com/Myriad-Dreamin/tinymist][tinymist]] writes the document's PDF beside it as you type, from the text Eglot sends after each pause. typstyle wraps lines at 80 columns and tinymist's copy of it at 120, so tell tinymist the same width; a save then formats alike before and after the server connects.
+
+tinymist replaces its settings with the ones Eglot sends after it starts, so give them as the workspace configuration, not as start options. A =.dir-locals.el= that sets =eglot-workspace-configuration= replaces them; include the =:tinymist= entry there.
+
+#+begin_src emacs-lisp
+(defvar eglot-workspace-configuration)
+(with-eval-after-load 'eglot
+  (setq-default eglot-workspace-configuration ; a variable, not an option
+                '(:tinymist (:exportPdf "onType" :formatterPrintWidth 80))))
+
+(defun +typst-maybe-connect ()
+  "Connect this Typst buffer to tinymist in idle time."
+  (+lang-connect-when-idle '(typst-ts-mode) '(("tinymist")) '("typst")))
+
+(add-hook 'typst-ts-mode-hook #'+typst-maybe-connect)
+#+end_src
+
+* Preview
+
+=C-c C-p= shows the PDF in another window and leaves point in the source. The window then follows each export; see =+pdf=.
+
+#+begin_src emacs-lisp
+(use-package +pdf :demand t)
+
+(defun +typst-show-pdf (file)
+  "Show the PDF FILE in another window without selecting it."
+  (unless (and file (file-exists-p file))
+    (user-error "No PDF yet; tinymist writes it once it has compiled the document"))
+  (display-buffer (find-file-noselect file) '(nil (inhibit-same-window . t))))
+
+(use-package typst-ts-mode :defer t
+  :init (+set typst-ts-preview-function #'+typst-show-pdf))
+#+end_src
