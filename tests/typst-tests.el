@@ -168,6 +168,8 @@ is selected when the PDF is ready."
   "The preview says why it shows no PDF."
   (let ((buffer (typst-tests--visit "#let x = (\n")))
     (with-current-buffer buffer
+      (cl-letf (((symbol-function 'display-graphic-p) #'ignore))
+        (should-error (+typst-preview) :type 'user-error))
       (call-interactively #'+typst-preview)
       (should (typst-tests--wait
                (lambda () (with-current-buffer "*Messages*"

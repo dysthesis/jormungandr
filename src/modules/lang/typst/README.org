@@ -92,6 +92,8 @@ WINDOW defaults to the current buffer's."
 tinymist answers with the PDF's file, wherever its settings put it.  A
 document that does not compile has no PDF; its diagnostics say why."
   (interactive)
+  (unless (display-graphic-p)
+    (user-error "Showing a PDF needs a graphical frame"))
   (let ((file (or (+typst--managed-file)
                   (user-error "No tinymist manages this buffer's file")))
         (window (selected-window)))
