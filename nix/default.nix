@@ -83,15 +83,18 @@
     majutsu = prev.majutsu.overrideAttrs (old: {
       patches = (old.patches or []) ++ [./majutsu-jj-stderr.patch];
     });
-    # ELPA packages install from the archive without unpacking it.
-    dape = prev.dape.overrideAttrs (old: {
+    dape = patchElpa prev.dape ./dape-shutdown-no-wait.patch;
+  });
+
+  # ELPA packages install from the archive without unpacking it.
+  patchElpa = package: patch:
+    package.overrideAttrs (old: {
       src = runCommand old.src.name {} ''
         tar xf ${old.src}
-        patch -d ${old.pname}-${old.version} -p1 < ${./dape-shutdown-no-wait.patch}
+        patch -d ${old.pname}-${old.version} -p1 < ${patch}
         tar cf $out ${old.pname}-${old.version}
       '';
     });
-  });
 
   plus = epkgs.melpaBuild {
     pname = "plus";
