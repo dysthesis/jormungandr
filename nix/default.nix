@@ -83,18 +83,21 @@
     majutsu = prev.majutsu.overrideAttrs (old: {
       patches = (old.patches or []) ++ [./majutsu-jj-stderr.patch];
     });
-    dape = patchElpa prev.dape ./dape-shutdown-no-wait.patch;
+    dape = patchElpa prev.dape [./dape-shutdown-no-wait.patch];
     # Its autoloads defined a compilation mode before compile.el loaded,
     # which stopped the package quickstart.
-    typst-ts-mode = patchElpa prev.typst-ts-mode ./typst-ts-mode-compile-autoload.patch;
+    typst-ts-mode = patchElpa prev.typst-ts-mode [./typst-ts-mode-compile-autoload.patch];
   });
 
   # ELPA packages install from the archive without unpacking it.
-  patchElpa = package: patch:
+  patchElpa = package: patches:
     package.overrideAttrs (old: {
       src = runCommand old.src.name {} ''
         tar xf ${old.src}
-        patch -d ${old.pname}-${old.version} -p1 < ${patch}
+        ${lib.concatMapStrings (patch: ''
+            patch -d ${old.pname}-${old.version} -p1 < ${patch}
+          '')
+          patches}
         tar cf $out ${old.pname}-${old.version}
       '';
     });
