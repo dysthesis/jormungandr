@@ -74,8 +74,10 @@ WINDOW defaults to the current buffer's."
      (eglot-current-server) :workspace/executeCommand
      `(:command "tinymist.exportPdf" :arguments [,buffer-file-name])
      :success-fn (lambda (_)
-                   (display-buffer (or (get-file-buffer pdf) (find-file-noselect pdf))
-                                   '(nil (inhibit-same-window . t))))
+                   ;; A PDF with many images can pass the size that asks first.
+                   (let ((large-file-warning-threshold nil))
+                     (display-buffer (or (get-file-buffer pdf) (find-file-noselect pdf))
+                                     '(nil (inhibit-same-window . t)))))
      :error-fn (lambda (error)
                  (message "tinymist: no PDF: %s" (plist-get error :message))))))
 

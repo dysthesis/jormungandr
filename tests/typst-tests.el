@@ -89,8 +89,10 @@ the test types, so call the hook function as redisplay would."
 (ert-deftest typst-preview ()
   "The preview key exports an unedited document and shows its PDF beside it.
 The PDF then follows each export as you type, and stays on a page that
-exists."
-  (let ((buffer (typst-tests--visit "= Title\n\nText.\n")))
+exists.  A large PDF opens without a question."
+  (let ((buffer (typst-tests--visit "= Title\n\nText.\n"))
+        (threshold large-file-warning-threshold))
+    (setq large-file-warning-threshold 1)
     (unwind-protect
         (with-current-buffer buffer
           (let ((pdf (typst-tests--pdf)))
@@ -124,6 +126,7 @@ exists."
                                     (= 1 (pdf-cache-number-of-pages))))))
               (with-current-buffer view
                 (should (= 1 (pdf-view-current-page window)))))))
+      (setq large-file-warning-threshold threshold)
       (typst-tests--done buffer))))
 
 (ert-deftest typst-export-follows-selection ()
