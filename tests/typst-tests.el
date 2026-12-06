@@ -88,29 +88,43 @@ the test types, so call the hook function as redisplay would."
 
 (ert-deftest typst-preview ()
   "The preview key exports an unedited document and shows its PDF beside it.
-The PDF then follows each export as you type."
+The PDF then follows each export as you type, and stays on a page that
+exists."
   (let ((buffer (typst-tests--visit "= Title\n\nText.\n")))
-    (with-current-buffer buffer
-      (let ((pdf (typst-tests--pdf)))
-        (should-not (file-exists-p pdf))
-        (typst-tests--select buffer)
-        (should (eq (key-binding (kbd "C-c C-p")) #'+typst-preview))
-        (call-interactively #'+typst-preview)
-        (should (typst-tests--wait (lambda () (get-file-buffer pdf))))
-        (should (eq (window-buffer) buffer))
-        (let ((view (get-file-buffer pdf)))
-          (should (get-buffer-window view))
-          (with-current-buffer view
-            (should (eq major-mode 'pdf-view-mode))
-            (should (equal evil-normal-state-cursor '(nil)))
-            (should (= 1 (pdf-cache-number-of-pages))))
-          (goto-char (point-max))
-          (insert "#pagebreak()\nPage two.\n")
-          (eglot--signal-textDocument/didChange)
-          (should (typst-tests--wait
-                   (lambda () (with-current-buffer view
-                                (= 2 (pdf-cache-number-of-pages)))))))))
-    (typst-tests--done buffer)))
+    (unwind-protect
+        (with-current-buffer buffer
+          (let ((pdf (typst-tests--pdf)))
+            (should-not (file-exists-p pdf))
+            (typst-tests--select buffer)
+            (should (eq (key-binding (kbd "C-c C-p")) #'+typst-preview))
+            (call-interactively #'+typst-preview)
+            (should (typst-tests--wait (lambda () (get-file-buffer pdf))))
+            (should (eq (window-buffer) buffer))
+            (let* ((view (get-file-buffer pdf))
+                   (window (get-buffer-window view)))
+              (should window)
+              (with-current-buffer view
+                (should (eq major-mode 'pdf-view-mode))
+                (should (equal evil-normal-state-cursor '(nil)))
+                (should auto-revert-notify-watch-descriptor)
+                (should (= 1 (pdf-cache-number-of-pages))))
+              (goto-char (point-max))
+              (insert "#pagebreak()\nPage two.\n")
+              (eglot--signal-textDocument/didChange)
+              (should (typst-tests--wait
+                       (lambda () (with-current-buffer view
+                                    (= 2 (pdf-cache-number-of-pages))))))
+              (with-current-buffer view
+                (pdf-view-goto-page 2 window))
+              (search-backward "#pagebreak")
+              (delete-region (point) (point-max))
+              (eglot--signal-textDocument/didChange)
+              (should (typst-tests--wait
+                       (lambda () (with-current-buffer view
+                                    (= 1 (pdf-cache-number-of-pages))))))
+              (with-current-buffer view
+                (should (= 1 (pdf-view-current-page window)))))))
+      (typst-tests--done buffer))))
 
 (ert-deftest typst-export-follows-selection ()
   "Typing exports the selected document, not the last one opened."

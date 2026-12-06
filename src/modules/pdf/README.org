@@ -2,11 +2,36 @@
 
 * Viewing
 
-PDF files open in [[https://github.com/vedang/pdf-tools][PDF Tools]], which renders pages with Poppler, not as images from Ghostscript. Its loader puts it in place at startup and loads it with the first PDF. =global-auto-revert-mode= shows a changed file, such as a compiler's output, and keeps the page.
+PDF files open in [[https://github.com/vedang/pdf-tools][PDF Tools]], which renders pages with Poppler, not as images from Ghostscript. Its loader puts it in place at startup and loads it with the first PDF.
 
 #+begin_src emacs-lisp
 (use-package pdf-loader :ensure pdf-tools :defer t
   :init (pdf-loader-install))
+#+end_src
+
+* Following changes
+
+A PDF buffer shows each change to its file, such as a compiler's output, and keeps the page. =global-auto-revert-mode= starts to watch a new buffer's file only at its next check, up to 5 s later, so watch it at once. A change that removes the page you are on left its old image in view; show the last page instead.
+
+#+begin_src emacs-lisp
+(eval-when-compile (require 'pdf-view)) ; `pdf-view-current-page' is a macro
+(declare-function image-mode-window-get "image-mode") ; which calls this
+(declare-function pdf-cache-number-of-pages "pdf-cache")
+(declare-function pdf-view-goto-page "pdf-view")
+
+(defun +pdf--keep-page-in-range ()
+  "Show the last page in each window whose page this revert removed."
+  (let ((last (pdf-cache-number-of-pages)))
+    (dolist (window (get-buffer-window-list nil nil t))
+      (when (> (pdf-view-current-page window) last)
+        (pdf-view-goto-page last window)))))
+
+(defun +pdf--follow-file ()
+  "Revert this PDF buffer as soon as its file changes."
+  (auto-revert-mode 1)
+  (add-hook 'after-revert-hook #'+pdf--keep-page-in-range nil t))
+
+(add-hook 'pdf-view-mode-hook #'+pdf--follow-file)
 #+end_src
 
 PDF Tools hides the cursor, but Evil shows its own in Normal state, which then blinks over the page and makes it flicker. Hide it, as [[https://github.com/doomemacs/modules][Doom]] does.
