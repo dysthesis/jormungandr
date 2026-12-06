@@ -190,7 +190,9 @@ ownership checks.  Hooks are exempt because modes add to them."
     (+evil-grep-normal-map check--grep-normal)
     (+evil-grep-edit-normal-map check--grep-edit-normal)
     (+evil-xref-normal-map check--xref-normal)
-    (+evil-xref-edit-normal-map check--xref-edit-normal))
+    (+evil-xref-edit-normal-map check--xref-edit-normal)
+    (typst-ts-mode-map check--typst-normal)
+    (typst-ts-mode-map check--typst-insert))
   "Where to look up a key bound in a keymap, as (KEYMAP ENTER).
 ENTER is a function that makes KEYMAP active in a text buffer, or
 `minibuffer' for maps active during completion.  A global key is
@@ -225,6 +227,14 @@ Evil's state maps reach it through the `a' prefix, which they all share."
   "Enter a ghostel terminal's Insert state for binding checks."
   (require 'ghostel)
   (ghostel-mode)
+  (evil-insert-state))
+(defun check--typst-normal ()
+  "Enter a Typst buffer's Normal state for binding checks."
+  (typst-ts-mode)
+  (evil-normal-state))
+(defun check--typst-insert ()
+  "Enter a Typst buffer's Insert state for binding checks."
+  (typst-ts-mode)
   (evil-insert-state))
 (defun check--magit-normal ()
   "Enter a Magit buffer's Normal state for binding checks."
