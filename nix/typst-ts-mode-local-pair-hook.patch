@@ -1,0 +1,11 @@
+--- a/typst-ts-mode.el
++++ b/typst-ts-mode.el
+@@ -630,7 +630,7 @@
+                  #'electric-pair-post-self-insert-function t)
+     (add-hook 'post-self-insert-hook
+               #'typst-ts-electric-pair-open-newline-between-pairs-psif
+-              t))
++              t t))
+ 
+   ;; Set Compile Command
+   (ignore-errors

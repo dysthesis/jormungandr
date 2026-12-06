@@ -64,6 +64,12 @@ does not run here, so call the hook function as redisplay would."
   (with-current-buffer (find-file-noselect (make-temp-file "typst" nil ".typ"))
     (should (eq major-mode 'typst-ts-mode))
     (should (treesit-parser-list nil 'typst))
+    ;; Its newline rule for pairs stays in its own buffers.
+    (should electric-pair-mode)
+    (should (memq #'typst-ts-electric-pair-open-newline-between-pairs-psif
+                  post-self-insert-hook))
+    (should-not (memq #'typst-ts-electric-pair-open-newline-between-pairs-psif
+                      (default-value 'post-self-insert-hook)))
     ;; As the formatters do.
     (insert "#let f(x) = {\nx\n}\n")
     (indent-region (point-min) (point-max))

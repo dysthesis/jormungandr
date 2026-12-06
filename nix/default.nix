@@ -85,8 +85,12 @@
     });
     dape = patchElpa prev.dape [./dape-shutdown-no-wait.patch];
     # Its autoloads defined a compilation mode before compile.el loaded,
-    # which stopped the package quickstart.
-    typst-ts-mode = patchElpa prev.typst-ts-mode [./typst-ts-mode-compile-autoload.patch];
+    # which stopped the package quickstart.  It also added its newline
+    # rule for pairs to every buffer, not its own.
+    typst-ts-mode = patchElpa prev.typst-ts-mode [
+      ./typst-ts-mode-compile-autoload.patch
+      ./typst-ts-mode-local-pair-hook.patch
+    ];
   });
 
   # ELPA packages install from the archive without unpacking it.
