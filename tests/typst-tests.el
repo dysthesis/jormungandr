@@ -28,6 +28,8 @@
       (with-current-buffer (find-file-noselect file)
         (mapc #'funcall (reverse queued))
         (should (typst-tests--wait #'eglot-managed-p))
+        (with-current-buffer "*Messages*"
+          (should-not (string-search "unsupported capability" (buffer-string))))
         (current-buffer)))))
 
 (defun typst-tests--pdf ()

@@ -188,6 +188,15 @@ Eglot requests hints during fontification, so a window fontified before the conn
         (with-current-buffer buffer (+lang--refresh-visible-hints))))
     nil))
 
+;; Eglot sends the workspace configuration when it connects and when
+;; asked.  A server such as tinymist also registers for changes to it,
+;; which Eglot does not support, so each connection warned.  Accept it.
+(with-eval-after-load 'eglot
+  (cl-defmethod eglot-register-capability
+    (_server (_method (eql workspace/didChangeConfiguration)) _id &rest _)
+    "Accept a registration for configuration changes; Eglot sends them anyway."
+    nil))
+
 (use-package eglot :ensure nil :defer t
   :init
   (+set eglot-sync-connect nil
