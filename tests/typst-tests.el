@@ -50,6 +50,11 @@
   (with-current-buffer (find-file-noselect (make-temp-file "typst" nil ".typ"))
     (should (eq major-mode 'typst-ts-mode))
     (should (treesit-parser-list nil 'typst))
+    ;; As the formatters do.
+    (insert "#let f(x) = {\nx\n}\n")
+    (indent-region (point-min) (point-max))
+    (should (equal (buffer-string) "#let f(x) = {\n  x\n}\n"))
+    (set-buffer-modified-p nil)
     (kill-buffer)))
 
 (ert-deftest typst-pdf-as-you-type ()

@@ -3,9 +3,12 @@
 
 * Mode
 
+The formatters indent by 2 columns, so indent as you type by 2 too; otherwise each save moves the text you typed.
+
 #+begin_src emacs-lisp
 (use-package +lang :demand t)
-(use-package typst-ts-mode :defer t)
+(use-package typst-ts-mode :defer t
+  :init (+set typst-ts-indent-offset 2))
 #+end_src
 
 * Language server
