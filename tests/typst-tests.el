@@ -144,6 +144,27 @@ exists.  A large PDF opens without a question."
       (should-not (file-exists-p (typst-tests--pdf))))
     (typst-tests--done a b)))
 
+(ert-deftest typst-file-names ()
+  "tinymist gets a document's true file name, through any symbolic link.
+A buffer without a file has none to give."
+  (let* ((dir (make-temp-file "typst-tests" t))
+         (real (expand-file-name "real" dir))
+         (link (expand-file-name "link" dir)))
+    (make-directory real)
+    (make-symbolic-link real link)
+    (let ((buffer (typst-tests--visit "= Title\n" (expand-file-name "doc.typ" link))))
+      (typst-tests--select buffer)
+      (with-current-buffer buffer
+        (goto-char (point-max))
+        (insert "Text.\n")
+        (eglot--signal-textDocument/didChange)
+        (with-current-buffer (clone-indirect-buffer nil nil)
+          (should-error (+typst-preview) :type 'user-error)
+          (kill-buffer)))
+      (should (typst-tests--wait
+               (lambda () (file-exists-p (expand-file-name "doc.pdf" real)))))
+      (typst-tests--done buffer))))
+
 (ert-deftest typst-server-formats-as-typstyle ()
   "tinymist formats as the typstyle program does."
   (let* ((text "#let f(alpha, beta, gamma, delta, epsilon, zeta, eta, theta, iota, kappa, lambda) = alpha\n")
