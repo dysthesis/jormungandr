@@ -2,19 +2,28 @@
 
 ;;; Commentary:
 
-;; Run after startup, with tinymist and typstyle on PATH.  Idle timers
-;; do not run here, so each test runs its queued steps itself and sends
-;; its edits to the server as Eglot's idle timer would.
+;; Run after startup, in a graphical frame, with tinymist and typstyle
+;; on PATH.  The command loop does not run here, so idle timers do not
+;; either: each test runs its queued steps itself and sends its edits
+;; to the server as Eglot's idle timer would.
 
 ;;; Code:
 
 (require 'ert)
+;; A graphical frame keeps ERT's report in *Messages*; print it.
+(add-hook 'kill-emacs-hook
+          (lambda ()
+            (with-current-buffer "*Messages*"
+              (princ (buffer-string) #'external-debugging-output))))
 
 (defun typst-tests--wait (predicate)
-  "Wait up to 30 seconds for PREDICATE to return non-nil, and return it."
-  (let ((end (+ (float-time) 30)))
+  "Wait up to 30 seconds for PREDICATE to return non-nil, and return it.
+Redisplay and handle events meanwhile, as the command loop would;
+file notifications, which revert a PDF, arrive as events."
+  (let ((end (+ (float-time) 30))
+        (noninteractive nil))
     (while (and (not (funcall predicate)) (< (float-time) end))
-      (accept-process-output nil 0.05))
+      (sit-for 0.05))
     (funcall predicate)))
 
 (defun typst-tests--visit (text &optional file)
@@ -35,8 +44,8 @@ FILE defaults to doc.typ in a new directory."
 
 (defun typst-tests--select (buffer)
   "Show BUFFER alone in the selected window, as a command would.
-Redisplay runs the window hooks only from the command loop, which
-does not run here, so call the hook function as redisplay would."
+Redisplay runs the window hooks, and nothing redisplays here before
+the test types, so call the hook function as redisplay would."
   (delete-other-windows)
   (set-window-buffer nil buffer)
   (with-current-buffer buffer
