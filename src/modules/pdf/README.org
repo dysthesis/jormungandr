@@ -9,6 +9,15 @@ PDF files open in [[https://github.com/vedang/pdf-tools][PDF Tools]], which rend
   :init (pdf-loader-install))
 #+end_src
 
+Loading it takes about half a second, so a module that will show PDFs can load it in idle time first.
+
+#+begin_src emacs-lisp
+(defun +pdf-load ()
+  "Load PDF Tools now, as the first PDF would."
+  (require 'pdf-tools)
+  (pdf-loader-install))
+#+end_src
+
 * Following changes
 
 A PDF buffer shows each change to its file, such as a compiler's output, and keeps the page. =global-auto-revert-mode= starts to watch a new buffer's file only at its next check, up to 5 s later, so watch it at once. A change that removes the page you are on left its old image in view; show the last page instead.

@@ -64,6 +64,13 @@ WINDOW defaults to the current buffer's."
 #+begin_src emacs-lisp
 (use-package +pdf :demand t)
 
+(defun +typst--preload-viewer ()
+  "Queue loading PDF Tools, which the first preview would wait for."
+  (unless (featurep 'pdf-tools)
+    (+defer load-pdf-viewer :atomic (+pdf-load))))
+
+(add-hook 'typst-ts-mode-hook #'+typst--preload-viewer)
+
 (defun +typst-preview ()
   "Export this document's PDF with tinymist and show it in another window."
   (interactive)
