@@ -17,10 +17,11 @@
       (accept-process-output nil 0.05))
     (funcall predicate)))
 
-(defun typst-tests--visit (text)
-  "Visit a new Typst file with TEXT, connect it, and return its buffer."
-  (let* ((file (expand-file-name "doc.typ" (make-temp-file "typst-tests" t)))
-         queued)
+(defun typst-tests--visit (text &optional file)
+  "Visit FILE, a new Typst file with TEXT, connect it, and return its buffer.
+FILE defaults to doc.typ in a new directory."
+  (let ((file (or file (expand-file-name "doc.typ" (make-temp-file "typst-tests" t))))
+        queued)
     (with-temp-file file (insert text))
     (cl-letf (((symbol-function 'plus-defer-function)
                (lambda (_owner _name function &optional _atomic)
@@ -32,18 +33,31 @@
           (should-not (string-search "unsupported capability" (buffer-string))))
         (current-buffer)))))
 
+(defun typst-tests--select (buffer)
+  "Show BUFFER alone in the selected window, as a command would.
+Redisplay runs the window hooks only from the command loop, which
+does not run here, so call the hook function as redisplay would."
+  (delete-other-windows)
+  (set-window-buffer nil buffer)
+  (with-current-buffer buffer
+    (should (memq #'+typst--focus window-buffer-change-functions))
+    (should (memq #'+typst--focus window-selection-change-functions)))
+  (+typst--focus (selected-window)))
+
 (defun typst-tests--pdf ()
   "Return the PDF file of the current Typst buffer."
   (concat (file-name-sans-extension buffer-file-name) ".pdf"))
 
-(defun typst-tests--done (buffer)
-  "Stop BUFFER's server and kill BUFFER and its PDF's buffer."
-  (with-current-buffer buffer
-    (let ((pdf (get-file-buffer (typst-tests--pdf))))
-      (eglot-shutdown (eglot-current-server))
-      (when pdf (kill-buffer pdf)))
-    (set-buffer-modified-p nil)
-    (kill-buffer)))
+(defun typst-tests--done (&rest buffers)
+  "Stop the server of BUFFERS and kill them and their PDFs' buffers."
+  (with-current-buffer (car buffers)
+    (eglot-shutdown (eglot-current-server)))
+  (dolist (buffer buffers)
+    (with-current-buffer buffer
+      (when-let* ((pdf (get-file-buffer (typst-tests--pdf))))
+        (kill-buffer pdf))
+      (set-buffer-modified-p nil)
+      (kill-buffer))))
 
 (ert-deftest typst-mode ()
   "Typst files open in the Tree-sitter mode."
@@ -84,6 +98,21 @@
                    (lambda () (with-current-buffer view
                                 (= 2 (pdf-cache-number-of-pages)))))))))
     (typst-tests--done buffer)))
+
+(ert-deftest typst-export-follows-selection ()
+  "Typing exports the selected document, not the last one opened."
+  (let* ((dir (make-temp-file "typst-tests" t))
+         (a (typst-tests--visit "= A\n" (expand-file-name "a.typ" dir)))
+         (b (typst-tests--visit "= B\n" (expand-file-name "b.typ" dir))))
+    (typst-tests--select a)
+    (with-current-buffer a
+      (goto-char (point-max))
+      (insert "Text.\n")
+      (eglot--signal-textDocument/didChange)
+      (should (typst-tests--wait (lambda () (file-exists-p (typst-tests--pdf))))))
+    (with-current-buffer b
+      (should-not (file-exists-p (typst-tests--pdf))))
+    (typst-tests--done a b)))
 
 (ert-deftest typst-server-formats-as-typstyle ()
   "tinymist formats as the typstyle program does."

@@ -9,6 +9,9 @@ The formatters indent by 2 columns, so indent as you type by 2 too; otherwise ea
 (use-package +lang :demand t)
 (use-package typst-ts-mode :defer t
   :init (+set typst-ts-indent-offset 2))
+(use-package eglot :ensure nil :defer t
+  :functions (eglot-managed-p eglot-current-server))
+(declare-function jsonrpc-async-request "jsonrpc")
 #+end_src
 
 * Language server
@@ -28,6 +31,30 @@ tinymist replaces its settings with the ones Eglot sends after it starts, so giv
   (+lang-connect-when-idle '(typst-ts-mode) '(("tinymist")) '("typst")))
 
 (add-hook 'typst-ts-mode-hook #'+typst-maybe-connect)
+#+end_src
+
+tinymist exports one document: the last one opened, until a client names one, and then only the one named. Name the selected Typst buffer's document whenever it is selected or connects, so that the PDF you see follows the file you edit.
+
+#+begin_src emacs-lisp
+(defun +typst--focus (&optional window)
+  "Make tinymist export the document of WINDOW's buffer if it is selected.
+WINDOW defaults to the current buffer's."
+  (with-current-buffer (if window (window-buffer window) (current-buffer))
+    (when (and (eq (current-buffer) (window-buffer (selected-window)))
+               (derived-mode-p 'typst-ts-mode)
+               (eglot-managed-p))
+      (jsonrpc-async-request
+       (eglot-current-server) :workspace/executeCommand
+       `(:command "tinymist.focusMain" :arguments [,buffer-file-name])
+       :success-fn #'ignore))))
+
+(defun +typst--follow-selection ()
+  "Name this buffer's document to tinymist whenever a window selects it."
+  (add-hook 'window-buffer-change-functions #'+typst--focus nil t)
+  (add-hook 'window-selection-change-functions #'+typst--focus nil t))
+
+(add-hook 'typst-ts-mode-hook #'+typst--follow-selection)
+(add-hook 'eglot-managed-mode-hook #'+typst--focus)
 #+end_src
 
 * Preview
