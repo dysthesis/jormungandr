@@ -65,6 +65,8 @@ The server builds each opened file's imports, so skip dependencies, toolchains a
   ;; Reverting, as with `g r' under Evil, asks again rather than read a file.
   (setq-local revert-buffer-function
               (lambda (&rest _) (+lean--ask-source)))
+  ;; While no window showed it, as in another tab, it heard nothing.
+  (add-hook 'window-buffer-change-functions #'+lean--state-shown nil t)
   (visual-line-mode)
   (visual-wrap-prefix-mode))
 
@@ -181,6 +183,11 @@ The old server answered it with an error, which nael ignores."
 (defun +lean--ask-source ()
   "Ask for the state of the buffer that the state window shows."
   (+lean--ask-state +lean--state-source))
+
+(defun +lean--state-shown (_window)
+  "Ask for the state when a window starts to show it, unless a question is open."
+  (unless (+lean--state-asking-p)
+    (+lean--ask-source)))
 
 (with-eval-after-load 'eglot
   (cl-defmethod eglot-handle-notification :after

@@ -255,6 +255,29 @@ Waiting stands for a pause, so Emacs counts as idle meanwhile."
           (should (lean-tests--wait (lambda () (not (+lean--state-asking-p))) 30)))
       (lean-tests--done buffer))))
 
+(ert-deftest lean-state-after-tab-switch ()
+  "The window asks again when a tab brings it back."
+  (let ((buffer (lean-tests--visit lean-tests--proof)))
+    (unwind-protect
+        (with-current-buffer buffer
+          (delete-other-windows)
+          (set-window-buffer nil buffer)
+          (goto-char (point-min))
+          (re-search-forward "^  subst")
+          (+lean-toggle-state)
+          (should (lean-tests--wait (lambda () (string-search "⊢" (lean-tests--state)))))
+          (tab-bar-new-tab)
+          (with-current-buffer +lean-state-buffer
+            (let ((inhibit-read-only t)) (erase-buffer)))
+          (tab-bar-close-tab)
+          ;; Redisplay runs this as the tab brings the window back.
+          (with-current-buffer +lean-state-buffer
+            (run-hook-with-args 'window-buffer-change-functions
+                                (get-buffer-window +lean-state-buffer)))
+          (should (lean-tests--wait (lambda () (string-search "⊢" (lean-tests--state))))))
+      (tab-bar-mode -1)
+      (lean-tests--done buffer))))
+
 (ert-deftest lean-state-without-server ()
   "The state window opens and asks without error once the server stops."
   (let ((buffer (lean-tests--visit lean-tests--proof)))
