@@ -35,13 +35,15 @@ The server builds each opened file's imports, so skip dependencies, toolchains a
 
 * Tactic state
 
-=C-c C-i= shows or hides the state at point in a window at the right: the goals, the expected type and the messages there. nael reports these to ElDoc, which asks the server again whenever point or the text changes; the server answers once it has checked the text up to point. Messages, such as the result of =#eval=, can come later, so ElDoc also asks again once the server's messages stop changing. The window shows these reports from the selected Lean buffer and leaves out the others, such as hover documentation. It stays when you delete the other windows, and costs nothing while hidden.
+=C-c C-i= shows or hides the state at point in a window at the right: the goals, the expected type and the messages there. nael reports these to ElDoc, which asks the server again whenever point or the text changes; the server answers once it has checked the text up to point. Messages, such as the result of =#eval=, can come later, so the window also asks again once its Lean server's messages stop changing. The window shows the Lean buffer that ElDoc last reported on, and leaves out ElDoc's other reports, such as hover documentation. It stays when you delete the other windows. While no frame shows it, it costs nothing.
 
 #+begin_src emacs-lisp
 (defvar eldoc-doc-buffer-separator)
 (defvar eldoc-idle-delay)
 (defvar eldoc--last-request-state)
 (declare-function eldoc-print-current-symbol-info "eldoc")
+(use-package eglot :ensure nil :defer t
+  :functions (eglot-managed-p eglot-current-server))
 
 (defconst +lean-state-buffer "*Lean state*"
   "Name of the buffer that shows the Lean state at point.")
@@ -50,6 +52,9 @@ The server builds each opened file's imports, so skip dependencies, toolchains a
   '(nael-eglot-eldoc-goal nael-eglot-eldoc-term-goal flymake-eldoc-function)
   "ElDoc functions whose reports make up the Lean state.")
 
+(defvar +lean--state-source nil
+  "The Lean buffer whose state the state window shows, or nil.")
+
 (define-derived-mode +lean-state-mode special-mode "Lean state"
   "Major mode for the Lean state at point."
   ;; You read it beside the source, so a cursor there would only hide text.
@@ -57,15 +62,19 @@ The server builds each opened file's imports, so skip dependencies, toolchains a
   (visual-line-mode)
   (visual-wrap-prefix-mode))
 
+(defun +lean--state-window ()
+  "Return the window that shows the Lean state on a visible frame, or nil."
+  (get-buffer-window +lean-state-buffer 'visible))
+
 (defun +lean--show-state (docs _interactive)
   "Show the Lean state among ElDoc's DOCS, if its window is visible.
 This is a member of `eldoc-display-functions'."
-  (when-let* ((buffer (get-buffer +lean-state-buffer))
-              ((get-buffer-window buffer t)))
+  (when-let* ((window (+lean--state-window)))
     (let ((state (seq-filter (lambda (doc)
                                (memq (plist-get (cdr doc) :origin) +lean--state-origins))
                              docs)))
-      (with-current-buffer buffer
+      (setq +lean--state-source (current-buffer))
+      (with-current-buffer (window-buffer window)
         (let ((inhibit-read-only t))
           (erase-buffer)
           (insert (mapconcat #'car state eldoc-doc-buffer-separator)))))))
@@ -76,27 +85,31 @@ This is a member of `eldoc-display-functions'."
 
 (add-hook 'nael-mode-hook #'+lean--report-state)
 
-(defun +lean--ask-state ()
-  "Have ElDoc report the state at point in the selected Lean buffer."
-  (with-current-buffer (window-buffer (selected-window))
-    (when (derived-mode-p 'nael-mode)
-      ;; ElDoc asks again only once point or the text changes.  Asking
-      ;; as a command would also show its own buffer.
-      (setq eldoc--last-request-state nil)
-      (eldoc-print-current-symbol-info))))
+(defun +lean--ask-state (buffer)
+  "Have ElDoc report the state at point in BUFFER, if a server manages it."
+  (when (buffer-live-p buffer)
+    (with-current-buffer buffer
+      (when (and (derived-mode-p 'nael-mode) (featurep 'eglot) (eglot-managed-p))
+        ;; ElDoc asks again only once point or the text changes.  Asking
+        ;; as a command would also show its own buffer.
+        (setq eldoc--last-request-state nil)
+        (eldoc-print-current-symbol-info)))))
 
 (defvar +lean--state-timer nil
   "Timer that asks for the Lean state again, or nil.")
 
 (with-eval-after-load 'eglot
   (cl-defmethod eglot-handle-notification :after
-    (_server (_method (eql textDocument/publishDiagnostics)) &rest _)
-    "Ask for the Lean state again once the server's messages stop changing."
-    (when (get-buffer-window +lean-state-buffer t)
+    (server (_method (eql textDocument/publishDiagnostics)) &rest _)
+    "Ask for the Lean state again once SERVER's messages stop changing."
+    (when-let* (((+lean--state-window))
+                (source +lean--state-source)
+                ((buffer-live-p source))
+                ((eq server (with-current-buffer source (eglot-current-server)))))
       (when (timerp +lean--state-timer)
         (cancel-timer +lean--state-timer))
       (setq +lean--state-timer
-            (run-with-timer eldoc-idle-delay nil #'+lean--ask-state)))))
+            (run-with-timer eldoc-idle-delay nil #'+lean--ask-state source)))))
 
 (defun +lean-toggle-state ()
   "Show or hide the Lean state at point in a window at the side."
@@ -110,7 +123,7 @@ This is a member of `eldoc-display-functions'."
            (current-buffer)))
      '((side . right) (window-width . 0.3)
        (window-parameters (no-delete-other-windows . t))))
-    (+lean--ask-state)))
+    (+lean--ask-state (current-buffer))))
 
 (use-package nael :defer t
   :defines nael-mode-map

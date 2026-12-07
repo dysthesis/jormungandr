@@ -87,14 +87,17 @@
           ;; Hover documentation stays out.
           (should-not (string-search "rfl" (lean-tests--state)))
           ;; A new command's message shows at point once checked, after
-          ;; ElDoc has asked, without another command.
+          ;; ElDoc has asked, without another command, also while you
+          ;; read the state window.
           (goto-char (point-max))
           (insert "#eval 6 * 7\n")
           (forward-line -1)
           (eglot--signal-textDocument/didChange)
           (lean-tests--ask)
+          (select-window (get-buffer-window +lean-state-buffer))
           (should (lean-tests--wait
                    (lambda () (string-search "42" (lean-tests--state)))))
+          (select-window (get-buffer-window buffer))
           ;; Hidden, it no longer changes.
           (+lean-toggle-state)
           (should-not (get-buffer-window +lean-state-buffer))
@@ -105,5 +108,23 @@
             (lean-tests--wait (lambda () nil) 1)
             (should (equal (lean-tests--state) before))))
       (lean-tests--done buffer))))
+
+(ert-deftest lean-state-without-server ()
+  "The state window opens and asks without error once the server stops."
+  (let ((buffer (lean-tests--visit lean-tests--proof)))
+    (unwind-protect
+        (with-current-buffer buffer
+          (set-window-buffer nil buffer)
+          (+lean-toggle-state)
+          (eglot-shutdown (eglot-current-server))
+          (+lean-toggle-state)
+          (+lean-toggle-state)
+          (should (get-buffer-window +lean-state-buffer))
+          (+lean--ask-state buffer))
+      (when-let* ((window (get-buffer-window +lean-state-buffer)))
+        (delete-window window))
+      (with-current-buffer buffer
+        (set-buffer-modified-p nil)
+        (kill-buffer)))))
 
 ;;; lean-tests.el ends here
