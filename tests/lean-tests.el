@@ -182,7 +182,13 @@ Waiting stands for a pause, so Emacs counts as idle meanwhile."
               (+lean--ask-again))
             (should (= asked 0))
             (should (memq +lean--state-timer timer-idle-list))
-            (timer-event-handler +lean--state-timer)
+            ;; At the pause, ElDoc asks in the source itself.
+            (+lean--ask-after-pause)
+            (should (= asked 0))
+            (with-temp-buffer
+              (set-window-buffer nil (current-buffer))
+              (timer-event-handler +lean--state-timer))
+            (set-window-buffer nil buffer)
             (should (= asked 1))
             (setq asked 0)
             (cl-letf (((symbol-function 'current-idle-time) (lambda () 10)))

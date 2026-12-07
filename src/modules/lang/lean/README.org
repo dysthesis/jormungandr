@@ -183,7 +183,13 @@ ask for the state, so wait for the pause rather than give up."
   (if (time-less-p eldoc-idle-delay (or (current-idle-time) 0))
       (+lean--ask-source)
     (setq +lean--state-timer
-          (run-with-idle-timer eldoc-idle-delay nil #'+lean--ask-source))))
+          (run-with-idle-timer eldoc-idle-delay nil #'+lean--ask-after-pause))))
+
+(defun +lean--ask-after-pause ()
+  "Ask for the state at this pause, unless you are in its buffer.
+There ElDoc asks after your commands at this pause itself."
+  (unless (eq (window-buffer (selected-window)) +lean--state-source)
+    (+lean--ask-source)))
 
 (defun +lean-toggle-state ()
   "Show or hide the Lean state at point in a window at the side."
