@@ -52,7 +52,8 @@ Keep a buffer with unsaved changes, such as annotations, as
 auto-revert does."
   (when (buffer-live-p buffer)
     (with-current-buffer buffer
-      (when (and (memq (nth 1 event) '(created changed renamed))
+      (when (and buffer-file-name    ; Magit's blob buffers drop it after setup
+                 (memq (nth 1 event) '(created changed renamed))
                  (member (file-truename buffer-file-name) (list (nth 2 event) (nth 3 event)))
                  (file-exists-p buffer-file-name)
                  (not (buffer-modified-p))
@@ -60,8 +61,9 @@ auto-revert does."
         (revert-buffer t t t)))))
 
 (defun +pdf--unwatch ()
-  "Stop watching this PDF buffer's file."
-  (when +pdf--watch
+  "Stop watching this PDF buffer's file.
+An indirect clone shares its base buffer's watch, so leave it."
+  (when (and +pdf--watch (not (buffer-base-buffer)))
     (file-notify-rm-watch +pdf--watch)
     (setq +pdf--watch nil)))
 
@@ -69,10 +71,11 @@ auto-revert does."
   "Revert this PDF buffer as soon as its file changes.
 Watch its directory, not the file, so that the watch outlives the
 file being deleted and written again."
-  (let ((buffer (current-buffer)))
+  (when-let* ((file buffer-file-name)  ; none for a PDF from eww or mail
+              (buffer (current-buffer)))
     (condition-case nil
         (setq +pdf--watch
-              (file-notify-add-watch (file-name-directory (file-truename buffer-file-name)) '(change)
+              (file-notify-add-watch (file-name-directory (file-truename file)) '(change)
                                      (lambda (event) (+pdf--revert-if-changed buffer event))))
       ;; A member of an archive, or a remote file without notifications:
       ;; `global-auto-revert-mode' checks it instead.
