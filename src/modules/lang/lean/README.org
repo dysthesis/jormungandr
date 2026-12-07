@@ -166,6 +166,15 @@ jsonrpc drops an answer that comes after its timeout."
   (and +lean--state-asked
        (< (- (float-time) +lean--state-asked) jsonrpc-default-request-timeout)))
 
+(defun +lean--forget-question (_server)
+  "Forget the window's open question: a new connection never answers it.
+The old server answered it with an error, which nael ignores."
+  (setq +lean--state-asked nil))
+
+;; Its default value would be lost if this came first.
+(with-eval-after-load 'eglot
+  (add-hook 'eglot-connect-hook #'+lean--forget-question))
+
 (defvar +lean--state-timer nil
   "Timer that asks for the Lean state again, or nil.")
 

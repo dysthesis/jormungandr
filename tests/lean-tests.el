@@ -242,6 +242,19 @@ Waiting stands for a pause, so Emacs counts as idle meanwhile."
       (dolist (window others)
         (kill-buffer (window-buffer window))))))
 
+(ert-deftest lean-state-after-reconnect ()
+  "A new connection forgets the window's open question."
+  (let ((buffer (lean-tests--visit lean-tests--proof)))
+    (unwind-protect
+        (with-current-buffer buffer
+          ;; Eglot's own function stays.
+          (should (memq #'eglot-signal-didChangeConfiguration eglot-connect-hook))
+          (setq +lean--state-asked (float-time))
+          (should (+lean--state-asking-p))
+          (eglot-reconnect (eglot-current-server))
+          (should (lean-tests--wait (lambda () (not (+lean--state-asking-p))) 30)))
+      (lean-tests--done buffer))))
+
 (ert-deftest lean-state-without-server ()
   "The state window opens and asks without error once the server stops."
   (let ((buffer (lean-tests--visit lean-tests--proof)))
