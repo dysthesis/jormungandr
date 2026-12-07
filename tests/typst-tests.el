@@ -16,11 +16,11 @@
             (with-current-buffer "*Messages*"
               (princ (buffer-string) #'external-debugging-output))))
 
-(defun typst-tests--wait (predicate)
-  "Wait up to 30 seconds for PREDICATE to return non-nil, and return it.
+(defun typst-tests--wait (predicate &optional seconds)
+  "Wait up to SECONDS, or 30, for PREDICATE to return non-nil, and return it.
 Redisplay and handle events meanwhile, as the command loop would;
 file notifications, which revert a PDF, arrive as events."
-  (let ((end (+ (float-time) 30))
+  (let ((end (+ (float-time) (or seconds 30)))
         (noninteractive nil))
     (while (and (not (funcall predicate)) (< (float-time) end))
       (sit-for 0.05))
@@ -109,7 +109,7 @@ question."
               (with-current-buffer view
                 (should (eq major-mode 'pdf-view-mode))
                 (should (equal evil-normal-state-cursor '(nil)))
-                (should auto-revert-notify-watch-descriptor)
+                (should +pdf--watch)
                 (should (= 1 (pdf-cache-number-of-pages))))
               (goto-char (point-max))
               (insert "#pagebreak()\nPage two.\n")
@@ -126,7 +126,9 @@ question."
               (eglot--signal-textDocument/didChange)
               (should (typst-tests--wait
                        (lambda () (with-current-buffer view
-                                    (= 1 (pdf-cache-number-of-pages))))))
+                                    (= 1 (pdf-cache-number-of-pages))))
+                       ;; A change soon after another shows at once.
+                       1))
               (set-window-buffer window view)
               (with-current-buffer view
                 (should (= 1 (pdf-view-current-page window)))))))

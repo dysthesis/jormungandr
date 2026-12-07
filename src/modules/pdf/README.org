@@ -20,7 +20,7 @@ Loading it takes about half a second, so a module that will show PDFs can load i
 
 * Following changes
 
-A PDF buffer shows each change to its file, such as a compiler's output, and keeps the page. =global-auto-revert-mode= starts to watch a new buffer's file only at its next check, up to 5 s later, so watch it at once. A change that removes the page you are on left its old image in view; show the last page instead.
+A PDF buffer shows each change to its file, such as a compiler's output, and keeps the page. Auto-revert would wait 2.5 s after each revert before it shows the next change, and up to 5 s before it watches a new buffer's file, so the buffer watches its own file; =global-auto-revert-mode= still checks files that cannot be watched, such as members of archives. A change that removes the page you are on left its old image in view; show the last page instead, also in a window that shows the buffer again later.
 
 #+begin_src emacs-lisp
 (eval-when-compile (require 'pdf-view)) ; `pdf-view-current-page' is a macro
@@ -40,9 +40,37 @@ later.  PDF Tools redraws the windows that show it after this hook."
                    (> (or (pdf-view-current-page window) 0) last))
           (setf (pdf-view-current-page window) last))))))
 
+(require 'filenotify)
+
+(defvar-local +pdf--watch nil
+  "File notification descriptor for this PDF buffer's file, or nil.")
+
+(defun +pdf--revert-if-changed (buffer event)
+  "Revert BUFFER if EVENT reports a new version of its file."
+  (when (and (buffer-live-p buffer)
+             (memq (nth 1 event) '(created changed renamed)))
+    (with-current-buffer buffer
+      (unless (verify-visited-file-modtime)
+        (revert-buffer t t t)))))
+
+(defun +pdf--unwatch ()
+  "Stop watching this PDF buffer's file."
+  (when +pdf--watch
+    (file-notify-rm-watch +pdf--watch)
+    (setq +pdf--watch nil)))
+
 (defun +pdf--follow-file ()
   "Revert this PDF buffer as soon as its file changes."
-  (auto-revert-mode 1)
+  (let ((buffer (current-buffer)))
+    (condition-case nil
+        (setq +pdf--watch
+              (file-notify-add-watch buffer-file-name '(change)
+                                     (lambda (event) (+pdf--revert-if-changed buffer event))))
+      ;; A member of an archive, or a remote file without notifications:
+      ;; `global-auto-revert-mode' checks it instead.
+      (file-notify-error nil)))
+  (add-hook 'kill-buffer-hook #'+pdf--unwatch nil t)
+  (add-hook 'change-major-mode-hook #'+pdf--unwatch nil t)
   (add-hook 'after-revert-hook #'+pdf--keep-page-in-range nil t))
 
 (add-hook 'pdf-view-mode-hook #'+pdf--follow-file)
