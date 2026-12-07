@@ -136,7 +136,8 @@
             mkdir -m 700 $XDG_RUNTIME_DIR
             ${pkgs.weston}/bin/weston --backend=headless --socket=$WAYLAND_DISPLAY &
             while [ ! -e $XDG_RUNTIME_DIR/$WAYLAND_DISPLAY ]; do sleep 0.1; done
-            ${emacs} -l ${./tests/typst-tests.el} --eval "(add-hook 'window-setup-hook (lambda () (let ((noninteractive t)) (ert-run-tests-batch-and-exit))) 90)"
+            # A question in a test would wait for input that never comes.
+            timeout 300 ${emacs} -l ${./tests/typst-tests.el} --eval "(add-hook 'window-setup-hook (lambda () (let ((noninteractive t)) (ert-run-tests-batch-and-exit))) 90)"
             touch $out
           '';
 
