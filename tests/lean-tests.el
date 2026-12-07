@@ -1,0 +1,109 @@
+;;; lean-tests.el --- Lean with a live server  -*- lexical-binding: t -*-
+
+;;; Commentary:
+
+;; Run after startup with Lean and Lake on PATH.  The command loop
+;; does not run here, so idle timers do not either: each test runs its
+;; queued steps itself and asks ElDoc as its idle timer would.
+
+;;; Code:
+
+(require 'ert)
+
+(defconst lean-tests--proof
+  "theorem swap (a b : Nat) (h : a = b) : b = a := by\n  subst h\n  rfl\n"
+  "A Lean file with a short tactic proof.")
+
+(defun lean-tests--wait (predicate &optional seconds)
+  "Wait up to SECONDS, or 60, for PREDICATE to return non-nil, and return it."
+  (let ((end (+ (float-time) (or seconds 60))))
+    (while (and (not (funcall predicate)) (< (float-time) end))
+      (accept-process-output nil 0.05))
+    (funcall predicate)))
+
+(defun lean-tests--visit (text)
+  "Visit Main.lean with TEXT in a new Lake package, connect it, and return it."
+  (let* ((dir (make-temp-file "lean-tests" t))
+         (file (expand-file-name "Main.lean" dir))
+         queued)
+    (with-temp-file (expand-file-name "lakefile.toml" dir)
+      (insert "name = \"demo\"\n"))
+    (with-temp-file file (insert text))
+    (cl-letf (((symbol-function 'plus-defer-function)
+               (lambda (_owner _name function &optional _atomic)
+                 (push function queued))))
+      (with-current-buffer (find-file-noselect file)
+        (mapc #'funcall (reverse queued))
+        (should (lean-tests--wait #'eglot-managed-p))
+        ;; Eglot reports diagnostics once Flymake, on its timer, asks.
+        (flymake-start)
+        (current-buffer)))))
+
+(defun lean-tests--state ()
+  "Return the text of the state window's buffer."
+  (with-current-buffer +lean-state-buffer
+    (buffer-substring-no-properties (point-min) (point-max))))
+
+(defun lean-tests--ask ()
+  "Ask ElDoc about point, as its idle timer would after a command."
+  (eldoc-print-current-symbol-info))
+
+(defun lean-tests--done (buffer)
+  "Hide the state window, stop BUFFER's server and kill BUFFER."
+  (when-let* ((window (get-buffer-window +lean-state-buffer)))
+    (delete-window window))
+  (with-current-buffer buffer
+    (eglot-shutdown (eglot-current-server))
+    (set-buffer-modified-p nil)
+    (kill-buffer)))
+
+(ert-deftest lean-state-follows-point ()
+  "The state window shows the goals at point, and follows point and edits."
+  (let ((buffer (lean-tests--visit lean-tests--proof)))
+    (unwind-protect
+        (with-current-buffer buffer
+          (delete-other-windows)
+          (set-window-buffer nil buffer)
+          ;; Before a tactic, its goals.
+          (goto-char (point-min))
+          (re-search-forward "^  subst")
+          (back-to-indentation)
+          (+lean-toggle-state)
+          (let ((window (get-buffer-window +lean-state-buffer)))
+            (should window)
+            (should (eq (window-parameter window 'window-side) 'right))
+            ;; It stays as the other windows go.
+            (delete-other-windows)
+            (should (window-live-p window)))
+          (should (lean-tests--wait
+                   (lambda () (string-search "⊢ b = a" (lean-tests--state)))))
+          (should (string-search "h : a = b" (lean-tests--state)))
+          ;; After the substitution, the hypothesis has gone.
+          (re-search-forward "^  rfl")
+          (back-to-indentation)
+          (lean-tests--ask)
+          (should (lean-tests--wait
+                   (lambda () (string-search "⊢ a = a" (lean-tests--state)))))
+          ;; Hover documentation stays out.
+          (should-not (string-search "rfl" (lean-tests--state)))
+          ;; A new command's message shows at point once checked, after
+          ;; ElDoc has asked, without another command.
+          (goto-char (point-max))
+          (insert "#eval 6 * 7\n")
+          (forward-line -1)
+          (eglot--signal-textDocument/didChange)
+          (lean-tests--ask)
+          (should (lean-tests--wait
+                   (lambda () (string-search "42" (lean-tests--state)))))
+          ;; Hidden, it no longer changes.
+          (+lean-toggle-state)
+          (should-not (get-buffer-window +lean-state-buffer))
+          (let ((before (lean-tests--state)))
+            (goto-char (point-min))
+            (search-forward "subst")
+            (lean-tests--ask)
+            (lean-tests--wait (lambda () nil) 1)
+            (should (equal (lean-tests--state) before))))
+      (lean-tests--done buffer))))
+
+;;; lean-tests.el ends here

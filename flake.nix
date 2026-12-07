@@ -141,6 +141,16 @@
             touch $out
           '';
 
+          # Against a live Lean server.
+          lean = pkgs.runCommand "jormungandr-lean-check" {nativeBuildInputs = [pkgs.lean4];} ''
+            # Lean reads the time zone database.
+            export TZDIR=${pkgs.tzdata}/share/zoneinfo
+            export HOME=$TMPDIR XDG_STATE_HOME=$TMPDIR/state
+            timeout 300 ${emacs} --fg-daemon=lean-check -l ${./tests/lean-tests.el} \
+              --eval "(let ((noninteractive t)) (ert-run-tests-batch-and-exit))"
+            touch $out
+          '';
+
           # Against real Git and Jujutsu repositories.
           vc = pkgs.runCommand "jormungandr-vc-check" {nativeBuildInputs = [pkgs.git pkgs.jujutsu];} ''
             export HOME=$TMPDIR XDG_STATE_HOME=$TMPDIR/state
