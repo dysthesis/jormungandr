@@ -35,7 +35,7 @@ The server builds each opened file's imports, so skip dependencies, toolchains a
 
 * Tactic state
 
-=C-c C-i= shows or hides the state at point in a window at the right: the goals and the expected type there, and the messages on point's line, such as the result of =#eval=. Where a proof has no goals left, it says so. nael reports the goals and the type to ElDoc, which asks the server again whenever point or the text changes, after sending it your latest edits; the server answers once it has checked the text up to point. Messages can come later, so the window also asks again soon after its Lean server's messages change, while you work in that buffer or read the window. The window shows the Lean buffer that ElDoc last reported on, and leaves out ElDoc's other reports, such as hover documentation. It stays when you delete the other windows. A report that changes nothing leaves it as it is, scrolled where you left it. While no frame shows it, it costs nothing.
+=C-c C-i= shows or hides the state at point in a window at the right: the goals and the expected type there, and the messages on point's line, such as the result of =#eval=. Where a proof has no goals left, it says so. nael reports the goals and the type to ElDoc, which asks the server again whenever point or the text changes, after sending it your latest edits; the server answers once it has checked the text up to point. Messages can come later, so the window also asks again once you pause after its Lean server's messages change, while you work in that buffer or read the window. The window shows the Lean buffer that ElDoc last reported on, and leaves out ElDoc's other reports, such as hover documentation. It stays when you delete the other windows. A report that changes nothing leaves it as it is, scrolled where you left it. While no frame shows it, it costs nothing.
 
 #+begin_src emacs-lisp
 (defvar eldoc-doc-buffer-separator)
@@ -148,7 +148,7 @@ also writes in the echo area."
 (with-eval-after-load 'eglot
   (cl-defmethod eglot-handle-notification :after
     (server (_method (eql textDocument/publishDiagnostics)) &rest _)
-    "Ask for the Lean state again soon after SERVER's messages change.
+    "Ask for the Lean state again once you pause after SERVER's messages change.
 Ask at most once in `eldoc-idle-delay', so that a long check shows
 its messages as it goes."
     (when-let* (((+lean--state-window))
@@ -157,7 +157,14 @@ its messages as it goes."
                 ((buffer-live-p source))
                 ((eq server (with-current-buffer source (eglot-current-server)))))
       (setq +lean--state-timer
-            (run-with-timer eldoc-idle-delay nil #'+lean--ask-state source)))))
+            (run-with-timer eldoc-idle-delay nil #'+lean--ask-again source)))))
+
+(defun +lean--ask-again (buffer)
+  "Ask for BUFFER's state again, unless you have worked since the timer started.
+ElDoc then asks after your commands itself.  Asking while you type
+would also send your edits at once, which starts another check."
+  (when (time-less-p eldoc-idle-delay (or (current-idle-time) 0))
+    (+lean--ask-state buffer)))
 
 (defun +lean-toggle-state ()
   "Show or hide the Lean state at point in a window at the side."

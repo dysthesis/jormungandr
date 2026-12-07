@@ -99,8 +99,10 @@
           (eglot--signal-textDocument/didChange)
           (lean-tests--ask)
           (select-window (get-buffer-window +lean-state-buffer))
-          (should (lean-tests--wait
-                   (lambda () (string-search "42" (lean-tests--state)))))
+          ;; You have paused since.
+          (cl-letf (((symbol-function 'current-idle-time) (lambda () 10)))
+            (should (lean-tests--wait
+                     (lambda () (string-search "42" (lean-tests--state))))))
           ;; The selected state window shows the new state from its top.
           (should (= (window-point) 1))
           ;; A report that changes nothing leaves the text, so the
@@ -163,7 +165,15 @@
               (should (= asked 1)))
             (set-window-buffer nil buffer)
             (+lean--ask-state buffer)
-            (should (= asked 2)))
+            (should (= asked 2))
+            ;; Asking again waits until you pause; ElDoc asks after
+            ;; your commands itself.
+            (cl-letf (((symbol-function 'current-idle-time) (lambda () 0.1)))
+              (+lean--ask-again buffer))
+            (should (= asked 2))
+            (cl-letf (((symbol-function 'current-idle-time) (lambda () 10)))
+              (+lean--ask-again buffer))
+            (should (= asked 3)))
         (lean-tests--done buffer)))))
 
 (ert-deftest lean-state-without-server ()
