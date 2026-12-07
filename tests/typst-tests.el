@@ -119,8 +119,10 @@ question."
                                     (= 2 (pdf-cache-number-of-pages))))))
               (with-current-buffer view
                 (pdf-view-goto-page 2 window))
-              ;; As after quitting the PDF window, then showing it again.
-              (set-window-buffer window (get-buffer-create "*notes*"))
+              ;; As after a tab or window configuration hides the PDF's
+              ;; window, then brings it back.
+              (let ((configuration (current-window-configuration)))
+                (delete-window window)
               (search-backward "#pagebreak")
               (delete-region (point) (point-max))
               (eglot--signal-textDocument/didChange)
@@ -129,7 +131,7 @@ question."
                                     (= 1 (pdf-cache-number-of-pages))))
                        ;; A change soon after another shows at once.
                        1))
-              (set-window-buffer window view)
+                (set-window-configuration configuration))
               (with-current-buffer view
                 (should (= 1 (pdf-view-current-page window))))
               ;; It still follows the file, at once, after the file is
@@ -204,7 +206,8 @@ is selected when the PDF is ready."
 
 (ert-deftest typst-file-names ()
   "tinymist gets a document's true file name, through any symbolic link.
-A buffer without a file has none to give."
+Its PDF, opened through the link, follows each export at once.  A
+buffer without a file has no name to give."
   (let* ((dir (make-temp-file "typst-tests" t))
          (real (expand-file-name "real" dir))
          (link (expand-file-name "link" dir)))
@@ -215,12 +218,22 @@ A buffer without a file has none to give."
       (with-current-buffer buffer
         (goto-char (point-max))
         (insert "Text.\n")
-        (eglot--signal-textDocument/didChange)
+        (eglot--signal-textDocument/didChange))
+      (should (typst-tests--wait
+               (lambda () (file-exists-p (expand-file-name "doc.pdf" real)))))
+      (let ((view (find-file-noselect (expand-file-name "doc.pdf" link))))
+        (with-current-buffer buffer
+          (insert "#pagebreak()\nMore.\n")
+          (eglot--signal-textDocument/didChange))
+        (should (typst-tests--wait
+                 (lambda () (with-current-buffer view (= 2 (pdf-cache-number-of-pages))))
+                 1))
+        (kill-buffer view))
+      ;; Last: killing an indirect buffer makes Eglot close the document.
+      (with-current-buffer buffer
         (with-current-buffer (clone-indirect-buffer nil nil)
           (should-error (+typst-preview) :type 'user-error)
           (kill-buffer)))
-      (should (typst-tests--wait
-               (lambda () (file-exists-p (expand-file-name "doc.pdf" real)))))
       (typst-tests--done buffer))))
 
 (ert-deftest typst-server-formats-as-typstyle ()

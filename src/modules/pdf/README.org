@@ -31,12 +31,13 @@ A PDF buffer shows each change to its file, such as a compiler's output, and kee
 
 (defun +pdf--keep-page-in-range ()
   "Move each window's page to the last page if this revert removed it.
-That includes a window that shows another buffer now and this one
-later.  PDF Tools redraws the windows that show it after this hook."
+That includes a window that shows another buffer now, or that a tab or
+window configuration brings back, and this one later.  PDF Tools
+redraws the windows that show it after this hook."
   (let ((last (pdf-cache-number-of-pages)))
     (dolist (props (and (listp image-mode-winprops-alist) image-mode-winprops-alist))
       (let ((window (car props)))
-        (when (and (window-live-p window)
+        (when (and (windowp window)
                    (> (or (pdf-view-current-page window) 0) last))
           (setf (pdf-view-current-page window) last))))))
 
@@ -52,7 +53,7 @@ auto-revert does."
   (when (buffer-live-p buffer)
     (with-current-buffer buffer
       (when (and (memq (nth 1 event) '(created changed renamed))
-                 (member buffer-file-name (list (nth 2 event) (nth 3 event)))
+                 (member (file-truename buffer-file-name) (list (nth 2 event) (nth 3 event)))
                  (file-exists-p buffer-file-name)
                  (not (buffer-modified-p))
                  (not (verify-visited-file-modtime)))
@@ -71,7 +72,7 @@ file being deleted and written again."
   (let ((buffer (current-buffer)))
     (condition-case nil
         (setq +pdf--watch
-              (file-notify-add-watch (file-name-directory buffer-file-name) '(change)
+              (file-notify-add-watch (file-name-directory (file-truename buffer-file-name)) '(change)
                                      (lambda (event) (+pdf--revert-if-changed buffer event))))
       ;; A member of an archive, or a remote file without notifications:
       ;; `global-auto-revert-mode' checks it instead.
