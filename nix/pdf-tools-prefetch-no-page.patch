@@ -1,0 +1,11 @@
+--- a/lisp/pdf-cache.el
++++ b/lisp/pdf-cache.el
+@@ -475,6 +475,8 @@
+              (pdf-util-pdf-buffer-p)
+              (not isearch-mode)
+              (null pdf-cache--prefetch-pages)
++             ;; A window that redisplay has not given a page yet.
++             (pdf-view-current-page)
+              (eq (window-buffer) buffer)
+              (fboundp pdf-cache-prefetch-pages-function))
+     (let* ((pdf-cache--prefetch-started-p t)

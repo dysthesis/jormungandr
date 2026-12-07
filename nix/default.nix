@@ -83,6 +83,11 @@
     majutsu = prev.majutsu.overrideAttrs (old: {
       patches = (old.patches or []) ++ [./majutsu-jj-stderr.patch];
     });
+    # Its idle prefetch failed on a window that had no page yet, as on a
+    # first display while Emacs was busy.
+    pdf-tools = prev.pdf-tools.overrideAttrs (old: {
+      patches = (old.patches or []) ++ [./pdf-tools-prefetch-no-page.patch];
+    });
     dape = patchElpa prev.dape [./dape-shutdown-no-wait.patch];
     # Its autoloads defined a compilation mode before compile.el loaded,
     # which stopped the package quickstart.  It also added its newline

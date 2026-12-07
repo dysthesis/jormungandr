@@ -110,6 +110,20 @@ question."
                 (should (eq major-mode 'pdf-view-mode))
                 (should (equal evil-normal-state-cursor '(nil)))
                 (should +pdf--watch)
+                ;; The idle prefetch can run while PDF Tools sets up a new
+                ;; window, before it has a page, as on a first display
+                ;; while Emacs is busy; it then does nothing.
+                (should pdf-cache-prefetch-minor-mode)
+                (let ((prefetch (lambda (winprops)
+                                  (with-selected-window (car winprops)
+                                    (pdf-cache--prefetch-start view)))))
+                  (advice-add 'pdf-view-new-window-function :before prefetch)
+                  (unwind-protect
+                      (let ((new (split-window window)))
+                        (set-window-buffer new view)
+                        (image-mode-winprops new)
+                        (delete-window new))
+                    (advice-remove 'pdf-view-new-window-function prefetch)))
                 (should (= 1 (pdf-cache-number-of-pages))))
               (goto-char (point-max))
               (insert "#pagebreak()\nPage two.\n")
