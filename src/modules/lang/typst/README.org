@@ -13,6 +13,7 @@ The formatters indent by 2 columns, so indent as you type by 2 too; otherwise ea
   :functions (eglot-managed-p eglot-current-server))
 (declare-function jsonrpc-async-request "jsonrpc")
 (declare-function eglot--signal-textDocument/didChange "eglot")
+(declare-function flymake-diagnostics "flymake")
 #+end_src
 
 * Language server
@@ -109,16 +110,12 @@ literally or with unsaved changes as it is."
       (display-buffer (+typst--pdf-buffer pdf)
                       '(nil (inhibit-same-window . t))))))
 
-(defun +typst-preview ()
-  "Export this document's PDF with tinymist and show it in another window.
-tinymist answers with the PDF's file, wherever its settings put it, or
-with why it wrote none, such as a compile error."
-  (interactive)
-  (unless (display-graphic-p)
-    (user-error "Showing a PDF needs a graphical frame"))
-  (let ((file (or (+typst--managed-file)
-                  (user-error "No tinymist manages this buffer's file")))
-        (window (selected-window)))
+(defun +typst--export (file &optional success-fn)
+  "Have tinymist export FILE, this buffer's document, and call SUCCESS-FN.
+SUCCESS-FN gets the PDF's file, wherever tinymist's settings put it.
+If tinymist writes no PDF, say why: the diagnostics show a compile
+error, so say there is one, and otherwise give tinymist's reason."
+  (let ((source (current-buffer)))
     ;; Export the text in the buffer, not as it was at the last pause.
     (eglot--signal-textDocument/didChange)
     (jsonrpc-async-request
@@ -126,13 +123,43 @@ with why it wrote none, such as a compile error."
      `(:command "tinymist.exportPdf" :arguments [,file])
      ;; A long document may compile for longer than requests usually wait.
      :timeout nil
-     :success-fn (lambda (result) (+typst--show-pdf (plist-get result :path) window))
+     :success-fn (lambda (result)
+                   (when success-fn (funcall success-fn (plist-get result :path))))
      :error-fn (lambda (error)
-                 (message "%s" (truncate-string-to-width
-                                (format "tinymist exported no PDF: %s" (plist-get error :message))
-                                (frame-width) nil nil t))))))
+                 (message "tinymist exported no PDF: %s"
+                          (if (and (buffer-live-p source)
+                                   (with-current-buffer source
+                                     (flymake-diagnostics)))
+                              "see the document's diagnostics"
+                            (plist-get error :message)))))))
+
+(defun +typst-preview ()
+  "Export this document's PDF with tinymist and show it in another window."
+  (interactive)
+  (unless (display-graphic-p)
+    (user-error "Showing a PDF needs a graphical frame"))
+  (let ((file (or (+typst--managed-file)
+                  (user-error "No tinymist manages this buffer's file")))
+        (window (selected-window)))
+    (+typst--export file (lambda (pdf) (+typst--show-pdf pdf window)))))
 
 (use-package typst-ts-mode :defer t
   :defines typst-ts-mode-map
   :config (+bind typst-ts-mode-map "<remap> <typst-ts-preview>" #'+typst-preview))
+#+end_src
+
+tinymist exports as you type, but not when a document's file is read again, as after a checkout. Export the selected document then; another one's PDF would be a stray, such as a chapter's.
+
+#+begin_src emacs-lisp
+(defun +typst--export-after-revert ()
+  "Export this document if it is selected, after its file was read again."
+  (when-let* (((eq (current-buffer) (window-buffer (selected-window))))
+              (file (+typst--managed-file)))
+    (+typst--export file)))
+
+(defun +typst--export-on-revert ()
+  "Export this buffer's document whenever its file is read again."
+  (add-hook 'after-revert-hook #'+typst--export-after-revert nil t))
+
+(add-hook 'typst-ts-mode-hook #'+typst--export-on-revert)
 #+end_src

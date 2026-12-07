@@ -204,6 +204,18 @@ is selected when the PDF is ready."
                             (string-search "tinymist exported no PDF" (buffer-string)))))))
     (typst-tests--done buffer)))
 
+(ert-deftest typst-export-after-revert ()
+  "A selected document whose file is read again, as after a checkout, exports."
+  (let* ((buffer (typst-tests--visit "= Title\n"))
+         (pdf (with-current-buffer buffer (typst-tests--pdf))))
+    (typst-tests--select buffer)
+    (with-current-buffer buffer
+      (should-not (file-exists-p pdf))
+      (write-region "= Another title\n" nil buffer-file-name)
+      (revert-buffer t t))
+    (should (typst-tests--wait (lambda () (file-exists-p pdf))))
+    (typst-tests--done buffer)))
+
 (ert-deftest typst-file-names ()
   "tinymist gets a document's true file name, through any symbolic link.
 Its PDF, opened through the link, follows each export at once.  A
