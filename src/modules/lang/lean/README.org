@@ -132,11 +132,11 @@ outside one."
 (add-hook 'nael-mode-hook #'+lean--report-state)
 
 (defun +lean--ask-state (buffer)
-  "Ask for the state at point in BUFFER and show it, if a server manages it.
+  "Ask for the state at point in BUFFER and show it, if the window is visible.
 Call nael's ElDoc functions as ElDoc would, but show their reports in
 the state window only: ElDoc would also rewrite the echo area and ask
 for documentation that the window leaves out."
-  (when (buffer-live-p buffer)
+  (when (and (buffer-live-p buffer) (+lean--state-window))
     (with-current-buffer buffer
       (when (and (derived-mode-p 'nael-mode) (featurep 'eglot) (eglot-managed-p))
         (let ((pending (length +lean--state-origins))

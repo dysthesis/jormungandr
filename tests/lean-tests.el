@@ -191,6 +191,10 @@ Waiting stands for a pause, so Emacs counts as idle meanwhile."
             ;; Reverting the state window asks again too.
             (with-selected-window (get-buffer-window +lean-state-buffer)
               (revert-buffer))
+            (should (= asked 2))
+            ;; Hidden, it asks nothing.
+            (+lean-toggle-state)
+            (+lean--ask-state buffer)
             (should (= asked 2))))
       (lean-tests--done buffer))))
 
