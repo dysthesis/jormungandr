@@ -9,7 +9,7 @@ PDF files open in [[https://github.com/vedang/pdf-tools][PDF Tools]], which rend
   :init (pdf-loader-install))
 #+end_src
 
-Loading it takes about half a second, so a module that will show PDFs can load it in idle time first.
+Loading it takes half a second or more, so a module that will show PDFs can load it in idle time first.
 
 #+begin_src emacs-lisp
 (defun +pdf-load ()
@@ -46,11 +46,16 @@ later.  PDF Tools redraws the windows that show it after this hook."
   "File notification descriptor for this PDF buffer's file, or nil.")
 
 (defun +pdf--revert-if-changed (buffer event)
-  "Revert BUFFER if EVENT reports a new version of its file."
-  (when (and (buffer-live-p buffer)
-             (memq (nth 1 event) '(created changed renamed)))
+  "Revert BUFFER if EVENT reports a new version of its file.
+Keep a buffer with unsaved changes, such as annotations, as
+auto-revert does."
+  (when (buffer-live-p buffer)
     (with-current-buffer buffer
-      (unless (verify-visited-file-modtime)
+      (when (and (memq (nth 1 event) '(created changed renamed))
+                 (member buffer-file-name (list (nth 2 event) (nth 3 event)))
+                 (file-exists-p buffer-file-name)
+                 (not (buffer-modified-p))
+                 (not (verify-visited-file-modtime)))
         (revert-buffer t t t)))))
 
 (defun +pdf--unwatch ()
@@ -60,11 +65,13 @@ later.  PDF Tools redraws the windows that show it after this hook."
     (setq +pdf--watch nil)))
 
 (defun +pdf--follow-file ()
-  "Revert this PDF buffer as soon as its file changes."
+  "Revert this PDF buffer as soon as its file changes.
+Watch its directory, not the file, so that the watch outlives the
+file being deleted and written again."
   (let ((buffer (current-buffer)))
     (condition-case nil
         (setq +pdf--watch
-              (file-notify-add-watch buffer-file-name '(change)
+              (file-notify-add-watch (file-name-directory buffer-file-name) '(change)
                                      (lambda (event) (+pdf--revert-if-changed buffer event))))
       ;; A member of an archive, or a remote file without notifications:
       ;; `global-auto-revert-mode' checks it instead.

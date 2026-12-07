@@ -131,7 +131,26 @@ question."
                        1))
               (set-window-buffer window view)
               (with-current-buffer view
-                (should (= 1 (pdf-view-current-page window)))))))
+                (should (= 1 (pdf-view-current-page window))))
+              ;; It still follows the file, at once, after the file is
+              ;; deleted, as by a clean, and written again.
+              (delete-file pdf)
+              (dolist (pages '(2 3))
+                (insert "#pagebreak()\nMore.\n")
+                (eglot--signal-textDocument/didChange)
+                (should (typst-tests--wait
+                         (lambda () (with-current-buffer view
+                                      (= pages (pdf-cache-number-of-pages))))
+                         1)))
+              ;; It keeps unsaved changes, such as annotations.
+              (with-current-buffer view (set-buffer-modified-p t))
+              (insert "#pagebreak()\nMore.\n")
+              (eglot--signal-textDocument/didChange)
+              (typst-tests--wait #'ignore 1)
+              (with-current-buffer view
+                (should (buffer-modified-p))
+                (should (= 3 (pdf-cache-number-of-pages)))
+                (set-buffer-modified-p nil)))))
       (setq large-file-warning-threshold threshold)
       (typst-tests--done buffer))))
 
@@ -168,6 +187,7 @@ is selected when the PDF is ready."
       (should (typst-tests--wait (lambda () (get-file-buffer pdf))))
       (should (get-buffer-window buffer))
       (should (get-buffer-window (get-file-buffer pdf)))
+      (kill-buffer (get-file-buffer pdf))
       (typst-tests--done buffer))))
 
 (ert-deftest typst-preview-refusals ()
