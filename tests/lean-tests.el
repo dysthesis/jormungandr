@@ -96,6 +96,8 @@
           (select-window (get-buffer-window +lean-state-buffer))
           (should (lean-tests--wait
                    (lambda () (string-search "42" (lean-tests--state)))))
+          ;; The selected state window shows the new state from its top.
+          (should (= (window-point) 1))
           ;; A report that changes nothing leaves the text, so the
           ;; window stays scrolled where it was.
           (let ((tick (buffer-modified-tick (get-buffer +lean-state-buffer))))

@@ -93,7 +93,9 @@ This is a member of `eldoc-display-functions'."
         (unless (equal text (buffer-string))
           (let ((inhibit-read-only t))
             (erase-buffer)
-            (insert text)))))))
+            (insert text)
+            ;; A new state starts at its top, also where you selected it.
+            (goto-char (point-min))))))))
 
 (defun +lean--send-changes (&rest _)
   "Send the server the edits that Eglot has not sent yet.
