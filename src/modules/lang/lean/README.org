@@ -60,7 +60,7 @@ The server builds each opened file's imports, so skip dependencies, toolchains a
   (setq-local cursor-in-non-selected-windows nil)
   ;; Reverting, as with `g r' under Evil, asks again rather than read a file.
   (setq-local revert-buffer-function
-              (lambda (&rest _) (+lean--ask-state +lean--state-source)))
+              (lambda (&rest _) (+lean--ask-source)))
   (visual-line-mode)
   (visual-wrap-prefix-mode))
 
@@ -156,6 +156,10 @@ for documentation that the window leaves out."
 (defvar +lean--state-timer nil
   "Timer that asks for the Lean state again, or nil.")
 
+(defun +lean--ask-source ()
+  "Ask for the state of the buffer that the state window shows."
+  (+lean--ask-state +lean--state-source))
+
 (with-eval-after-load 'eglot
   (cl-defmethod eglot-handle-notification :after
     (server (_method (eql textDocument/publishDiagnostics)) &rest _)
@@ -163,19 +167,23 @@ for documentation that the window leaves out."
 Ask at most once in `eldoc-idle-delay', so that a long check shows
 its messages as it goes."
     (when-let* (((+lean--state-window))
-                ((not (memq +lean--state-timer timer-list)))
+                ((not (or (memq +lean--state-timer timer-list)
+                          (memq +lean--state-timer timer-idle-list))))
                 (source +lean--state-source)
                 ((buffer-live-p source))
                 ((eq server (with-current-buffer source (eglot-current-server)))))
       (setq +lean--state-timer
-            (run-with-timer eldoc-idle-delay nil #'+lean--ask-again source)))))
+            (run-with-timer eldoc-idle-delay nil #'+lean--ask-again)))))
 
-(defun +lean--ask-again (buffer)
-  "Ask for BUFFER's state again, unless you have worked since the timer started.
-ElDoc then asks after your commands itself.  Asking while you type
-would also send your edits at once, which starts another check."
-  (when (time-less-p eldoc-idle-delay (or (current-idle-time) 0))
-    (+lean--ask-state buffer)))
+(defun +lean--ask-again ()
+  "Ask for the state again once you have paused for `eldoc-idle-delay'.
+Asking while you type would send your edits at once, which starts
+another check.  You may type in another buffer, where ElDoc does not
+ask for the state, so wait for the pause rather than give up."
+  (if (time-less-p eldoc-idle-delay (or (current-idle-time) 0))
+      (+lean--ask-source)
+    (setq +lean--state-timer
+          (run-with-idle-timer eldoc-idle-delay nil #'+lean--ask-source))))
 
 (defun +lean-toggle-state ()
   "Show or hide the Lean state at point in a window at the side."

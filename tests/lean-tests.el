@@ -15,10 +15,12 @@
   "A Lean file with a short tactic proof.")
 
 (defun lean-tests--wait (predicate &optional seconds)
-  "Wait up to SECONDS, or 60, for PREDICATE to return non-nil, and return it."
+  "Wait up to SECONDS, or 60, for PREDICATE to return non-nil, and return it.
+Waiting stands for a pause, so Emacs counts as idle meanwhile."
   (let ((end (+ (float-time) (or seconds 60))))
-    (while (and (not (funcall predicate)) (< (float-time) end))
-      (accept-process-output nil 0.05))
+    (cl-letf (((symbol-function 'current-idle-time) (lambda () 10)))
+      (while (and (not (funcall predicate)) (< (float-time) end))
+        (accept-process-output nil 0.05)))
     (funcall predicate)))
 
 (defun lean-tests--visit (text)
@@ -52,6 +54,10 @@
   "Hide the state window, stop BUFFER's server and kill BUFFER."
   (when-let* ((window (get-buffer-window +lean-state-buffer)))
     (delete-window window))
+  ;; A re-ask can wait for a pause, which never comes outside the
+  ;; command loop.
+  (when (timerp +lean--state-timer)
+    (cancel-timer +lean--state-timer))
   (with-current-buffer buffer
     (eglot-shutdown (eglot-current-server))
     (set-buffer-modified-p nil)
@@ -99,10 +105,8 @@
           (eglot--signal-textDocument/didChange)
           (lean-tests--ask)
           (select-window (get-buffer-window +lean-state-buffer))
-          ;; You have paused since.
-          (cl-letf (((symbol-function 'current-idle-time) (lambda () 10)))
-            (should (lean-tests--wait
-                     (lambda () (string-search "42" (lean-tests--state))))))
+          (should (lean-tests--wait
+                   (lambda () (string-search "42" (lean-tests--state)))))
           ;; The selected state window shows the new state from its top.
           (should (= (window-point) 1))
           ;; A report that changes nothing leaves the text, so the
@@ -170,13 +174,19 @@
           (should-not (current-message))
           (cl-letf (((symbol-function 'nael-eglot-eldoc-goal)
                      (lambda (&rest _) (cl-incf asked) t)))
-            ;; Asking again waits until you pause; ElDoc asks after
-            ;; your commands itself.
+            ;; Asking again waits until you pause, also when you work
+            ;; in another buffer.  Only its timer asks again otherwise.
+            (when (timerp +lean--state-timer)
+              (cancel-timer +lean--state-timer))
             (cl-letf (((symbol-function 'current-idle-time) (lambda () 0.1)))
-              (+lean--ask-again buffer))
+              (+lean--ask-again))
             (should (= asked 0))
+            (should (memq +lean--state-timer timer-idle-list))
+            (timer-event-handler +lean--state-timer)
+            (should (= asked 1))
+            (setq asked 0)
             (cl-letf (((symbol-function 'current-idle-time) (lambda () 10)))
-              (+lean--ask-again buffer))
+              (+lean--ask-again))
             (should (= asked 1))
             ;; Reverting the state window asks again too.
             (with-selected-window (get-buffer-window +lean-state-buffer)
