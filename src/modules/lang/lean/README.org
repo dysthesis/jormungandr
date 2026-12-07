@@ -146,15 +146,18 @@ for documentation that the window leaves out."
     (with-current-buffer buffer
       (when (and (derived-mode-p 'nael-mode) (featurep 'eglot) (eglot-managed-p))
         (let ((pending (length +lean--state-origins))
+              (asked (float-time))
               reports)
-          (setq +lean--state-asked (float-time))
+          (setq +lean--state-asked asked)
           (dolist (origin +lean--state-origins)
             (funcall origin
                      (lambda (&optional string &rest plist)
                        (push (cons origin (and string `(,string :origin ,origin ,@plist)))
                              reports)
                        (when (zerop (cl-decf pending))
-                         (setq +lean--state-asked nil)
+                         ;; A later question stays open.
+                         (when (eq +lean--state-asked asked)
+                           (setq +lean--state-asked nil))
                          (when (buffer-live-p buffer)
                            (with-current-buffer buffer
                              (+lean--show-state

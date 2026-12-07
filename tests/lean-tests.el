@@ -278,6 +278,25 @@ Waiting stands for a pause, so Emacs counts as idle meanwhile."
       (tab-bar-mode -1)
       (lean-tests--done buffer))))
 
+(ert-deftest lean-state-older-answer-keeps-newer-question ()
+  "An answer to an older question leaves a newer one open."
+  (let ((buffer (lean-tests--visit lean-tests--proof))
+        callbacks)
+    (cl-letf (((symbol-function 'nael-eglot-eldoc-goal)
+               (lambda (callback &rest _) (push callback callbacks) t))
+              ((symbol-function 'nael-eglot-eldoc-term-goal)
+               (lambda (callback &rest _) (push callback callbacks) t)))
+      (unwind-protect
+          (with-current-buffer buffer
+            (set-window-buffer nil buffer)
+            (+lean-toggle-state)
+            (+lean--ask-state buffer)
+            (mapc (lambda (callback) (funcall callback nil)) (last callbacks 2))
+            (should (+lean--state-asking-p))
+            (mapc (lambda (callback) (funcall callback nil)) (take 2 callbacks))
+            (should-not (+lean--state-asking-p)))
+        (lean-tests--done buffer)))))
+
 (ert-deftest lean-state-without-server ()
   "The state window opens and asks without error once the server stops."
   (let ((buffer (lean-tests--visit lean-tests--proof)))
