@@ -100,6 +100,8 @@ document that does not compile has no PDF; its diagnostics say why."
     (jsonrpc-async-request
      (eglot-current-server) :workspace/executeCommand
      `(:command "tinymist.exportPdf" :arguments [,file])
+     ;; A long document may compile for longer than requests usually wait.
+     :timeout nil
      :success-fn (lambda (result) (+typst--show-pdf (plist-get result :path) window))
      :error-fn (lambda (_)
                  (message "tinymist exported no PDF; see the document's diagnostics")))))
