@@ -86,12 +86,11 @@
                    (lambda () (string-search "⊢ a = a" (lean-tests--state)))))
           ;; Hover documentation stays out.
           (should-not (string-search "rfl" (lean-tests--state)))
-          ;; A new command's message shows at point once checked, after
-          ;; ElDoc has asked, without another command, also while you
-          ;; read the state window.
+          ;; A new command's message shows on its line once checked,
+          ;; after ElDoc has asked, without another command, also while
+          ;; you read the state window.
           (goto-char (point-max))
-          (insert "#eval 6 * 7\n")
-          (forward-line -1)
+          (insert "#eval 6 * 7")
           (eglot--signal-textDocument/didChange)
           (lean-tests--ask)
           (select-window (get-buffer-window +lean-state-buffer))

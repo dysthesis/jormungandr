@@ -35,21 +35,21 @@ The server builds each opened file's imports, so skip dependencies, toolchains a
 
 * Tactic state
 
-=C-c C-i= shows or hides the state at point in a window at the right: the goals, the expected type and the messages there. nael reports these to ElDoc, which asks the server again whenever point or the text changes; the server answers once it has checked the text up to point. Messages, such as the result of =#eval=, can come later, so the window also asks again once its Lean server's messages stop changing. The window shows the Lean buffer that ElDoc last reported on, and leaves out ElDoc's other reports, such as hover documentation. It stays when you delete the other windows. While no frame shows it, it costs nothing.
+=C-c C-i= shows or hides the state at point in a window at the right: the goals and the expected type there, and the messages on point's line, such as the result of =#eval=. nael reports the goals and the type to ElDoc, which asks the server again whenever point or the text changes; the server answers once it has checked the text up to point. Messages can come later, so the window also asks again once its Lean server's messages stop changing. The window shows the Lean buffer that ElDoc last reported on, and leaves out ElDoc's other reports, such as hover documentation. It stays when you delete the other windows. While no frame shows it, it costs nothing.
 
 #+begin_src emacs-lisp
 (defvar eldoc-doc-buffer-separator)
 (defvar eldoc-idle-delay)
 (defvar eldoc--last-request-state)
 (declare-function eldoc-print-current-symbol-info "eldoc")
+(declare-function flymake--format-diagnostic "flymake")
 (use-package eglot :ensure nil :defer t
   :functions (eglot-managed-p eglot-current-server))
 
 (defconst +lean-state-buffer "*Lean state*"
   "Name of the buffer that shows the Lean state at point.")
 
-(defconst +lean--state-origins
-  '(nael-eglot-eldoc-goal nael-eglot-eldoc-term-goal flymake-eldoc-function)
+(defconst +lean--state-origins '(nael-eglot-eldoc-goal nael-eglot-eldoc-term-goal)
   "ElDoc functions whose reports make up the Lean state.")
 
 (defvar +lean--state-source nil
@@ -66,18 +66,32 @@ The server builds each opened file's imports, so skip dependencies, toolchains a
   "Return the window that shows the Lean state on a visible frame, or nil."
   (get-buffer-window +lean-state-buffer 'visible))
 
+(defun +lean--messages ()
+  "Return Flymake's diagnostics on point's line, as ElDoc shows them."
+  (when (bound-and-true-p flymake-mode)
+    (mapconcat (lambda (diagnostic)
+                 (flymake--format-diagnostic diagnostic :eldoc 'echo-face))
+               (flymake-diagnostics (pos-bol) (pos-eol))
+               "\n")))
+
 (defun +lean--show-state (docs _interactive)
   "Show the Lean state among ElDoc's DOCS, if its window is visible.
 This is a member of `eldoc-display-functions'."
   (when-let* ((window (+lean--state-window)))
-    (let ((state (seq-filter (lambda (doc)
-                               (memq (plist-get (cdr doc) :origin) +lean--state-origins))
-                             docs)))
+    (let ((text (mapconcat #'identity
+                           (seq-remove #'string-empty-p
+                                       (append (mapcar #'car (seq-filter
+                                                              (lambda (doc)
+                                                                (memq (plist-get (cdr doc) :origin)
+                                                                      +lean--state-origins))
+                                                              docs))
+                                               (list (or (+lean--messages) ""))))
+                           eldoc-doc-buffer-separator)))
       (setq +lean--state-source (current-buffer))
       (with-current-buffer (window-buffer window)
         (let ((inhibit-read-only t))
           (erase-buffer)
-          (insert (mapconcat #'car state eldoc-doc-buffer-separator)))))))
+          (insert text))))))
 
 (defun +lean--report-state ()
   "Show this buffer's state in the state window when ElDoc reports it."
