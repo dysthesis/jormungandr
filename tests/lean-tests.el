@@ -148,37 +148,41 @@
           (should (string-search "h : a = b" (lean-tests--state))))
       (lean-tests--done buffer))))
 
-(ert-deftest lean-state-asks-only-while-you-work-there ()
-  "Asking again does nothing while you work in another buffer."
+(ert-deftest lean-state-asks-for-itself ()
+  "The window asks for itself, once you pause, and leaves the echo area."
   (let ((buffer (lean-tests--visit lean-tests--proof))
         (asked 0))
-    (cl-letf (((symbol-function 'eldoc-print-current-symbol-info)
-               (lambda (&rest _) (cl-incf asked))))
-      (unwind-protect
-          (progn
-            (set-window-buffer nil buffer)
-            (with-current-buffer buffer (+lean-toggle-state))
-            (should (= asked 1))
-            (with-temp-buffer
-              (set-window-buffer nil (current-buffer))
-              (+lean--ask-state buffer)
-              (should (= asked 1)))
-            (set-window-buffer nil buffer)
-            (+lean--ask-state buffer)
-            (should (= asked 2))
+    (unwind-protect
+        (with-current-buffer buffer
+          (set-window-buffer nil buffer)
+          (goto-char (point-min))
+          (re-search-forward "^  subst")
+          (back-to-indentation)
+          (+lean-toggle-state)
+          (should (lean-tests--wait
+                   (lambda () (string-search "h : a = b" (lean-tests--state)))))
+          (message nil)
+          (with-current-buffer +lean-state-buffer
+            (let ((inhibit-read-only t)) (erase-buffer)))
+          (+lean--ask-state buffer)
+          (should (lean-tests--wait
+                   (lambda () (string-search "h : a = b" (lean-tests--state)))))
+          (should-not (current-message))
+          (cl-letf (((symbol-function 'nael-eglot-eldoc-goal)
+                     (lambda (&rest _) (cl-incf asked) t)))
             ;; Asking again waits until you pause; ElDoc asks after
             ;; your commands itself.
             (cl-letf (((symbol-function 'current-idle-time) (lambda () 0.1)))
               (+lean--ask-again buffer))
-            (should (= asked 2))
+            (should (= asked 0))
             (cl-letf (((symbol-function 'current-idle-time) (lambda () 10)))
               (+lean--ask-again buffer))
-            (should (= asked 3))
-            ;; `g' in the state window asks again too.
+            (should (= asked 1))
+            ;; Reverting the state window asks again too.
             (with-selected-window (get-buffer-window +lean-state-buffer)
               (revert-buffer))
-            (should (= asked 4)))
-        (lean-tests--done buffer)))))
+            (should (= asked 2))))
+      (lean-tests--done buffer))))
 
 (ert-deftest lean-state-without-server ()
   "The state window opens and asks without error once the server stops."
