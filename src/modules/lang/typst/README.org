@@ -12,6 +12,7 @@ The formatters indent by 2 columns, so indent as you type by 2 too; otherwise ea
 (use-package eglot :ensure nil :defer t
   :functions (eglot-managed-p eglot-current-server))
 (declare-function jsonrpc-async-request "jsonrpc")
+(declare-function eglot--signal-textDocument/didChange "eglot")
 #+end_src
 
 * Language server
@@ -73,38 +74,57 @@ WINDOW defaults to the current buffer's."
 (use-package +pdf :demand t)
 
 (defun +typst--preload-viewer ()
-  "Queue loading PDF Tools, which the first preview would wait for."
-  (unless (featurep 'pdf-tools)
-    (+defer load-pdf-viewer :atomic (+pdf-load))))
+  "Queue loading PDF Tools, which the first preview would wait for.
+Each Typst buffer queues a step; once one has loaded it, the others
+do nothing."
+  (+defer load-pdf-viewer :atomic
+    (unless (featurep 'pdf-tools) (+pdf-load))))
 
 (add-hook 'typst-ts-mode-hook #'+typst--preload-viewer)
+
+(defun +typst--pdf-buffer (pdf)
+  "Return a buffer that views the file PDF, through any symbolic link.
+A buffer visited before the file existed never set up its view, so
+visit the file again."
+  (let ((buffer (find-buffer-visiting pdf)))
+    (if (and buffer
+             (with-current-buffer buffer
+               (and (derived-mode-p 'pdf-view-mode)
+                    (not (memql (visited-file-modtime) '(0 -1))))))
+        buffer
+      (when buffer (kill-buffer buffer))
+      (find-file-noselect pdf))))
 
 (defun +typst--show-pdf (pdf window)
   "Show the file PDF in a window other than WINDOW, without selecting it."
   ;; A PDF with many images can pass the size that asks first.
   (let ((large-file-warning-threshold nil))
     (with-selected-window (if (window-live-p window) window (selected-window))
-      (display-buffer (or (get-file-buffer pdf) (find-file-noselect pdf))
+      (display-buffer (+typst--pdf-buffer pdf)
                       '(nil (inhibit-same-window . t))))))
 
 (defun +typst-preview ()
   "Export this document's PDF with tinymist and show it in another window.
-tinymist answers with the PDF's file, wherever its settings put it.  A
-document that does not compile has no PDF; its diagnostics say why."
+tinymist answers with the PDF's file, wherever its settings put it, or
+with why it wrote none, such as a compile error."
   (interactive)
   (unless (display-graphic-p)
     (user-error "Showing a PDF needs a graphical frame"))
   (let ((file (or (+typst--managed-file)
                   (user-error "No tinymist manages this buffer's file")))
         (window (selected-window)))
+    ;; Export the text in the buffer, not as it was at the last pause.
+    (eglot--signal-textDocument/didChange)
     (jsonrpc-async-request
      (eglot-current-server) :workspace/executeCommand
      `(:command "tinymist.exportPdf" :arguments [,file])
      ;; A long document may compile for longer than requests usually wait.
      :timeout nil
      :success-fn (lambda (result) (+typst--show-pdf (plist-get result :path) window))
-     :error-fn (lambda (_)
-                 (message "tinymist exported no PDF; see the document's diagnostics")))))
+     :error-fn (lambda (error)
+                 (message "%s" (truncate-string-to-width
+                                (format "tinymist exported no PDF: %s" (plist-get error :message))
+                                (frame-width) nil nil t))))))
 
 (use-package typst-ts-mode :defer t
   :defines typst-ts-mode-map

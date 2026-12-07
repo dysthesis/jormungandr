@@ -236,6 +236,40 @@ buffer without a file has no name to give."
           (kill-buffer)))
       (typst-tests--done buffer))))
 
+(ert-deftest typst-pdf-buffers ()
+  "PDF buffers that are not plain visits of the file.
+The preview sends unsent changes first, and views a buffer visited
+before its PDF existed.  A clone
+leaves its base buffer's watch, and a buffer without a file, as from
+eww or Magit, has none."
+  (let* ((buffer (typst-tests--visit "= Title\n"))
+         (pdf (with-current-buffer buffer (typst-tests--pdf)))
+         (early (find-file-noselect pdf)))
+    (typst-tests--select buffer)
+    ;; A change Eglot has not sent yet, as within its pause after typing.
+    (with-current-buffer buffer
+      (goto-char (point-max))
+      (insert "#pagebreak()\nTwo.\n")
+      (call-interactively #'+typst-preview))
+    (should (typst-tests--wait
+             (lambda () (when-let* ((view (find-buffer-visiting pdf)))
+                          (get-buffer-window view)))))
+    (should-not (buffer-live-p early))
+    (with-current-buffer (find-buffer-visiting pdf)
+      (should (= 2 (pdf-cache-number-of-pages))))
+    (with-current-buffer (find-buffer-visiting pdf)
+      (let ((watch +pdf--watch))
+        (should watch)
+        (kill-buffer (clone-indirect-buffer nil nil))
+        (should (file-notify-valid-p watch))))
+    (with-temp-buffer
+      (set-buffer-multibyte nil)
+      (insert-file-contents-literally pdf)
+      (pdf-view-mode)
+      (should-not +pdf--watch)
+      (+pdf--revert-if-changed (current-buffer) (list nil 'changed pdf)))
+    (typst-tests--done buffer)))
+
 (ert-deftest typst-server-formats-as-typstyle ()
   "tinymist formats as the typstyle program does."
   (let* ((text "#let f(alpha, beta, gamma, delta, epsilon, zeta, eta, theta, iota, kappa, lambda) = alpha\n")
