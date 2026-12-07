@@ -198,8 +198,9 @@ ask for the state, so wait for the pause rather than give up."
      ;; claude-code-ide's windows take slots 0 and up on the same side.
      '((side . right) (slot . -1) (window-width . 0.3)
        (window-parameters (no-delete-other-windows . t))))
-    (setq +lean--state-source (current-buffer))
-    (+lean--ask-state (current-buffer))))
+    (when (derived-mode-p 'nael-mode)
+      (setq +lean--state-source (current-buffer)))
+    (+lean--ask-source)))
 
 (use-package nael :defer t
   :defines nael-mode-map

@@ -210,7 +210,13 @@ Waiting stands for a pause, so Emacs counts as idle meanwhile."
                          (mapcar #'get-buffer '("*side 0*" "*side 1*"))))
           (+lean-toggle-state)
           (should-not (get-buffer-window +lean-state-buffer))
-          (should (seq-every-p #'window-live-p others)))
+          (should (seq-every-p #'window-live-p others))
+          ;; From another buffer, it keeps showing the Lean buffer.
+          (let ((lean (current-buffer)))
+            (with-temp-buffer
+              (+lean-toggle-state)
+              (should (eq +lean--state-source lean))
+              (+lean-toggle-state))))
       (dolist (window others)
         (kill-buffer (window-buffer window))))))
 
