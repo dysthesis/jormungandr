@@ -112,7 +112,9 @@ the text before them."
 (defun +lean--no-goals (make-handler callback get)
   "Report that no goals remain where nael reports nothing.
 MAKE-HANDLER is `nael-eglot-eldoc-goal-fn', and CALLBACK and GET are
-its arguments.  Outside a proof the server sends no goals at all."
+its arguments.  The server sends an empty list in and just after a
+finished tactic proof, as Lean's own view shows, and no list at all
+outside one."
   (let ((handler (funcall make-handler callback get)))
     (lambda (response)
       (let ((goals (funcall get response :goals)))
