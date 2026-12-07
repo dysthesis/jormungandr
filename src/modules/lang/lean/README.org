@@ -35,7 +35,7 @@ The server builds each opened file's imports, so skip dependencies, toolchains a
 
 * Tactic state
 
-=C-c C-i= shows or hides the state at point in a window at the right: the goals and the expected type there, and the messages on point's line, such as the result of =#eval=. nael reports the goals and the type to ElDoc, which asks the server again whenever point or the text changes, after sending it your latest edits; the server answers once it has checked the text up to point. Messages can come later, so the window also asks again soon after its Lean server's messages change, while you work in that buffer or read the window. The window shows the Lean buffer that ElDoc last reported on, and leaves out ElDoc's other reports, such as hover documentation. It stays when you delete the other windows. A report that changes nothing leaves it as it is, scrolled where you left it. While no frame shows it, it costs nothing.
+=C-c C-i= shows or hides the state at point in a window at the right: the goals and the expected type there, and the messages on point's line, such as the result of =#eval=. Where a proof has no goals left, it says so. nael reports the goals and the type to ElDoc, which asks the server again whenever point or the text changes, after sending it your latest edits; the server answers once it has checked the text up to point. Messages can come later, so the window also asks again soon after its Lean server's messages change, while you work in that buffer or read the window. The window shows the Lean buffer that ElDoc last reported on, and leaves out ElDoc's other reports, such as hover documentation. It stays when you delete the other windows. A report that changes nothing leaves it as it is, scrolled where you left it. While no frame shows it, it costs nothing.
 
 #+begin_src emacs-lisp
 (defvar eldoc-doc-buffer-separator)
@@ -105,6 +105,22 @@ the text before them."
 
 (advice-add 'nael-eglot-eldoc-goal :before #'+lean--send-changes)
 (advice-add 'nael-eglot-eldoc-term-goal :before #'+lean--send-changes)
+
+(defun +lean--no-goals (make-handler callback get)
+  "Report that no goals remain where nael reports nothing.
+MAKE-HANDLER is `nael-eglot-eldoc-goal-fn', and CALLBACK and GET are
+its arguments.  Outside a proof the server sends no goals at all."
+  (let ((handler (funcall make-handler callback get)))
+    (lambda (response)
+      (let ((goals (funcall get response :goals)))
+        (if (and goals (seq-empty-p goals))
+            (funcall callback
+                     (concat (propertize "Tactic state:\n" 'face 'nael-eglot-eldoc-header)
+                             "\n  No goals")
+                     :echo 'skip)
+          (funcall handler response))))))
+
+(advice-add 'nael-eglot-eldoc-goal-fn :around #'+lean--no-goals)
 
 (defun +lean--report-state ()
   "Show this buffer's state in the state window when ElDoc reports it."

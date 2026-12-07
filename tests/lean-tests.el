@@ -86,6 +86,11 @@
                    (lambda () (string-search "⊢ a = a" (lean-tests--state)))))
           ;; Hover documentation stays out.
           (should-not (string-search "rfl" (lean-tests--state)))
+          ;; After the last tactic, no goals remain.
+          (end-of-line)
+          (lean-tests--ask)
+          (should (lean-tests--wait
+                   (lambda () (string-search "No goals" (lean-tests--state)))))
           ;; A new command's message shows on its line once checked,
           ;; after ElDoc has asked, without another command, also while
           ;; you read the state window.
