@@ -40,6 +40,7 @@ The server builds each opened file's imports, so skip dependencies, toolchains a
 #+begin_src emacs-lisp
 (defvar eldoc-doc-buffer-separator)
 (defvar eldoc-idle-delay)
+(defvar jsonrpc-default-request-timeout)
 (declare-function flymake--format-diagnostic "flymake")
 (declare-function eglot--signal-textDocument/didChange "eglot")
 (use-package eglot :ensure nil :defer t
@@ -53,6 +54,9 @@ The server builds each opened file's imports, so skip dependencies, toolchains a
 
 (defvar +lean--state-source nil
   "The Lean buffer whose state the state window shows, or nil.")
+
+(defvar +lean--state-asked nil
+  "When the window last asked, while it has had no answer, or nil.")
 
 (define-derived-mode +lean-state-mode special-mode "Lean state"
   "Major mode for the Lean state at point."
@@ -141,17 +145,26 @@ for documentation that the window leaves out."
       (when (and (derived-mode-p 'nael-mode) (featurep 'eglot) (eglot-managed-p))
         (let ((pending (length +lean--state-origins))
               reports)
+          (setq +lean--state-asked (float-time))
           (dolist (origin +lean--state-origins)
             (funcall origin
                      (lambda (&optional string &rest plist)
                        (push (cons origin (and string `(,string :origin ,origin ,@plist)))
                              reports)
-                       (when (and (zerop (cl-decf pending)) (buffer-live-p buffer))
-                         (with-current-buffer buffer
-                           (+lean--show-state
-                            (delq nil (mapcar (lambda (origin) (alist-get origin reports))
-                                              +lean--state-origins))
-                            nil)))))))))))
+                       (when (zerop (cl-decf pending))
+                         (setq +lean--state-asked nil)
+                         (when (buffer-live-p buffer)
+                           (with-current-buffer buffer
+                             (+lean--show-state
+                              (delq nil (mapcar (lambda (origin) (alist-get origin reports))
+                                                +lean--state-origins))
+                              nil))))))))))))
+
+(defun +lean--state-asking-p ()
+  "Return non-nil while the window's last question may still be answered.
+jsonrpc drops an answer that comes after its timeout."
+  (and +lean--state-asked
+       (< (- (float-time) +lean--state-asked) jsonrpc-default-request-timeout)))
 
 (defvar +lean--state-timer nil
   "Timer that asks for the Lean state again, or nil.")
@@ -179,11 +192,17 @@ its messages as it goes."
   "Ask for the state again once you have paused for `eldoc-idle-delay'.
 Asking while you type would send your edits at once, which starts
 another check.  You may type in another buffer, where ElDoc does not
-ask for the state, so wait for the pause rather than give up."
-  (if (time-less-p eldoc-idle-delay (or (current-idle-time) 0))
-      (+lean--ask-source)
-    (setq +lean--state-timer
-          (run-with-idle-timer eldoc-idle-delay nil #'+lean--ask-after-pause))))
+ask for the state, so wait for the pause rather than give up.  While
+the window's last question is unanswered, try again later instead:
+the server answers once it has checked up to point, so questions
+would only pile up."
+  (cond ((+lean--state-asking-p)
+         (setq +lean--state-timer
+               (run-with-timer eldoc-idle-delay nil #'+lean--ask-again)))
+        ((time-less-p eldoc-idle-delay (or (current-idle-time) 0))
+         (+lean--ask-source))
+        (t (setq +lean--state-timer
+                 (run-with-idle-timer eldoc-idle-delay nil #'+lean--ask-after-pause)))))
 
 (defun +lean--ask-after-pause ()
   "Ask for the state at this pause, unless you are in its buffer.

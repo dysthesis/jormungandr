@@ -58,6 +58,7 @@ Waiting stands for a pause, so Emacs counts as idle meanwhile."
   ;; command loop.
   (when (timerp +lean--state-timer)
     (cancel-timer +lean--state-timer))
+  (setq +lean--state-asked nil)
   (with-current-buffer buffer
     (eglot-shutdown (eglot-current-server))
     (set-buffer-modified-p nil)
@@ -190,10 +191,21 @@ Waiting stands for a pause, so Emacs counts as idle meanwhile."
               (timer-event-handler +lean--state-timer))
             (set-window-buffer nil buffer)
             (should (= asked 1))
-            (setq asked 0)
+            ;; The stub never answers; take that question as answered.
+            (setq asked 0 +lean--state-asked nil)
             (cl-letf (((symbol-function 'current-idle-time) (lambda () 10)))
-              (+lean--ask-again))
-            (should (= asked 1))
+              (+lean--ask-again)
+              (should (= asked 1))
+              ;; While that question is unanswered, it tries later.
+              (+lean--ask-again)
+              (should (= asked 1))
+              (should (memq +lean--state-timer timer-list))
+              (cancel-timer +lean--state-timer)
+              ;; It gives up waiting when jsonrpc would.
+              (setq +lean--state-asked 0)
+              (+lean--ask-again)
+              (should (= asked 2))
+              (setq asked 1))
             ;; Reverting the state window asks again too.
             (with-selected-window (get-buffer-window +lean-state-buffer)
               (revert-buffer))
