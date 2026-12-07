@@ -173,7 +173,11 @@
             (should (= asked 2))
             (cl-letf (((symbol-function 'current-idle-time) (lambda () 10)))
               (+lean--ask-again buffer))
-            (should (= asked 3)))
+            (should (= asked 3))
+            ;; `g' in the state window asks again too.
+            (with-selected-window (get-buffer-window +lean-state-buffer)
+              (revert-buffer))
+            (should (= asked 4)))
         (lean-tests--done buffer)))))
 
 (ert-deftest lean-state-without-server ()

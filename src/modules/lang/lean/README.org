@@ -60,6 +60,9 @@ The server builds each opened file's imports, so skip dependencies, toolchains a
   "Major mode for the Lean state at point."
   ;; You read it beside the source, so a cursor there would only hide text.
   (setq-local cursor-in-non-selected-windows nil)
+  ;; `g' asks again rather than read a file.
+  (setq-local revert-buffer-function
+              (lambda (&rest _) (+lean--ask-state +lean--state-source)))
   (visual-line-mode)
   (visual-wrap-prefix-mode))
 
@@ -178,6 +181,7 @@ would also send your edits at once, which starts another check."
            (current-buffer)))
      '((side . right) (window-width . 0.3)
        (window-parameters (no-delete-other-windows . t))))
+    (setq +lean--state-source (current-buffer))
     (+lean--ask-state (current-buffer))))
 
 (use-package nael :defer t
