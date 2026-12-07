@@ -96,6 +96,12 @@
           (select-window (get-buffer-window +lean-state-buffer))
           (should (lean-tests--wait
                    (lambda () (string-search "42" (lean-tests--state)))))
+          ;; A report that changes nothing leaves the text, so the
+          ;; window stays scrolled where it was.
+          (let ((tick (buffer-modified-tick (get-buffer +lean-state-buffer))))
+            (+lean--ask-state buffer)
+            (lean-tests--wait (lambda () nil) 1)
+            (should (= tick (buffer-modified-tick (get-buffer +lean-state-buffer)))))
           (select-window (get-buffer-window buffer))
           ;; Hidden, it no longer changes.
           (+lean-toggle-state)

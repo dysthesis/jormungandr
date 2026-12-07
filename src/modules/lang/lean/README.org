@@ -35,7 +35,7 @@ The server builds each opened file's imports, so skip dependencies, toolchains a
 
 * Tactic state
 
-=C-c C-i= shows or hides the state at point in a window at the right: the goals and the expected type there, and the messages on point's line, such as the result of =#eval=. nael reports the goals and the type to ElDoc, which asks the server again whenever point or the text changes; the server answers once it has checked the text up to point. Messages can come later, so the window also asks again once its Lean server's messages stop changing. The window shows the Lean buffer that ElDoc last reported on, and leaves out ElDoc's other reports, such as hover documentation. It stays when you delete the other windows. While no frame shows it, it costs nothing.
+=C-c C-i= shows or hides the state at point in a window at the right: the goals and the expected type there, and the messages on point's line, such as the result of =#eval=. nael reports the goals and the type to ElDoc, which asks the server again whenever point or the text changes; the server answers once it has checked the text up to point. Messages can come later, so the window also asks again once its Lean server's messages stop changing. The window shows the Lean buffer that ElDoc last reported on, and leaves out ElDoc's other reports, such as hover documentation. It stays when you delete the other windows. A report that changes nothing leaves it as it is, scrolled where you left it. While no frame shows it, it costs nothing.
 
 #+begin_src emacs-lisp
 (defvar eldoc-doc-buffer-separator)
@@ -89,9 +89,10 @@ This is a member of `eldoc-display-functions'."
                            eldoc-doc-buffer-separator)))
       (setq +lean--state-source (current-buffer))
       (with-current-buffer (window-buffer window)
-        (let ((inhibit-read-only t))
-          (erase-buffer)
-          (insert text))))))
+        (unless (equal text (buffer-string))
+          (let ((inhibit-read-only t))
+            (erase-buffer)
+            (insert text)))))))
 
 (defun +lean--report-state ()
   "Show this buffer's state in the state window when ElDoc reports it."
