@@ -114,6 +114,31 @@
             (should (equal (lean-tests--state) before))))
       (lean-tests--done buffer))))
 
+(ert-deftest lean-state-sees-latest-edit ()
+  "The state is for the text with your latest edits, before Eglot sends them."
+  (let ((buffer (lean-tests--visit lean-tests--proof)))
+    (unwind-protect
+        (with-current-buffer buffer
+          (set-window-buffer nil buffer)
+          (goto-char (point-min))
+          (re-search-forward "^  subst")
+          (back-to-indentation)
+          (+lean-toggle-state)
+          (should (lean-tests--wait
+                   (lambda () (string-search "h : a = b" (lean-tests--state)))))
+          ;; Eglot sends this edit only on its idle timer.  In the text
+          ;; before it, point's line is the next tactic's.
+          (save-excursion
+            (forward-line 0)
+            (insert "  have c : Nat := 0\n"))
+          (lean-tests--ask)
+          (let ((before (lean-tests--state)))
+            (should (lean-tests--wait
+                     (lambda () (not (equal before (lean-tests--state)))))))
+          (should (string-search "c : Nat" (lean-tests--state)))
+          (should (string-search "h : a = b" (lean-tests--state))))
+      (lean-tests--done buffer))))
+
 (ert-deftest lean-state-without-server ()
   "The state window opens and asks without error once the server stops."
   (let ((buffer (lean-tests--visit lean-tests--proof)))
