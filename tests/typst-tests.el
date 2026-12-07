@@ -254,7 +254,9 @@ eww or Magit, has none."
     (should (typst-tests--wait
              (lambda () (when-let* ((view (find-buffer-visiting pdf)))
                           (get-buffer-window view)))))
-    (should-not (buffer-live-p early))
+    ;; The same buffer, so the windows that show it keep showing it.
+    (should (eq early (find-buffer-visiting pdf)))
+    (with-current-buffer early (should (derived-mode-p 'pdf-view-mode)))
     (with-current-buffer (find-buffer-visiting pdf)
       (should (= 2 (pdf-cache-number-of-pages))))
     (with-current-buffer (find-buffer-visiting pdf)
@@ -268,6 +270,17 @@ eww or Magit, has none."
       (pdf-view-mode)
       (should-not +pdf--watch)
       (+pdf--revert-if-changed (current-buffer) (list nil 'changed pdf)))
+    ;; A buffer visited literally, or with unsaved changes, stays as it is.
+    (kill-buffer early)
+    (let ((literal (find-file-noselect pdf nil t)))
+      (should (eq literal (+typst--pdf-buffer pdf)))
+      (with-current-buffer literal
+        (should-not (derived-mode-p 'pdf-view-mode))
+        (should-not enable-multibyte-characters)
+        (insert "x")
+        (should (eq literal (+typst--pdf-buffer pdf)))
+        (set-buffer-modified-p nil))
+      (kill-buffer literal))
     (typst-tests--done buffer)))
 
 (ert-deftest typst-server-formats-as-typstyle ()

@@ -85,15 +85,21 @@ do nothing."
 (defun +typst--pdf-buffer (pdf)
   "Return a buffer that views the file PDF, through any symbolic link.
 A buffer visited before the file existed never set up its view, so
-visit the file again."
+revert it in place and choose its mode again.  Leave one visited
+literally or with unsaved changes as it is."
   (let ((buffer (find-buffer-visiting pdf)))
-    (if (and buffer
-             (with-current-buffer buffer
-               (and (derived-mode-p 'pdf-view-mode)
-                    (not (memql (visited-file-modtime) '(0 -1))))))
-        buffer
-      (when buffer (kill-buffer buffer))
-      (find-file-noselect pdf))))
+    (cond ((not buffer) (find-file-noselect pdf))
+          ((with-current-buffer buffer
+             (or (buffer-modified-p)
+                 find-file-literally
+                 (and (derived-mode-p 'pdf-view-mode)
+                      (not (memql (visited-file-modtime) '(0 -1))))))
+           buffer)
+          (t (with-current-buffer buffer
+               ;; PDF Tools' own revert keeps the mode it failed to set up.
+               (let ((revert-buffer-function #'revert-buffer--default))
+                 (revert-buffer t t)))
+             buffer))))
 
 (defun +typst--show-pdf (pdf window)
   "Show the file PDF in a window other than WINDOW, without selecting it."
