@@ -139,6 +139,26 @@
           (should (string-search "h : a = b" (lean-tests--state))))
       (lean-tests--done buffer))))
 
+(ert-deftest lean-state-asks-only-while-you-work-there ()
+  "Asking again does nothing while you work in another buffer."
+  (let ((buffer (lean-tests--visit lean-tests--proof))
+        (asked 0))
+    (cl-letf (((symbol-function 'eldoc-print-current-symbol-info)
+               (lambda (&rest _) (cl-incf asked))))
+      (unwind-protect
+          (progn
+            (set-window-buffer nil buffer)
+            (with-current-buffer buffer (+lean-toggle-state))
+            (should (= asked 1))
+            (with-temp-buffer
+              (set-window-buffer nil (current-buffer))
+              (+lean--ask-state buffer)
+              (should (= asked 1)))
+            (set-window-buffer nil buffer)
+            (+lean--ask-state buffer)
+            (should (= asked 2)))
+        (lean-tests--done buffer)))))
+
 (ert-deftest lean-state-without-server ()
   "The state window opens and asks without error once the server stops."
   (let ((buffer (lean-tests--visit lean-tests--proof)))
