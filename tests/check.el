@@ -18,6 +18,7 @@
 ;; Modules bind keys in these when they load.
 (require 'grep)
 (require 'xref)
+(require 'nael)
 
 (defun check--module-p (symbol)
   "Return non-nil if SYMBOL uses the module prefix."
@@ -119,6 +120,8 @@
     ;; Ghostel loads Tramp, which reads these from the host.
     tramp-completion-multi-hop-methods tramp-default-host-alist
     tramp-default-method-alist tramp-default-user-alist tramp-remote-path
+    ;; nael registers Lean's encoding and Org source blocks when it loads.
+    file-coding-system-alist org-src-lang-modes
     ;; evil-ghostel sets the initial state of terminals when it loads.
     evil-insert-state-modes
     ;; evil-collection-magit and Majutsu set the initial states of their
@@ -192,7 +195,9 @@ ownership checks.  Hooks are exempt because modes add to them."
     (+evil-xref-normal-map check--xref-normal)
     (+evil-xref-edit-normal-map check--xref-edit-normal)
     (typst-ts-mode-map check--typst-normal)
-    (typst-ts-mode-map check--typst-insert))
+    (typst-ts-mode-map check--typst-insert)
+    (nael-mode-map check--lean-normal)
+    (nael-mode-map check--lean-insert))
   "Where to look up a key bound in a keymap, as (KEYMAP ENTER).
 ENTER is a function that makes KEYMAP active in a text buffer, or
 `minibuffer' for maps active during completion.  A global key is
@@ -235,6 +240,14 @@ Evil's state maps reach it through the `a' prefix, which they all share."
 (defun check--typst-insert ()
   "Enter a Typst buffer's Insert state for binding checks."
   (typst-ts-mode)
+  (evil-insert-state))
+(defun check--lean-normal ()
+  "Enter a Lean buffer's Normal state for binding checks."
+  (nael-mode)
+  (evil-normal-state))
+(defun check--lean-insert ()
+  "Enter a Lean buffer's Insert state for binding checks."
+  (nael-mode)
   (evil-insert-state))
 (defun check--magit-normal ()
   "Enter a Magit buffer's Normal state for binding checks."
