@@ -187,7 +187,8 @@ would also send your edits at once, which starts another check."
          (with-current-buffer (get-buffer-create +lean-state-buffer)
            (+lean-state-mode)
            (current-buffer)))
-     '((side . right) (window-width . 0.3)
+     ;; claude-code-ide's window takes slot 0 on the same side.
+     '((side . right) (slot . 1) (window-width . 0.3)
        (window-parameters (no-delete-other-windows . t))))
     (setq +lean--state-source (current-buffer))
     (+lean--ask-state (current-buffer))))

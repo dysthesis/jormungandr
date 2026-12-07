@@ -184,6 +184,22 @@
             (should (= asked 2))))
       (lean-tests--done buffer))))
 
+(ert-deftest lean-state-beside-other-side-windows ()
+  "The state shows and hides beside another window at the right."
+  (let ((other (display-buffer-in-side-window
+                (get-buffer-create "*side*") '((side . right) (slot . 0)))))
+    (unwind-protect
+        (with-temp-buffer
+          (nael-mode)
+          (+lean-toggle-state)
+          (should (get-buffer-window +lean-state-buffer))
+          (should (eq (window-buffer other) (get-buffer "*side*")))
+          (+lean-toggle-state)
+          (should-not (get-buffer-window +lean-state-buffer))
+          (should (window-live-p other)))
+      (delete-window other)
+      (kill-buffer "*side*"))))
+
 (ert-deftest lean-state-without-server ()
   "The state window opens and asks without error once the server stops."
   (let ((buffer (lean-tests--visit lean-tests--proof)))
