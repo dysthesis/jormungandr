@@ -45,12 +45,16 @@ spent queued behind other work is not counted.  Tests that inject
 input set this to include that wait.")
 
 (defun latency--input-advice (function &rest args)
-  "Call FUNCTION with ARGS and count the call as time waiting for input."
+  "Call FUNCTION with ARGS and count the call as time waiting for input.
+If a command typed during the call, as in a minibuffer, started its own
+measurement, the time after the call belongs to that one."
   (if (not latency--start)
       (apply function args)
-    (let ((start (float-time)))
+    (let ((start (float-time))
+          (measurement latency--start))
       (unwind-protect (apply function args)
-        (setq latency--waiting (+ latency--waiting (- (float-time) start)))))))
+        (when (eq measurement latency--start)
+          (setq latency--waiting (+ latency--waiting (- (float-time) start))))))))
 
 (defun latency--pre-command ()
   "Start timing the current command."
@@ -60,10 +64,11 @@ input set this to include that wait.")
         latency--waiting 0.0
         latency--command this-command))
 
-(defun latency--finish ()
-  "Record the command timed by `latency--pre-command'.
-Run after redisplay so that the time includes the screen update."
-  (when latency--start
+(defun latency--finish (start)
+  "Record the command timed by `latency--pre-command' from START.
+Run after redisplay so that the time includes the screen update.
+Do nothing if another measurement has replaced that one since."
+  (when (and start (eq start latency--start))
     (let ((seconds (- (float-time) latency--start latency--waiting))
           (command latency--command))
       (setq latency--start nil)
@@ -80,7 +85,7 @@ Run after redisplay so that the time includes the screen update."
   (when latency--start
     ;; Redisplay runs after `post-command-hook'; a zero timer runs
     ;; after that redisplay.
-    (run-at-time 0 nil #'latency--finish)))
+    (run-at-time 0 nil #'latency--finish latency--start)))
 
 ;;;###autoload
 (define-minor-mode latency-mode

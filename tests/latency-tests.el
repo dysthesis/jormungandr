@@ -126,4 +126,24 @@ This is the longest pause that can interrupt a command."
     (latency--should
      (latency--best (lambda () (completion-all-completions "mod fi 12" candidates nil 9))))))
 
+(ert-deftest latency-prompt-exit-owns-the-rest ()
+  "The key that leaves a prompt is measured until the result shows.
+Thinking time in the prompt is not counted, and a finish scheduled
+before the prompt read its input does not end that measurement."
+  (let ((latency--start nil) (latency--waiting 0.0) (latency--command nil)
+        (latency-input-time-function nil)
+        records)
+    (let ((latency-functions (list (lambda (command seconds)
+                                     (push (cons command seconds) records)))))
+      (let ((this-command 'open)) (latency--pre-command))
+      (let ((open latency--start))
+        (latency--input-advice (lambda ()
+                                 (sleep-for 0.1)
+                                 (let ((this-command 'exit)) (latency--pre-command))))
+        (latency--finish open))
+      (sleep-for 0.05)
+      (latency--finish latency--start))
+    (should (equal (mapcar #'car records) '(exit)))
+    (should (<= 0.05 (cdar records) 0.1))))
+
 ;;; latency-tests.el ends here
