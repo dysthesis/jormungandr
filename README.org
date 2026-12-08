@@ -2,7 +2,7 @@
 
 =nix run= starts Emacs. Requires Emacs 31.1 or later.
 
-=nix run .#fuzz= runs random editing sessions in a sandboxed headless Emacs frame on Linux. Use =--jobs N= for parallel seeds (default 1), =--actions N= for the session length (default 1000), =--seed S= to set the first seed (default: the clock), =--replay TRACE= to run all actions in a saved trace, or =--out DIR= to change the output directory. Each run writes its trace, findings, and logs to =./fuzz-out/SEED/= by default and returns status 1 if it finds a defect or cannot complete.
+=nix run .#fuzz= runs random editing sessions in a sandboxed headless Emacs frame on Linux. Use =--jobs N= for parallel seeds (default 1), =--actions N= for the session length (default 1000), =--seed S= to set the first seed (default: the clock), =--replay TRACE= to run all actions in a saved trace, or =--out DIR= to change the output directory. With =--replay=, =--actions N= adds N generated actions (default 0), and the timeout covers both sets of actions. Each run writes its trace, findings, coverage, exit status, and logs to =./fuzz-out/SEED/= by default; use =M-x fuzz-watch= to monitor the runs.
 
 * Modules
 
