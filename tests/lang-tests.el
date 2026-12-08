@@ -11,6 +11,19 @@
 (require 'compile)
 (require 'project)
 
+(ert-deftest lang-indent-below-unmatched-close-parens ()
+  "Indent Lisp below unmatched close parens without changing the line above."
+  (with-temp-buffer
+    (emacs-lisp-mode)
+    (insert ")))\n(a\nb)\n")
+    (let ((start (save-excursion
+                   (goto-char (point-min))
+                   (forward-line 1)
+                   (point))))
+      (indent-region start (point-max))
+      (should (equal (buffer-substring-no-properties (point-min) start)
+                     ")))\n")))))
+
 (defun lang-tests--backend (report &rest _)
   "Report two diagnostics on line 2 and one on line 3 to REPORT."
   (funcall report

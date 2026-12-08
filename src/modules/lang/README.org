@@ -327,6 +327,20 @@ root and returns non-nil to start no server."
                       (error-message-string err)))))))))
 #+end_src
 
+* Lisp indentation
+
+Emacs indents a Lisp region from a cache sized by the paren depth at its start; unmatched close parens above the region make that depth negative, and =indent-region= fails. Indent such a region line by line.
+
+#+begin_src emacs-lisp
+(defun +lang--indent-region-below-unmatched (original start end)
+  "Indent START to END line by line at negative depth, or call ORIGINAL."
+  (if (< (save-excursion (car (syntax-ppss start))) 0)
+      (indent-region-line-by-line start end)
+    (funcall original start end)))
+
+(advice-add 'lisp-indent-region :around #'+lang--indent-region-below-unmatched)
+#+end_src
+
 * Formatting
 
 Saving a file formats it with [[https://github.com/radian-software/apheleia][Apheleia]], which runs the formatter after the save, in the background, keeps point and saves again. Apheleia knows a formatter for most major modes. A language server that can format takes precedence once it manages the buffer, because it reads the project's settings: rust-analyzer gives rustfmt the crate's edition, which rustfmt alone does not read, once it has loaded the workspace; a save in the seconds before that may format as edition 2015, and the next save corrects it. It stays the formatter if the server stops, so that a save says it did not format rather than use a formatter that disagrees with the project. A formatter that is not on PATH is skipped, as if there were none, because most files outside a devshell have none. Apheleia runs mix and stree through a script that is always on PATH, so look for the program itself; a formatter or server that fails says so. Remote and narrowed buffers are not formatted. In =.dir-locals.el=, set =apheleia-formatter= to choose a formatter, or =apheleia-inhibit= to t to format nothing.
