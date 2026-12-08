@@ -163,7 +163,7 @@ Each text attribute has one meaning. A terminal can draw all of them.
 - An underline marks a link, and a wavy one a diagnostic.
 - A background marks what relates to point, such as the matching paren and other uses of the symbol at point.
 
-Definitions and local bindings have the same colour, so weight tells them apart.
+Definitions and local bindings have the same colour, so weight tells them apart. Modus underlined other uses of the symbol at point in the border colour, which is almost invisible on the black background.
 
 #+begin_src emacs-lisp
 (require 'colour)
@@ -172,6 +172,8 @@ Definitions and local bindings have the same colour, so weight tells them apart.
 (dolist (face '(font-lock-comment-face font-lock-comment-delimiter-face
                 font-lock-doc-face))
   (face-spec-set face '((t :slant italic))))
+(colour-add-faces
+ '(eglot-highlight-symbol-face :background bg-active :underline nil))
 #+end_src
 
 * Theme
