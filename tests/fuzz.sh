@@ -106,7 +106,8 @@ for i in "${!seeds[@]}"; do
     dir=$out/$current
     status=0
     wait "${pids[i]}" || status=$?
-    if ((status == 124 || status == 137)); then
+    # timeout exits 124 when the deadline passes; 137 is any kill, such as OOM.
+    if ((status == 124)); then
         printf 'Seed %s: timed out; last trace line: ' "$current" >&2
         if [[ -s $dir/trace.eld ]]; then
             tail -n 1 -- "$dir/trace.eld" >&2
