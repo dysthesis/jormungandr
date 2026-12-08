@@ -238,6 +238,19 @@ Servers send references unordered.
   (setq eglot-xref-lessp-function #'+lang-xref-lessp)) ; a variable, not an option
 #+end_src
 
+A primitive may announce a change and then make none: =g u= on lower-case text runs =before-change-functions= only, as the Elisp manual allows. Eglot keeps that announcement as markers it cannot send, so each later =didChange= failed and the server saw no further edits. Drop such announcements before sending.
+
+#+begin_src emacs-lisp
+(defvar eglot--recent-changes)
+(defun +lang--drop-unmade-changes ()
+  "Remove changes from Eglot's queue that Emacs announced but did not make."
+  (when (listp eglot--recent-changes)
+    (setq eglot--recent-changes
+          (seq-remove (lambda (change) (markerp (cdr-safe (nth 2 change))))
+                      eglot--recent-changes))))
+(advice-add 'eglot--signal-textDocument/didChange :before #'+lang--drop-unmade-changes)
+#+end_src
+
 * Connecting in idle time
 
 Loading Eglot takes 120 to 200 ms and cannot be split, so connect in idle time, after direnv supplies the devshell. Each project gets one automatic attempt per session. Read-only buffers and files in read-only directories, such as the Nix store, do not start a server or Flymake, though Eglot adds a file to a server that already runs for its project. Neither do buffers that stop visiting the file before the idle step runs, such as Magit's views of old revisions.

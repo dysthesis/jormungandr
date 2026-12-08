@@ -66,6 +66,36 @@ overlay must not fail on it."
     (insert "\n")
     (should (equal (buffer-string) "\none  three\nfour\n"))))
 
+(ert-deftest lang-eglot-skips-unmade-changes ()
+  "Eglot sends the real changes around a case change that changed nothing.
+`downcase-region' on lower-case text runs `before-change-functions' only."
+  (require 'eglot)
+  (with-temp-buffer
+    (insert "alpha beta\n")
+    (setq-local eglot--recent-changes nil)
+    (add-hook 'before-change-functions #'eglot--before-change nil t)
+    (add-hook 'after-change-functions #'eglot--after-change nil t)
+    (let (sent)
+      (cl-letf (((symbol-function 'eglot--current-server-or-lose) (lambda () 'server))
+                ((symbol-function 'eglot-server-capable) (lambda (&rest _) 2))
+                ((symbol-function 'eglot--VersionedTextDocumentIdentifier)
+                 (lambda () '(:uri "file:///a" :version 1)))
+                ((symbol-function 'jsonrpc--call-deferred) #'ignore)
+                ((symbol-function 'jsonrpc-notify)
+                 (lambda (_server _method params) (setq sent params))))
+        (goto-char (point-min))
+        (insert "x")
+        (downcase-region 2 7)
+        (goto-char (point-max))
+        (insert "y")
+        (eglot--signal-textDocument/didChange)
+        (when eglot--change-idle-timer (cancel-timer eglot--change-idle-timer)))
+      (should (json-serialize sent))
+      (should (equal (mapcar (lambda (change) (plist-get change :text))
+                             (plist-get sent :contentChanges))
+                     '("x" "y")))
+      (should-not eglot--recent-changes))))
+
 (ert-deftest lang-xref-sorted-by-file-and-line ()
   "References sort by file, then line, then column."
   (require 'xref)
