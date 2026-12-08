@@ -33,8 +33,9 @@ while (($#)); do
     esac
 done
 [[ $jobs =~ ^[1-9][0-9]*$ ]] || fail "invalid job count: $jobs"
-[[ $actions =~ ^[0-9]+$ ]] || fail "invalid action count: $actions"
-[[ $seed =~ ^[0-9]+$ ]] || fail "invalid seed: $seed"
+# No leading zeros: shell arithmetic would read them as octal.
+[[ $actions =~ ^(0|[1-9][0-9]*)$ ]] || fail "invalid action count: $actions"
+[[ $seed =~ ^(0|[1-9][0-9]*)$ ]] || fail "invalid seed: $seed"
 
 replay_args=()
 timeout_actions=$actions
