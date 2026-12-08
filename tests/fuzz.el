@@ -291,7 +291,11 @@
     (let ((file (expand-file-name name fuzz--workspace)))
       (copy-file (expand-file-name name source) file)
       (set-file-modes file #o600)))
-  (let ((default-directory fuzz--workspace))
+  ;; A fixed date gives the same commit on every run, so replays match.
+  (let ((default-directory fuzz--workspace)
+        (process-environment (append '("GIT_AUTHOR_DATE=2000-01-01T00:00:00Z"
+                                       "GIT_COMMITTER_DATE=2000-01-01T00:00:00Z")
+                                     process-environment)))
     (dolist (args '(("init" "--quiet") ("add" "--all")
                     ("-c" "user.name=Fuzz" "-c" "user.email=fuzz@example.org"
                      "commit" "--quiet" "--message=Add fixtures")))
