@@ -423,7 +423,9 @@
    ((not unread-command-events) (fuzz--after action))
    ((>= (float-time) deadline)
     (with-current-buffer (window-buffer (selected-window))
-      (fuzz--finding 'stuck-input (format "Input still queued after 10 s: %S" action)))
+      ;; One signature: a stuck Emacs leaves every later action queued too.
+      (fuzz--finding 'stuck-input (format "Input still queued after 10 s: %S" action)
+                     "Input still queued"))
     (setq unread-command-events nil)
     (fuzz--after action))
    (t (fuzz--later 0.01 #'fuzz--poll action deadline))))
