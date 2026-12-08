@@ -154,16 +154,31 @@ BUFFER defaults to the current buffer."
     (if marks (concat (string-join marks " ") " ") ""))))
 #+end_src
 
+* Emphasis
+
+Each text attribute has one meaning. A terminal can draw all of them.
+
+- Bold marks structure: headings, keys, the selected candidate, and in code, definitions and control flow.
+- Italic marks prose in code: comments and documentation.
+- An underline marks a link, and a wavy one a diagnostic.
+- A background marks what relates to point, such as the matching paren and other uses of the symbol at point.
+
+Definitions and local bindings have the same colour, so weight tells them apart.
+
+#+begin_src emacs-lisp
+(require 'colour)
+
+(face-spec-set 'font-lock-function-name-face '((t :weight bold)))
+(dolist (face '(font-lock-comment-face font-lock-comment-delimiter-face
+                font-lock-doc-face))
+  (face-spec-set face '((t :slant italic))))
+#+end_src
+
 * Theme
 
 Reapply the fonts, because the theme reload resets face attributes.
 
 #+begin_src emacs-lisp
-(require 'colour)
-
-(dolist (face '(font-lock-comment-face font-lock-comment-delimiter-face
-                font-lock-doc-face))
-  (face-spec-set face '((t :slant italic))))
 (colour-add-faces '(font-lock-doc-face :foreground comment :slant italic)
                   '(fringe :foreground fg-faint)
                   '(org-checkbox :foreground fg-dim))
