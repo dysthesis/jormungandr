@@ -41,6 +41,14 @@
           inherit parsePackagesFromUsePackage;
         };
 
+        packages.libafl = pkgs.rustPlatform.buildRustPackage {
+          pname = "jormungandr-fuzz";
+          version = "0.1.0";
+          src = ./fuzz;
+          cargoLock.lockFile = ./fuzz/Cargo.lock;
+          meta.mainProgram = "jormungandr-fuzz";
+        };
+
         apps = pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
           fuzz = let
             runner = pkgs.writeShellApplication {
@@ -58,6 +66,15 @@
             type = "app";
             program = pkgs.lib.getExe runner;
             meta.description = "Fuzz editing in a sandboxed Emacs frame";
+          };
+          libafl = {
+            type = "app";
+            program = pkgs.lib.getExe (pkgs.writeShellApplication {
+              name = "libafl";
+              runtimeEnv.FUZZ_RUNNER = self'.apps.fuzz.program;
+              text = ''exec ${pkgs.lib.getExe self'.packages.libafl} "$@"'';
+            });
+            meta.description = "Fuzz the sandboxed Emacs frame, steered by coverage";
           };
         };
 

@@ -4,6 +4,8 @@
 
 =nix run .#fuzz= runs random editing sessions in a sandboxed headless Emacs frame on Linux. Use =--jobs N= for parallel seeds (default 1), =--actions N= for the session length (default 1000), =--seed S= to set the first seed (default: the clock), =--replay TRACE= to run all actions in a saved trace, or =--out DIR= to change the output directory. With =--replay=, =--actions N= adds N generated actions (default 0), and the timeout covers both sets of actions. Each run writes its trace, findings, coverage, exit status, and logs to =./fuzz-out/SEED/= by default; use =M-x fuzz-watch= to monitor the runs.
 
+=nix run .#libafl= runs the same sessions under LibAFL, which keeps the traces that reach new functions or states and mutates them. Use =--cores N= for parallel clients, =--initial K= and =--actions A= for the first runs, =--extend E= for the actions generated after each trace, and =--out DIR= for the output directory (default =./fuzz-out/libafl=). Runs with a new finding or a failure go to =DIR/objectives/=, ready for =--replay=; =M-x fuzz-watch= on =DIR= shows the engine statistics.
+
 * Modules
 
 Each directory under =src/modules/= with a =README.org= becomes a package named =+NAME=. Names must be unique.
