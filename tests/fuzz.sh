@@ -88,9 +88,14 @@ run_seed() {
 seeds=()
 pids=()
 for ((i = 0; i < jobs; i++)); do
-    current=$((seed + i))
+    seeds+=("$((seed + i))")
+done
+# Check every seed first, so a taken one leaves no empty directories behind.
+for current in "${seeds[@]}"; do
+    [[ ! -e $out/$current ]] || fail "output directory exists: $out/$current"
+done
+for current in "${seeds[@]}"; do
     mkdir -- "$out/$current" || fail "cannot reserve output directory: $out/$current"
-    seeds+=("$current")
 done
 for current in "${seeds[@]}"; do
     run_seed "$current" > "$out/$current/run.log" 2>&1 &
