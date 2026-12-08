@@ -175,7 +175,9 @@ A Majutsu buffer's directory is the workspace root."
 
 * Evil
 
-evil-collection supplies the Magit keys. =+evil= leaves Magit out of =evil-collection-init=, so call its Magit setup here, after Forge. Majutsu supplies its own Evil keys.
+evil-collection supplies the Magit and Forge keys. =+evil= leaves both out of =evil-collection-init=, so call their setup here, after Forge. Forge binds its default keys as it loads. evil-collection then turns that option off, with a message at every start unless the option is off already.
+
+Majutsu supplies its own Evil keys.
 
 evil-collection makes Magit's keymaps override Evil's state maps, so Magit's =SPC= scroll commands hid the leader. Bind =SPC= there to the Normal-state leader, in every state; evil-collection moves Magit's command to =S-SPC=.
 
@@ -186,7 +188,7 @@ Both packages bind =C-j= and =C-k= to section motions. Keep =C-h/j/k/l= for wind
   :functions (evil-get-auxiliary-keymap))
 (use-package evil-collection :defer t
   :commands (evil-collection-require)
-  :functions (evil-collection-magit-setup))
+  :functions (evil-collection-forge-setup evil-collection-magit-setup))
 
 (defvar magit-mode-map)
 (defvar magit-diff-mode-map)
@@ -214,7 +216,10 @@ Both packages bind =C-j= and =C-k= to section motions. Keep =C-h/j/k/l= for wind
   (with-eval-after-load 'evil
     ;; Before evil-collection moves the key Forge inserts its entry next to.
     (require 'forge)
+    (+set forge-add-default-bindings nil)
     ;; The per-mode files are not on `load-path'.
+    (evil-collection-require 'forge)
+    (evil-collection-forge-setup)
     (evil-collection-require 'magit)
     (evil-collection-magit-setup)
     (+bind (magit-mode-map magit-diff-mode-map magit-blame-read-only-mode-map)

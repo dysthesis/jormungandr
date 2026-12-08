@@ -108,6 +108,16 @@ If COLOCATE is non-nil, colocate it with its Git repository."
       (let ((default-directory jj)) (+vc-project-status)))
     (should (equal called '(majutsu magit majutsu)))))
 
+(ert-deftest vc-forge-keys-quietly ()
+  "Forge's Evil keys work, and setting them up says nothing."
+  (with-temp-buffer
+    (magit-mode)
+    (evil-normal-state)
+    (should (eq (key-binding "@") 'forge-dispatch)))
+  (should (transient-get-suffix 'magit-dispatch "N"))
+  (with-current-buffer "*Messages*"
+    (should-not (string-search "forge-add-default-bindings" (buffer-string)))))
+
 ;;;; Built-in VC and projects
 
 (ert-deftest vc-backends ()

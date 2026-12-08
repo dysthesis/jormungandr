@@ -27,7 +27,7 @@ The cursor shape already shows Normal and Motion state, so hide their tags.
           evil-motion-state-tag ""))
 #+end_src
 
-evil-collection must not take the split keys from any mode; see [[*Splits][Splits]]. Its unimpaired keys stay off: =[p= and =]p= would paste, not move between parameters; see [[*Tree-sitter text objects][Tree-sitter text objects]]. =+vc= sets up Magit itself, after Forge loads, so leave Magit out here.
+evil-collection must not take the split keys from any mode; see [[*Splits][Splits]]. Its unimpaired keys stay off: =[p= and =]p= would paste, not move between parameters; see [[*Tree-sitter text objects][Tree-sitter text objects]]. =+vc= sets up Magit and Forge itself, after Forge loads, so leave both out here.
 
 #+begin_src emacs-lisp
   (use-package evil-collection
@@ -39,7 +39,7 @@ evil-collection must not take the split keys from any mode; see [[*Splits][Split
           '("C-h" "C-j" "C-k" "C-l" "M-h" "M-j" "M-k" "M-l"))
     :config
     (+set evil-collection-mode-list
-          (seq-remove (lambda (mode) (eq (car (ensure-list mode)) 'magit))
+          (seq-remove (lambda (mode) (memq (car (ensure-list mode)) '(magit forge)))
                       evil-collection-mode-list))
     (evil-collection-init))
 #+end_src
