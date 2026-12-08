@@ -100,7 +100,8 @@ done
 result=0
 declare -A hits=() last_seed=()
 # The driver prints :signature as a Lisp string, with quotes and newlines escaped.
-signature_pattern='^\(:kind [^ ]+ :signature ("([^"\\]|\\.)*") '
+# Kind and signature together: one message can be two different findings.
+signature_pattern='^\(:kind ([^ ]+ :signature "([^"\\]|\\.)*") '
 for i in "${!seeds[@]}"; do
     current=${seeds[i]}
     dir=$out/$current
