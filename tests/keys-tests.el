@@ -141,6 +141,17 @@ to Normal state."
       (should (equal (buffer-string) "alphabeta"))
       (should (cl-every (lambda (range) (<= (car range) (cdr range))) ranges)))))
 
+(ert-deftest keys-counted-insert-that-fails-to-repeat ()
+  "An error while repeating an insert must not prevent Normal state."
+  (with-temp-buffer
+    (switch-to-buffer (current-buffer))
+    (text-mode)
+    (evil-normal-state)
+    (insert "ab cd")
+    (goto-char (point-min))
+    (execute-kbd-macro (kbd "2 a C-w <escape>"))
+    (should (evil-normal-state-p))))
+
 (ert-deftest keys-tree-sitter-text-objects ()
   "daf deletes the function after point; yif copies its body."
   (keys-tests--rust "fn a() {\n    1\n}\n\nfn b(x: i32) {\n    x\n}\n"

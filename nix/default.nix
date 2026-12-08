@@ -33,10 +33,14 @@
       ];
       packageRequires = [final.compat];
     };
-    # A block insert whose text deleted a line end told change hooks of
-    # an impossible change, and left the buffer with no Evil state.
     evil = prev.evil.overrideAttrs (old: {
-      patches = (old.patches or []) ++ [./evil-block-insert-change-region.patch];
+      patches = (old.patches or []) ++ [
+        # A block insert whose text deleted a line end told change hooks of
+        # an impossible change, and left the buffer with no Evil state.
+        ./evil-block-insert-change-region.patch
+        # An insert repeat error prevented Evil from entering Normal state.
+        ./evil-insert-repeat-error.patch
+      ];
     });
     # Its 230 query directories on load-path slowed every later library
     # load.  The package reads queries by file name, so hide them.

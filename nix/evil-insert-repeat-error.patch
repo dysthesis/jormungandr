@@ -1,0 +1,79 @@
+--- a/evil-states.el
++++ b/evil-states.el
+@@ -148,37 +148,41 @@ (defun evil-cleanup-insert-state ()
+ Handles the repeat-count of the insertion command."
+-  (when evil-insert-count
+-    (let (pre-command-hook post-command-hook)
+-      (dotimes (_ (1- evil-insert-count))
+-        (when evil-insert-lines
+-          (evil-insert-newline-below)
+-          (when evil-auto-indent
+-            (indent-according-to-mode)))
+-        (evil-execute-repeat-info (cdr evil-insert-repeat-info)))))
+-  (when evil-insert-vcount
+-    (let ((buffer-invisibility-spec
+-           (if (listp buffer-invisibility-spec)
+-               ;; make all lines hidden by hideshow temporarily visible
+-               (cl-remove-if (lambda (x) (eq (or (car-safe x) x) 'hs))
+-                             buffer-invisibility-spec)
+-             buffer-invisibility-spec)))
+-      (cl-destructuring-bind (line col vcount) evil-insert-vcount
+-        (save-excursion
+-          ;; The repeated text may delete across line ends, before the
+-          ;; first line or after the last, so the lines do not bound it.
+-          (combine-change-calls ; For performance
+-              (point-min) (point-max)
+-            (let (pre-command-hook post-command-hook) ; For performance
+-              (dotimes (v (1- vcount))
+-                (goto-char (point-min))
+-                (forward-line (+ line v))
+-                (when (or (not evil-insert-skip-empty-lines)
+-                          (not (integerp col))
+-                          (save-excursion
+-                            (evil-move-end-of-line)
+-                            (>= (current-column) col)))
+-                  (if (integerp col)
+-                      (move-to-column col t)
+-                    (funcall col))
+-                  (dotimes (_ (or evil-insert-count 1))
+-                    (evil-execute-repeat-info (cdr evil-insert-repeat-info)))))))))))
++  ;; A repeat error must not prevent the state change.
++  (condition-case err
++      (progn
++        (when evil-insert-count
++          (let (pre-command-hook post-command-hook)
++            (dotimes (_ (1- evil-insert-count))
++              (when evil-insert-lines
++                (evil-insert-newline-below)
++                (when evil-auto-indent
++                  (indent-according-to-mode)))
++              (evil-execute-repeat-info (cdr evil-insert-repeat-info)))))
++        (when evil-insert-vcount
++          (let ((buffer-invisibility-spec
++                 (if (listp buffer-invisibility-spec)
++                     ;; make all lines hidden by hideshow temporarily visible
++                     (cl-remove-if (lambda (x) (eq (or (car-safe x) x) 'hs))
++                                   buffer-invisibility-spec)
++                   buffer-invisibility-spec)))
++            (cl-destructuring-bind (line col vcount) evil-insert-vcount
++              (save-excursion
++                ;; The repeated text may delete across line ends, before the
++                ;; first line or after the last, so the lines do not bound it.
++                (combine-change-calls ; For performance
++                    (point-min) (point-max)
++                  (let (pre-command-hook post-command-hook) ; For performance
++                    (dotimes (v (1- vcount))
++                      (goto-char (point-min))
++                      (forward-line (+ line v))
++                      (when (or (not evil-insert-skip-empty-lines)
++                                (not (integerp col))
++                                (save-excursion
++                                  (evil-move-end-of-line)
++                                  (>= (current-column) col)))
++                        (if (integerp col)
++                            (move-to-column col t)
++                          (funcall col))
++                        (dotimes (_ (or evil-insert-count 1))
++                          (evil-execute-repeat-info (cdr evil-insert-repeat-info))))))))))))
++    (error (message "%s" (error-message-string err))))
+   (and evil-want-fine-undo (evil-end-undo-step)))
