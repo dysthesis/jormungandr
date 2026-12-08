@@ -121,6 +121,26 @@
          (set-buffer-modified-p nil)
          (kill-buffer)))))
 
+(ert-deftest keys-block-insert-that-joins-lines ()
+  "I on two visual lines, then C-w at line start, joins each line to the one above.
+The repeat on the second line changes text outside the first line's
+range; change hooks must still get a valid range, and Evil must return
+to Normal state."
+  (with-temp-buffer
+    (switch-to-buffer (current-buffer))
+    (text-mode)
+    (evil-normal-state)
+    (insert "alpha\nbeta\n")
+    (goto-char (point-min))
+    (forward-line)
+    (let (ranges)
+      (add-hook 'after-change-functions
+                (lambda (beg end _length) (push (cons beg end) ranges)) nil t)
+      (execute-kbd-macro (kbd "V j I C-w <escape>"))
+      (should (evil-normal-state-p))
+      (should (equal (buffer-string) "alphabeta"))
+      (should (cl-every (lambda (range) (<= (car range) (cdr range))) ranges)))))
+
 (ert-deftest keys-tree-sitter-text-objects ()
   "daf deletes the function after point; yif copies its body."
   (keys-tests--rust "fn a() {\n    1\n}\n\nfn b(x: i32) {\n    x\n}\n"

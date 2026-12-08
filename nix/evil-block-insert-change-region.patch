@@ -1,0 +1,16 @@
+--- a/evil-states.el
++++ b/evil-states.el
+@@ -162,10 +162,10 @@
+              buffer-invisibility-spec)))
+       (cl-destructuring-bind (line col vcount) evil-insert-vcount
+         (save-excursion
++          ;; The repeated text may delete across line ends, before the
++          ;; first line or after the last, so the lines do not bound it.
+           (combine-change-calls ; For performance
+-              (progn (goto-char (point-min))
+-                     (line-beginning-position line))
+-              (line-end-position (+ line vcount -1))
++              (point-min) (point-max)
+             (let (pre-command-hook post-command-hook) ; For performance
+               (dotimes (v (1- vcount))
+                 (goto-char (point-min))

@@ -33,6 +33,11 @@
       ];
       packageRequires = [final.compat];
     };
+    # A block insert whose text deleted a line end told change hooks of
+    # an impossible change, and left the buffer with no Evil state.
+    evil = prev.evil.overrideAttrs (old: {
+      patches = (old.patches or []) ++ [./evil-block-insert-change-region.patch];
+    });
     # Its 230 query directories on load-path slowed every later library
     # load.  The package reads queries by file name, so hide them.
     evil-textobj-tree-sitter = prev.evil-textobj-tree-sitter.overrideAttrs (old: {
