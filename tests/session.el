@@ -182,7 +182,9 @@ A `|' in KEYS stands for a pause, as before reaching for a picker."
                       (let ((event (pop events)))
                         (if (eq event 'pause)
                             (run-with-timer session-pause nil (session--driver #'next))
-                          (push event unread-command-events)
+                          ;; As typed: Evil reads operators such as
+                          ;; `gu' back from `this-command-keys'.
+                          (push (cons t event) unread-command-events)
                           (setq session--input-time (float-time)
                                 session--input-gc gc-elapsed)
                           (run-with-timer session-key-interval nil (session--driver #'next))))
