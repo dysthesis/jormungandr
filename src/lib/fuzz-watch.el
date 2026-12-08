@@ -21,6 +21,12 @@
 (defvar-local fuzz-watch--uncovered nil)
 (defvar-local fuzz-watch--timer nil)
 
+(defvar fuzz-watch--process nil
+  "The run started from the status screen, or nil.")
+
+(defvar fuzz-watch--history nil
+  "Runs started from the status screen, newest first.")
+
 (cl-defstruct fuzz-watch--run
   name start limit actions end status findings coverage functions)
 
@@ -331,6 +337,9 @@ Each keeps the data and time of its earliest occurrence."
     (pcase-let ((`(,covered ,total ,states ,last-cover) (fuzz-watch--coverage runs)))
       (insert (propertize " jormungandr fuzz" 'face 'bold) " ─ "
               (fuzz-watch--short-path fuzz-watch--directory 60)
+              (if (process-live-p fuzz-watch--process)
+                  (propertize "\n run in progress: k stops it" 'face 'success)
+                (propertize "\n s starts a run" 'face 'shadow))
               "\n┌" (fuzz-watch--rule "process timing" 44)
               "┬" (fuzz-watch--rule "overall results" 33) "┐\n")
       (fuzz-watch--timing-row "run time" (fuzz-watch--duration elapsed)
@@ -419,8 +428,43 @@ Each keeps the data and time of its earliest occurrence."
       (special-mode)
       (display-buffer (current-buffer)))))
 
+(defun fuzz-watch-start (command)
+  "Start COMMAND, an app of the project's flake and its arguments.
+The run writes to the watched directory; its output goes to *fuzz-run*."
+  (interactive
+   (list (read-string "Run: " (or (car fuzz-watch--history) "fuzz --jobs 4 --actions 1000")
+                      'fuzz-watch--history)))
+  (when (process-live-p fuzz-watch--process)
+    (user-error "A run is in progress; stop it with k"))
+  (let* ((words (split-string-and-unquote command))
+         (project (or (project-current nil fuzz-watch--directory)
+                      (user-error "The watched directory is not in a project")))
+         (default-directory (project-root project)))
+    (setq fuzz-watch--process
+          (make-process
+           :name "fuzz-run" :buffer (get-buffer-create "*fuzz-run*")
+           :command `("nix" "run" ,(concat ".#" (car words)) "--"
+                      ,@(cdr words) "--out" ,fuzz-watch--directory)
+           :connection-type 'pipe
+           :sentinel (lambda (process event)
+                       (when (memq (process-status process) '(exit signal))
+                         (message "Fuzz run %s" (string-trim event))))))
+    (message "Started: %s" command)))
+
+(defun fuzz-watch-stop ()
+  "Stop the run started from the status screen, with its sandboxes.
+Signal its whole process group: the runner's background jobs ignore
+SIGINT, and each sandbox dies with its parent."
+  (interactive)
+  (unless (process-live-p fuzz-watch--process)
+    (user-error "No run in progress"))
+  (signal-process (- (process-id fuzz-watch--process)) 'SIGTERM)
+  (message "Stopping the fuzz run"))
+
 (defvar-keymap fuzz-watch-mode-map
   :parent special-mode-map
+  "s" #'fuzz-watch-start
+  "k" #'fuzz-watch-stop
   "g" #'fuzz-watch--refresh
   "q" #'quit-window
   "RET" #'fuzz-watch--open-trace
