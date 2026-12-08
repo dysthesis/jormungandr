@@ -298,6 +298,16 @@
   (unless fuzz--exiting (user-error "Fuzz: exit or suspension blocked"))
   (apply original args))
 
+(defun fuzz--macro-without-queued-keys (original &rest args)
+  "Call ORIGINAL with ARGS while the driver's queued keys are hidden.
+A keyboard macro reads `unread-command-events' before its own keys, so it
+would run keys of later actions.  Keys a user types ahead wait in the
+keyboard buffer instead, which a macro does not read."
+  (let ((queued unread-command-events))
+    (setq unread-command-events nil)
+    (unwind-protect (apply original args)
+      (setq unread-command-events (append unread-command-events queued)))))
+
 (defun fuzz--guard-agent (&rest _)
   "Prevent the command from starting an external agent."
   (interactive)
@@ -494,6 +504,7 @@
 (setq select-enable-clipboard nil select-enable-primary nil)
 (dolist (command '(kill-emacs save-buffers-kill-terminal save-buffers-kill-emacs suspend-frame))
   (advice-add command :around #'fuzz--guard-exit))
+(advice-add 'execute-kbd-macro :around #'fuzz--macro-without-queued-keys)
 (fuzz--block-agents)
 (with-eval-after-load 'claude-code-ide (fuzz--block-agents))
 
