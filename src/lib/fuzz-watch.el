@@ -4,6 +4,8 @@
 
 ;; Show the runner's output files.  Findings and coverage are dated by
 ;; their run's start plus the time the driver recorded, earliest first.
+;; A directory with stats.json is the LibAFL engine's: show its
+;; statistics, and its objectives and initial runs as the runs.
 
 ;;; Code:
 
@@ -119,6 +121,18 @@ Return nil for a missing file and use :invalid for malformed data."
                    (error :invalid))))
             (puthash path (list size mtime data) fuzz-watch--cache)))))))
 
+(defun fuzz-watch--read-stats ()
+  "Read and check the engine statistics."
+  (let ((stats (json-parse-buffer :object-type 'plist :null-object nil)))
+    (unless (and (cl-every (lambda (key) (natnump (plist-get stats key)))
+                           '(:clients :executions :corpus :objectives :edges))
+                 (numberp (plist-get stats :exec_sec))
+                 (cl-every (lambda (key) (let ((time (plist-get stats key)))
+                                           (or (null time) (numberp time))))
+                           '(:last_new_corpus :last_new_objective)))
+      (error "Invalid engine statistics"))
+    stats))
+
 (defun fuzz-watch--data (file)
   "Return the parsed data in FILE, or nil if it could not be read."
   (let ((data (nth 2 file)))
@@ -145,6 +159,17 @@ Return nil for a missing file and use :invalid for malformed data."
              :functions (fuzz-watch--data
                          (fuzz-watch--file dir "functions.txt" #'fuzz-watch--read-lines
                                            #'fuzz-watch--read-function)))))))))
+
+(defun fuzz-watch--run-names ()
+  "Return the names of the run directories, relative to the watched directory.
+The engine keeps its runs in objectives/ and initial/."
+  (if (not (file-exists-p (expand-file-name "stats.json" fuzz-watch--directory)))
+      (directory-files fuzz-watch--directory nil directory-files-no-dot-files-regexp)
+    (cl-loop for subdirectory in '("objectives" "initial")
+             for dir = (expand-file-name subdirectory fuzz-watch--directory)
+             when (file-directory-p dir)
+             append (mapcar (lambda (name) (concat subdirectory "/" name))
+                            (directory-files dir nil directory-files-no-dot-files-regexp)))))
 
 (defun fuzz-watch--unique-findings (runs)
   "Collect the unique findings in RUNS, newest first.
@@ -238,8 +263,8 @@ Each keeps the data and time of its earliest occurrence."
 
 (defun fuzz-watch--timing-row (label value result count)
   "Insert a split row with timing LABEL and VALUE beside RESULT and COUNT."
-  (insert "│" (fuzz-watch--fit (format "%16s : %s" label value) 44)
-          "│" (fuzz-watch--fit (format "%9s : %s" result count) 33) "│\n"))
+  (insert "│" (fuzz-watch--fit (format "%18s : %s" label value) 44)
+          "│" (fuzz-watch--fit (format "%10s : %s" result count) 33) "│\n"))
 
 (defun fuzz-watch--run-row (run now)
   "Insert one row for RUN, using NOW for runs still in progress."
@@ -251,7 +276,7 @@ Each keeps the data and time of its earliest occurrence."
          (filled (if (zerop limit) (if status 20 0) (min 20 (/ (* 20 actions) limit)))))
     (fuzz-watch--row
      (string-join
-      (list (fuzz-watch--fit (fuzz-watch--run-name run) 11 t)
+      (list (fuzz-watch--fit (file-name-nondirectory (fuzz-watch--run-name run)) 11 t)
             (concat (make-string filled ?█)
                     (propertize (make-string (- 20 filled) ?░) 'face 'shadow))
             (fuzz-watch--fit (format "%d/%d" actions limit) 14 t)
@@ -272,7 +297,7 @@ Each keeps the data and time of its earliest occurrence."
     (fuzz-watch--row
      (concat (fuzz-watch--fit (symbol-name (plist-get data :kind)) 17) " "
              (fuzz-watch--fit (plist-get data :message) 41) " "
-             (fuzz-watch--fit (string-join runs ", ") 16)))
+             (fuzz-watch--fit (mapconcat #'file-name-nondirectory runs ", ") 16)))
     (add-text-properties
      beginning (point)
      (list 'face 'warning
@@ -284,8 +309,21 @@ Each keeps the data and time of its earliest occurrence."
   "Insert a full-width section divider with LABEL."
   (insert "├" (fuzz-watch--rule label 78) "┤\n"))
 
-(defun fuzz-watch--render (runs now)
-  "Render RUNS as of NOW."
+(defun fuzz-watch--engine (stats now)
+  "Insert the engine statistics STATS as of NOW."
+  (insert "├" (fuzz-watch--rule "engine" 44) "┼" (make-string 33 ?─) "┤\n")
+  (fuzz-watch--timing-row "executions" (fuzz-watch--number (plist-get stats :executions))
+                         "clients" (plist-get stats :clients))
+  (fuzz-watch--timing-row "execs/s" (format "%.2f" (plist-get stats :exec_sec))
+                         "corpus" (fuzz-watch--number (plist-get stats :corpus)))
+  (fuzz-watch--timing-row "last new corpus" (fuzz-watch--age (plist-get stats :last_new_corpus) now)
+                         "objectives" (fuzz-watch--number (plist-get stats :objectives)))
+  (fuzz-watch--timing-row "last new objective"
+                         (fuzz-watch--age (plist-get stats :last_new_objective) now)
+                         "edges" (fuzz-watch--number (plist-get stats :edges))))
+
+(defun fuzz-watch--render (runs stats now)
+  "Render RUNS and the engine STATS, if any, as of NOW."
   (let* ((running (cl-count-if-not #'fuzz-watch--run-status runs))
          (elapsed (and runs (- (if (> running 0) now (apply #'max (mapcar #'fuzz-watch--run-end runs)))
                                (apply #'min (mapcar #'fuzz-watch--run-start runs)))))
@@ -302,6 +340,7 @@ Each keeps the data and time of its earliest occurrence."
                              "unique" (length findings))
       (fuzz-watch--timing-row "last new cover" (fuzz-watch--age last-cover now)
                              "actions" (fuzz-watch--number (apply #'+ (mapcar #'fuzz-watch--run-actions runs))))
+      (when stats (fuzz-watch--engine stats now))
       (insert "├" (fuzz-watch--rule "coverage" 44) "┴" (make-string 33 ?─) "┤\n")
       (fuzz-watch--row (format "functions : %d / %d (%d%%)     states : %d"
                                covered total (if (zerop total) 0 (/ (* 100 covered) total)) states)))
@@ -317,14 +356,15 @@ Each keeps the data and time of its earliest occurrence."
 (defun fuzz-watch--refresh ()
   "Refresh the status screen."
   (interactive)
-  (let* ((runs (delq nil (mapcar #'fuzz-watch--read-run
-                                (directory-files fuzz-watch--directory nil
-                                                 directory-files-no-dot-files-regexp))))
+  (let* ((runs (delq nil (mapcar #'fuzz-watch--read-run (fuzz-watch--run-names))))
+         ;; A malformed file shows no engine statistics until the next refresh.
+         (stats (fuzz-watch--data (fuzz-watch--file fuzz-watch--directory "stats.json"
+                                                    #'fuzz-watch--read-stats)))
          (key (get-text-property (point) 'fuzz-watch-key))
          (line (line-number-at-pos))
          (inhibit-read-only t))
     (erase-buffer)
-    (fuzz-watch--render runs (float-time))
+    (fuzz-watch--render runs stats (float-time))
     (goto-char (point-min))
     (if-let* ((match (and key (text-property-search-forward 'fuzz-watch-key key t))))
         (goto-char (prop-match-beginning match))
