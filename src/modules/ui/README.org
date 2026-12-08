@@ -361,10 +361,13 @@ Uncoloured icons take the colour of the adjacent text, so dim them.
 
 [[https://github.com/seagle0128/doom-modeline][doom-modeline]], as in Doom. It shows no minor modes. Show the encoding only when it is unusual. Only a file can be unsaved, and an icon marks that, so do not also colour the name of every changed buffer. The cursor shape shows Normal and Motion state, so show Evil's tag, which is empty there, not an icon.
 
+The checker shows one mark: a tick when the buffer is clean, or else the total in the colour of the worst severity. The full format drew the error and warning colours on zero counts too, so a clean buffer looked broken. Its tooltip still gives each count.
+
 #+begin_src emacs-lisp
 (use-package doom-modeline :defer t
   :init
-  (+set doom-modeline-buffer-encoding 'nondefault
+  (+set doom-modeline-check 'simple
+        doom-modeline-buffer-encoding 'nondefault
         doom-modeline-highlight-modified-buffer-name nil
         doom-modeline-modal-icon nil
         doom-modeline-mode t))
