@@ -25,9 +25,13 @@
 
 The built-in Flymake 1.4.6 names this option differently, so use the ELPA package.
 
+A fringe cell shows one mark. The left fringe marks changed lines (see =+vc=), so Flymake marks the right fringe, as in Doom.
+
 #+begin_src emacs-lisp
 (use-package flymake :defer t
-  :init (+set flymake-inline-diagnostics '((current-line . short) (t))))
+  :init
+  (+set flymake-inline-diagnostics '((current-line . short) (t))
+        flymake-fringe-indicator-position 'right-fringe))
 #+end_src
 
 Flymake checks each file you can edit whose major mode has a checker, such as Python, shell, Ruby and YAML. Emacs Lisp gets checkdoc only; byte compilation runs the file's macros, so it waits for =trusted-content=. A checker whose program is not on PATH turns itself off and says so in the Flymake log. While a language server manages the buffer, Eglot replaces the mode's checkers with the server's. Loading Flymake takes about 40 ms, so start it in idle time, after direnv supplies the devshell's checkers; see [[*Connecting in idle time][Connecting in idle time]]. If you or =.dir-locals.el= turn Flymake on or off in the buffer before then, that choice stands for the mode's checkers. Eglot turns Flymake on in each buffer it manages.
