@@ -94,6 +94,9 @@ run_seed() (
 
 run_and_record_status() {
     local status=0
+    # Outlive a stop long enough to record it.  A handler, unlike an
+    # ignored signal, does not pass to the sandbox, which still stops.
+    trap : TERM
     run_seed "$1" || status=$?
     printf '%d\n' "$status" > "$out/$1/status"
     return "$status"
