@@ -50,6 +50,20 @@ Resize in pixels to fill a tiling compositor's tile.
 (add-hook 'after-make-frame-functions #'+ui-set-fonts)
 #+end_src
 
+All text has one size, as in a terminal; colour and weight mark structure. A terminal frame ignores face heights, so each package already works without them. Emacs computes a face again when a package defines it, a theme loads or a frame opens, so remove a relative height each time. Text scaling still works, because it remaps faces and does not change them.
+
+#+begin_src emacs-lisp
+(defun +ui-one-size (face frame)
+  "Remove a relative height from FACE on FRAME."
+  (when (floatp (face-attribute face :height frame))
+    (set-face-attribute face frame :height 'unspecified)))
+
+(dolist (frame (frame-list))
+  (dolist (face (face-list))
+    (+ui-one-size face frame)))
+(advice-add 'face-spec-recalc :after #'+ui-one-size)
+#+end_src
+
 * Display
 
 #+begin_src emacs-lisp

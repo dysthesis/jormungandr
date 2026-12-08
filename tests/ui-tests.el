@@ -29,6 +29,22 @@
   (should (equal (ui-tests--display 'prog-mode)
                  '(:numbers t :wrap nil :measure nil))))
 
+(defun ui-tests--sized-faces ()
+  "Return the faces whose height is relative to the text below them."
+  (seq-filter (lambda (face) (floatp (face-attribute face :height nil t)))
+              (face-list)))
+
+(ert-deftest ui-one-text-size ()
+  "No face changes the text size, even one defined or themed later."
+  (dolist (feature '(eglot flymake info org-modern shr typst-ts-mode))
+    (require feature))
+  (should-not (ui-tests--sized-faces))
+  (defface ui-tests-small '((t :height 0.8 :weight bold)) "A small face."
+    :group 'ui)
+  (should (eq (face-attribute 'ui-tests-small :weight) 'bold))
+  (colour-refresh)
+  (should-not (ui-tests--sized-faces)))
+
 (ert-deftest ui-same-named-files ()
   "Files with the same name are told apart by directory, first."
   (let* ((root (make-temp-file "ui-tests" t))
