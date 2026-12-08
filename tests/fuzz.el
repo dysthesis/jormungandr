@@ -63,12 +63,65 @@
 (defvar fuzz--out nil "Directory for this run's outputs.")
 (defvar fuzz--index 0 "Index of the current action, or zero during setup.")
 (defvar fuzz--limit nil "Number of actions to execute.")
+(defvar fuzz--start-time nil "Time when the run began.")
 (defvar fuzz--replay nil "Remaining actions in replay order.")
 (defvar fuzz--messages nil "Marker after the last message checked.")
 (defvar fuzz--seen (make-hash-table :test #'equal)
   "Finding keys already recorded.")
-(defvar fuzz--findings nil "Unique findings, newest first.")
 (defvar fuzz--exiting nil "Non-nil while the driver exits Emacs.")
+(defvar fuzz--functions-seen (make-hash-table :test #'equal))
+(defvar fuzz--states-seen (make-hash-table :test #'equal))
+(defvar fuzz--coverage nil "New coverage lines waiting to be written.")
+
+;;;; Coverage
+
+(defun fuzz--elapsed ()
+  "Return the seconds since the run began, to one decimal."
+  (/ (round (* 10 (- (float-time) fuzz--start-time))) 10.0))
+
+(defun fuzz--cover (seen kind name)
+  "Record a new NAME of KIND in the SEEN table and output batch."
+  (puthash name t seen)
+  (push (format "%d\t%.1f\t%s\t%s\n" fuzz--index (fuzz--elapsed) kind name)
+        fuzz--coverage))
+
+(defun fuzz--cover-state ()
+  "Record the selected window's state after a command."
+  (with-current-buffer (window-buffer (selected-window))
+    (let* ((evil (or (and (bound-and-true-p evil-local-mode)
+                          (bound-and-true-p evil-state))
+                     "-"))
+           ;; Anonymous commands must still fit on one line.
+           (command (if (symbolp this-command) this-command
+                      (substring (fuzz--print this-command) 0 -1)))
+           (state (format "%s %s %s" major-mode evil command)))
+      (unless (gethash state fuzz--states-seen)
+        (fuzz--cover fuzz--states-seen "s" state)))))
+
+(defun fuzz--start-coverage ()
+  "List and instrument the configuration functions loaded now."
+  (let (names)
+    (mapatoms
+     (lambda (symbol)
+       (let ((name (symbol-name symbol)))
+         (when (and (string-prefix-p "+" name)
+                    (fboundp symbol)
+                    (not (macrop symbol))
+                    (not (special-form-p symbol))
+                    (not (autoloadp (indirect-function symbol))))
+           (push name names)
+           (advice-add symbol :before
+                       (lambda (&rest _)
+                         (unless (gethash name fuzz--functions-seen)
+                           (fuzz--cover fuzz--functions-seen "f" name))))))))
+    (fuzz--write "functions.txt" (mapconcat (lambda (name) (concat name "\n"))
+                                           (sort names #'string<) ""))))
+
+(defun fuzz--flush-coverage ()
+  "Append the pending coverage batch to disk."
+  (when fuzz--coverage
+    (fuzz--write "coverage.txt" (apply #'concat (reverse fuzz--coverage)) t)
+    (setq fuzz--coverage nil)))
 
 ;;;; Generation
 
@@ -172,11 +225,14 @@
       (setq signature (substring normal 0 (min (length normal) 120)))))
   (let ((key (cons kind signature)))
     (unless (gethash key fuzz--seen)
-      (puthash key t fuzz--seen)
-      (push (list :kind kind :signature signature :message message
-                  :action fuzz--index :buffer (buffer-name) :mode major-mode
-                  :state (bound-and-true-p evil-state))
-            fuzz--findings))))
+      (fuzz--write "findings.eld"
+                   (fuzz--print
+                    (list :kind kind :signature signature :message message
+                          :action fuzz--index :time (fuzz--elapsed)
+                          :buffer (buffer-name) :mode major-mode
+                          :state (bound-and-true-p evil-state)))
+                   t)
+      (puthash key t fuzz--seen))))
 
 (defconst fuzz--background-error
   (concat "Error running timer\\|error in process filter\\|error in process sentinel"
@@ -264,10 +320,10 @@
         (print-escape-control-characters t))
     (concat (prin1-to-string form) "\n")))
 
-(defun fuzz--trace (form &optional append)
-  "Write FORM to the trace before execution; APPEND after the header."
-  (write-region (fuzz--print form) nil (expand-file-name "trace.eld" fuzz--out)
-                append 'silent))
+(defun fuzz--write (file text &optional append)
+  "Write TEXT to output FILE, or APPEND it."
+  (let ((coding-system-for-write 'utf-8-unix))
+    (write-region text nil (expand-file-name file fuzz--out) append 'silent)))
 
 (defun fuzz--read-trace (file)
   "Return the header and actions from replay FILE."
@@ -327,8 +383,9 @@
 
 (defun fuzz--exit (status)
   "Exit Emacs with STATUS, bypassing the exit guard."
-  (let ((fuzz--exiting t))
-    (kill-emacs status)))
+  (unwind-protect (fuzz--flush-coverage)
+    (let ((fuzz--exiting t))
+      (kill-emacs status))))
 
 (defun fuzz--call (function args)
   "Call driver FUNCTION with ARGS, exiting on a driver error."
@@ -344,10 +401,7 @@
   (run-with-timer delay nil #'fuzz--call function args))
 
 (defun fuzz--finish ()
-  "Write the unique findings and message log, then exit."
-  (with-temp-file (expand-file-name "findings.eld" fuzz--out)
-    (dolist (finding (nreverse fuzz--findings))
-      (insert (fuzz--print finding))))
+  "Write the message log, then exit."
   (with-current-buffer (messages-buffer)
     (save-restriction
       (widen)
@@ -379,9 +433,10 @@
   (with-current-buffer (window-buffer (selected-window))
     (if (= fuzz--index fuzz--limit)
         (progn (fuzz--check-messages) (fuzz--finish))
+      (fuzz--flush-coverage)
       (cl-incf fuzz--index)
       (let ((action (if fuzz--replay (pop fuzz--replay) (fuzz--generate))))
-        (fuzz--trace action t)
+        (fuzz--write "trace.eld" (fuzz--print action) t)
         (pcase action
           (`(keys ,keys)
            ;; Mark events as typed, so Evil can see them in this-command-keys.
@@ -401,26 +456,37 @@
   (require 'latency)
   (let* ((seed (string-to-number (getenv "FUZZ_SEED")))
          (replay (getenv "FUZZ_REPLAY"))
-         (trace (and replay (fuzz--read-trace replay))))
+         (trace (and replay (fuzz--read-trace replay)))
+         (header (car trace)))
     (setq fuzz--out (file-name-as-directory (expand-file-name (getenv "FUZZ_OUT")))
           fuzz--random (cl-make-random-state seed)
           fuzz--replay (cdr trace)
-          fuzz--limit (if trace (length fuzz--replay)
-                        (string-to-number (or (getenv "FUZZ_ACTIONS") "1000")))
-          fuzz--swarm (unless trace
-                        (cl-remove-if-not
-                         (lambda (entry)
-                           (or (eq (car entry) 'motion) (zerop (fuzz--roll 2))))
-                         fuzz--weights)))
-    (fuzz--trace (if trace (car trace) (list :seed seed :kinds (mapcar #'car fuzz--swarm)))))
-  (fuzz--copy-fixtures (getenv "FUZZ_FIXTURES"))
-  (add-function :around command-error-function #'fuzz--command-error)
-  (add-hook 'latency-functions #'fuzz--check-latency)
-  (unless latency-mode (latency-mode 1))
-  (setq fuzz--messages (make-marker))
-  (fuzz--visit (car fuzz--files))
-  (fuzz--check-messages)
-  (fuzz--later 0.02 #'fuzz--step))
+          fuzz--limit (+ (length fuzz--replay)
+                         (string-to-number (or (getenv "FUZZ_ACTIONS")
+                                               (if trace "0" "1000"))))
+          fuzz--swarm (cl-remove-if-not
+                       (lambda (entry)
+                         (if trace (memq (car entry) (plist-get header :kinds))
+                           (or (eq (car entry) 'motion) (zerop (fuzz--roll 2)))))
+                       fuzz--weights))
+    ;; Findings and coverage are timed from here, setup included.
+    (setq fuzz--start-time (float-time))
+    (fuzz--write "findings.eld" "")
+    (fuzz--write "coverage.txt" "")
+    (fuzz--copy-fixtures (getenv "FUZZ_FIXTURES"))
+    (add-function :around command-error-function #'fuzz--command-error)
+    (add-hook 'latency-functions #'fuzz--check-latency)
+    (unless latency-mode (latency-mode 1))
+    (setq fuzz--messages (make-marker))
+    (fuzz--visit (car fuzz--files))
+    (fuzz--check-messages)
+    (setq header (or header (list :seed seed :kinds (mapcar #'car fuzz--swarm))))
+    (setq header (plist-put header :start fuzz--start-time))
+    (setq header (plist-put header :limit fuzz--limit))
+    (fuzz--write "trace.eld" (fuzz--print header))
+    (fuzz--start-coverage)
+    (add-hook 'post-command-hook #'fuzz--cover-state 100)
+    (fuzz--later 0.02 #'fuzz--step)))
 
 ;; Headless Weston has no clipboard; owning the selection crashes pgtk.
 (setq select-enable-clipboard nil select-enable-primary nil)

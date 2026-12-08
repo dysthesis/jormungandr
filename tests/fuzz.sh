@@ -2,7 +2,8 @@
 set -euo pipefail
 
 usage() {
-    printf '%s\n' 'Usage: fuzz [--jobs N] [--actions N] [--seed S] [--replay TRACE] [--out DIR]'
+    printf '%s\n' 'Usage: fuzz [--jobs N] [--actions N] [--seed S] [--replay TRACE] [--out DIR]' \
+        'With --replay, --actions N adds N generated actions (default 0). The timeout counts both.'
 }
 
 fail() {
@@ -11,7 +12,7 @@ fail() {
 }
 
 jobs=1
-actions=1000
+actions=
 seed=$(date +%s)
 replay=
 out=./fuzz-out
@@ -33,20 +34,27 @@ while (($#)); do
     esac
 done
 [[ $jobs =~ ^[1-9][0-9]*$ ]] || fail "invalid job count: $jobs"
-# No leading zeros: shell arithmetic would read them as octal.
-[[ $actions =~ ^(0|[1-9][0-9]*)$ ]] || fail "invalid action count: $actions"
-[[ $seed =~ ^(0|[1-9][0-9]*)$ ]] || fail "invalid seed: $seed"
-
 replay_args=()
-timeout_actions=$actions
+trace_actions=0
 if [[ -n $replay ]]; then
+    actions=${actions:-0}
     replay=$(realpath -e -- "$replay")
     [[ -f $replay && -r $replay ]] || fail "cannot read trace: $replay"
     replay_args=(--ro-bind "$replay" /tmp/fuzz-replay --setenv FUZZ_REPLAY /tmp/fuzz-replay)
-    timeout_actions=$(wc -l < "$replay")
-    ((timeout_actions > 0)) || fail "empty trace: $replay"
-    timeout_actions=$((timeout_actions - 1))
+    # Count records, including a final line without a newline.
+    lines=0
+    while IFS= read -r line || [[ -n $line ]]; do
+        if [[ $line =~ [^[:space:]] ]]; then lines=$((lines + 1)); fi
+    done < "$replay"
+    ((lines > 0)) || fail "empty trace: $replay"
+    trace_actions=$((lines - 1))
+else
+    actions=${actions:-1000}
 fi
+# No leading zeros: shell arithmetic would read them as octal.
+[[ $actions =~ ^(0|[1-9][0-9]*)$ ]] || fail "invalid action count: $actions"
+[[ $seed =~ ^(0|[1-9][0-9]*)$ ]] || fail "invalid seed: $seed"
+timeout_actions=$((trace_actions + actions))
 # Generous: an action rarely takes a second, so only a hang reaches this.
 seconds=$((2 * timeout_actions + 120))
 
@@ -68,7 +76,7 @@ run_emacs() {
     exit 2
 }
 
-run_seed() {
+run_seed() (
     exec bwrap --ro-bind / / --dev /dev --proc /proc \
         --tmpfs /tmp --tmpfs "$HOME" --tmpfs /run \
         --bind "$out/$1" /tmp/fuzz-out \
@@ -82,6 +90,13 @@ run_seed() {
         --setenv FUZZ_SEED "$1" --setenv FUZZ_ACTIONS "$actions" \
         --setenv FUZZ_TIMEOUT "$seconds" "${replay_args[@]}" \
         -- "$BASH" -euo pipefail -c "$(declare -f run_emacs); run_emacs"
+)
+
+run_and_record_status() {
+    local status=0
+    run_seed "$1" || status=$?
+    printf '%d\n' "$status" > "$out/$1/status"
+    return "$status"
 }
 
 # Reserve all output directories before starting any child.  Do not overwrite a run.
@@ -98,7 +113,7 @@ for current in "${seeds[@]}"; do
     mkdir -- "$out/$current" || fail "cannot reserve output directory: $out/$current"
 done
 for current in "${seeds[@]}"; do
-    run_seed "$current" > "$out/$current/run.log" 2>&1 &
+    run_and_record_status "$current" > "$out/$current/run.log" 2>&1 &
     pids+=("$!")
 done
 
