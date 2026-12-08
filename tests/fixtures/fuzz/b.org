@@ -1,0 +1,23 @@
+#+title: Small notebook
+
+* TODO Collect examples :draft:
+Keep lower case and UPPER case distinct. This *bold* label has /emphasis/
+and =code=. See [[https://example.org][a sample link]].
+
+- [ ] First item (draft)
+- [X] Second item [done]
+
+| name  | status |
+|-------+--------|
+| lower | READY  |
+| UPPER | OPEN   |
+
+** A source example
+#+begin_src emacs-lisp
+(let ((label "READY"))
+  (message "[%s] %s" label "lower"))
+#+end_src
+
+** Broken notes
+- [[unfinished link
+- A stray " starts a quotation.

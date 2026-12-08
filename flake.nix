@@ -41,6 +41,26 @@
           inherit parsePackagesFromUsePackage;
         };
 
+        apps = pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+          fuzz = let
+            runner = pkgs.writeShellApplication {
+              name = "fuzz";
+              runtimeInputs = with pkgs; [bubblewrap weston git nil coreutils];
+              inheritPath = false;
+              runtimeEnv = {
+                FUZZ_EMACS = pkgs.lib.getExe self'.packages.default;
+                FUZZ_EL = "${./tests/fuzz.el}";
+                FUZZ_FIXTURES = "${./tests/fixtures/fuzz}";
+              };
+              text = pkgs.lib.removePrefix "#!/usr/bin/env bash\n" (builtins.readFile ./tests/fuzz.sh);
+            };
+          in {
+            type = "app";
+            program = pkgs.lib.getExe runner;
+            meta.description = "Fuzz editing in a sandboxed Emacs frame";
+          };
+        };
+
         checks = let
           emacs = pkgs.lib.getExe self'.packages.default;
           ert = name: file:

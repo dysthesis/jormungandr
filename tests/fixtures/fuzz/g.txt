@@ -1,0 +1,22 @@
+A small editing notebook
+========================
+
+Keep lower and UPPER words distinct. A plain line may still have
+parentheses (one, two), brackets [left; right], or braces {x, y}.
+
+Paragraphs give motions a little room to work. Read the first sentence,
+then jump to the end. Try moving through these words BACKWARD.
+
+    This line is indented.
+    So is this line (with brackets).
+
+- First item: READY.
+- Second item: still in progress.
+- Third item: do not forget punctuation!
+
+Unfinished notes
+----------------
+This entry has an opening [bracket.
+The speech begins with a stray " and no closing mark.
+
+End of the notes.

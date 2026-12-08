@@ -1,0 +1,22 @@
+title: Small notebook
+status: READY
+labels:
+  - lower
+  - UPPER
+  - "(draft)"
+
+entries:
+  - name: left
+    count: 2
+    enabled: true
+  - name: right
+    count: 0
+    enabled: false
+
+metadata:
+  tags: ["left", "right"]
+  note: "punctuation: {x, y}"
+
+# Half-written edits below.
+unfinished: [one, two
+caption: "stray
