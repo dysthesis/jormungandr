@@ -233,13 +233,11 @@ Disable this mode to restore the previous local display settings."
           (prettify-symbols-mode 1)
           (org-modern-mode 1)
           (when org-indent-mode (org-modern-indent-mode 1))
-          ;; Headings keep their weight but not a larger size.
-          ;; Org Modern draws block names smaller by default.
-          (dolist (spec '((org-modern-block-name :height 1.0)
-                          (org-document-title :height 1.0 :weight bold)
-                          (org-level-1 :height 1.0 :weight bold)
-                          (org-level-2 :height 1.0 :weight bold)
-                          (org-level-3 :height 1.0 :weight bold)
+          ;; Headings are bold.  `+ui' keeps every face at one size.
+          (dolist (spec '((org-document-title :weight bold)
+                          (org-level-1 :weight bold)
+                          (org-level-2 :weight bold)
+                          (org-level-3 :weight bold)
                           (org-modern-symbol :family "IosevkaCadmusEmacs Nerd Font")))
             (push (apply #'face-remap-add-relative spec)
                   +org--reading-faces)))
