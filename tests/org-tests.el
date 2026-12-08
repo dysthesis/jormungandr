@@ -189,6 +189,15 @@ Prose with *emphasis*, =code=, and [[*Details][a link]].
     (org-table-next-field)
     (should (org-at-table-p))))
 
+(ert-deftest org-backward-paragraph-to-blank-first-line ()
+  "{ at the first paragraph moves to the blank first line."
+  (with-temp-buffer
+    (org-mode)
+    (insert "\nfoo\n")
+    (goto-char 2)
+    (org-backward-paragraph)
+    (should (= (point) 1))))
+
 (ert-deftest org-evil-agenda ()
   (require 'org-agenda)
   (with-temp-buffer

@@ -1,0 +1,13 @@
+--- a/org.el
++++ b/org.el
+@@ -22017,7 +22017,9 @@
+ 	  (cond
+ 	   ;; There is a blank line above.  Move there.
+ 	   ((and (org-previous-line-empty-p)
+-		 (not (org-invisible-p (1- (line-end-position 0)))))
++		 (let ((end (line-end-position 0)))
++		   (or (= end (point-min))
++		       (not (org-invisible-p (1- end))))))
+ 	    (forward-line -1))
+ 	   ;; At the beginning of the first element within a greater
+ 	   ;; element.  Move to the beginning of the greater element.
