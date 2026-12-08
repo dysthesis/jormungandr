@@ -1,0 +1,23 @@
+--- a/evil-commands.el
++++ b/evil-commands.el
+@@ -1799,12 +1799,14 @@
+       (evil-apply-on-block #'evil-invert-case beg end nil)
+     (save-excursion
+       (goto-char beg)
+-      (while (< beg end)
+-        (let ((char (following-char)))
+-          (delete-char 1)
+-          (insert-char
+-           (if (eq (upcase char) char) (downcase char) (upcase char))))
+-        (setq beg (1+ beg))))))
++      ;; Report one change for the range; its length stays the same.
++      ;; Follow point: the closure must not set BEG.
++      (combine-change-calls beg end
++        (while (< (point) end)
++          (let ((char (following-char)))
++            (delete-char 1)
++            (insert-char
++             (if (eq (upcase char) char) (downcase char) (upcase char)))))))))
+
+ (evil-define-operator evil-invert-char (beg end type)
+   "Invert case of character."

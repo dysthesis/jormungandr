@@ -40,6 +40,8 @@
         ./evil-block-insert-change-region.patch
         # An insert repeat error prevented Evil from entering Normal state.
         ./evil-insert-repeat-error.patch
+        # Case inversion ran change hooks twice for each character.
+        ./evil-invert-case-one-change.patch
       ];
     });
     # Its 230 query directories on load-path slowed every later library

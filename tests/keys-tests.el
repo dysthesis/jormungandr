@@ -152,6 +152,25 @@ to Normal state."
     (execute-kbd-macro (kbd "2 a C-w <escape>"))
     (should (evil-normal-state-p))))
 
+(ert-deftest keys-invert-case-makes-one-change ()
+  "g~ reports one change and u restores the original text."
+  (save-window-excursion
+    (with-temp-buffer
+      (switch-to-buffer (current-buffer))
+      (text-mode)
+      (evil-normal-state)
+      (insert "abc DEF")
+      (buffer-enable-undo)
+      (goto-char (point-min))
+      (let ((changes 0))
+        (add-hook 'after-change-functions
+                  (lambda (&rest _) (cl-incf changes)) nil t)
+        (execute-kbd-macro (kbd "g ~ $"))
+        (should (equal (buffer-string) "ABC def"))
+        (should (= changes 1)))
+      (execute-kbd-macro (kbd "u"))
+      (should (equal (buffer-string) "abc DEF")))))
+
 (ert-deftest keys-tree-sitter-text-objects ()
   "daf deletes the function after point; yif copies its body."
   (keys-tests--rust "fn a() {\n    1\n}\n\nfn b(x: i32) {\n    x\n}\n"
