@@ -89,6 +89,9 @@
       patches = (old.patches or []) ++ [./pdf-tools-prefetch-no-page.patch];
     });
     dape = patchElpa prev.dape [./dape-shutdown-no-wait.patch];
+    # A newline above a line whose diagnostic text was deleted failed on
+    # the deleted overlay.
+    flymake = patchElpa prev.flymake [./flymake-eol-deleted-source.patch];
     # Its autoloads defined a compilation mode before compile.el loaded,
     # which stopped the package quickstart.  It also added its newline
     # rule for pairs to every buffer, not its own.

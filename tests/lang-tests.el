@@ -45,6 +45,27 @@
     (should (equal (lang-tests--eol-text)
                    '((2 . nil) (3 . "other line"))))))
 
+(defun lang-tests--two-on-a-line (report &rest _)
+  "Report diagnostics on \"one\" and \"two\" in line 1 to REPORT, last first."
+  (funcall report
+           (list (flymake-make-diagnostic (current-buffer) 5 8 :error "second")
+                 (flymake-make-diagnostic (current-buffer) 1 4 :error "first"))))
+
+(ert-deftest lang-inline-diagnostic-survives-deleted-source ()
+  "A newline is typed above a line whose diagnostic text was deleted.
+Deleting a diagnostic's text deletes its overlay; the line's end-of-line
+overlay must not fail on it."
+  (with-temp-buffer
+    (insert "one two three\nfour\n")
+    (prog-mode)
+    (setq-local flymake-diagnostic-functions '(lang-tests--two-on-a-line))
+    (flymake-mode 1)
+    (flymake-start)
+    (delete-region 5 8)
+    (goto-char (point-min))
+    (insert "\n")
+    (should (equal (buffer-string) "\none  three\nfour\n"))))
+
 (ert-deftest lang-xref-sorted-by-file-and-line ()
   "References sort by file, then line, then column."
   (require 'xref)

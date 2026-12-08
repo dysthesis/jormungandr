@@ -1,0 +1,14 @@
+--- a/flymake.el
++++ b/flymake.el
+@@ -1617,8 +1617,10 @@
+                   (eolovs (cl-remove-if-not
+                            (lambda (o)
+                              (let ((lbound
++                                    ;; A source overlay is deleted with its text.
+                                     (cl-loop for s in (overlay-get o 'flymake-eol-source-overlays)
+-                                             minimizing (overlay-start s))))
++                                             for start = (overlay-start s)
++                                             when start minimizing start)))
+                                (and lbound (< lbound (1- probe)))))
+                            (overlays-at (line-end-position)))))
+         (goto-char start)
