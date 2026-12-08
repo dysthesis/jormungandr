@@ -28,9 +28,10 @@
     (cancel . 2) (pause . 3))
   "Weights for the action kinds enabled by the swarm.")
 
+;; C-u starts a prefix argument in this configuration.
 (defconst fuzz--motions
   '("h" "j" "k" "l" "w" "b" "e" "W" "B" "E" "0" "$" "^" "G" "g g"
-    "{" "}" "%" "H" "M" "L" "C-d" "C-u" "C-f" "C-b" "z z" "n" "N"
+    "{" "}" "%" "H" "M" "L" "C-d" "C-f" "C-b" "z z" "n" "N"
     "*" "#" "f (" "t )" ";" "," "C-o" "C-i")
   "Motion keys used alone or after an operator.")
 
@@ -146,7 +147,11 @@
 
 (defun fuzz--motion ()
   "Generate a motion with an optional count."
-  (concat (fuzz--count) (fuzz--pick fuzz--motions)))
+  (let ((motion (fuzz--pick fuzz--motions)))
+    ;; A zero after a count extends it instead of moving.
+    (if (equal motion "0")
+        motion
+      (concat (fuzz--count) motion))))
 
 (defun fuzz--type (count)
   "Return COUNT text tokens."

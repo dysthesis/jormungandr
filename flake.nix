@@ -98,6 +98,12 @@
             emacs -Q --batch -l ${./tests/tangle-tests.el} -f ert-run-tests-batch-and-exit
             touch $out
           '';
+          fuzz = pkgs.runCommand "jormungandr-fuzz-check" {nativeBuildInputs = [pkgs.emacs-pgtk];} ''
+            export HOME=$TMPDIR
+            emacs -Q --batch -l ${./tests/fuzz.el} -l ${./tests/fuzz-tests.el} \
+              --eval "(let ((fuzz--exiting t)) (ert-run-tests-batch-and-exit))"
+            touch $out
+          '';
           # Magit runs git when it loads; the check loads it to validate options.
           default = pkgs.runCommand "jormungandr-check" {nativeBuildInputs = [pkgs.git pkgs.jujutsu];} ''
             export HOME=$TMPDIR XDG_STATE_HOME=$TMPDIR/state
