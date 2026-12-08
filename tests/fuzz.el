@@ -385,6 +385,8 @@
         (pcase action
           (`(keys ,keys)
            ;; Mark events as typed, so Evil can see them in this-command-keys.
+           ;; Unlike a real C-g, an injected one is a plain key: it does
+           ;; not interrupt a running command or a `read-event'.
            (setq unread-command-events
                  (append unread-command-events
                          (mapcar (lambda (event) (cons t event)) (key-parse keys))))
