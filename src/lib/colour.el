@@ -108,9 +108,7 @@ Functions must handle nil `colour-roles'.")
 (defun colour-set-initial-frame (palette roles)
   "Set initial frame colours from PALETTE and ROLES.
 Leave a frame parameter unchanged if its role has no colour."
-  (let* ((colour-palette palette)
-         (colour-roles roles)
-         (resolved (colour-resolved-roles)))
+  (let ((resolved (colour-resolve roles (colour-resolve palette))))
     (dolist (entry '((bg . background-color) (fg . foreground-color)))
       (let ((value (cadr (assq (car entry) resolved))))
         (when (stringp value)
