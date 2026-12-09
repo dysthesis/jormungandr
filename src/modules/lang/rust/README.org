@@ -84,6 +84,8 @@ One server must see the whole Cargo workspace. The root applies only to Eglot; o
   "Return the Cargo workspace containing DIR as a project, for Eglot only."
   (when-let* (((bound-and-true-p eglot-lsp-context))
               (root (+rust-workspace-root dir)))
+    ;; Each backend's `responsible-p' runs its own code, which can signal,
+    ;; as when its program fails.  Then the project has no VC backend.
     (list 'vc (ignore-errors (vc-responsible-backend root t)) root)))
 
 (use-package project :ensure nil :defer t
