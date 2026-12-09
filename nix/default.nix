@@ -26,9 +26,11 @@
         rev = "86bd83ee1ad95f123810eb3b116beb543db1960a";
         hash = "sha256-vQzYk5qejCBehpbxkMceOMsmeLyjnAstpezZw/ZR1jQ=";
       };
-      # Keep shared advice while another Org buffer still uses it.
       patches = [
+        # Keep shared advice while another Org buffer still uses it.
         ./org-modern-indent-multibuffer.patch
+        # Draw +org's guide prefixes, which hold display properties that
+        # Emacs ignores inside a display string.
         ./org-modern-indent-display.patch
       ];
       packageRequires = [final.compat];
@@ -101,6 +103,7 @@
     pdf-tools = prev.pdf-tools.overrideAttrs (old: {
       patches = (old.patches or []) ++ [./pdf-tools-prefetch-no-page.patch];
     });
+    # Its quit waited 0.2 s for process output inside a response handler.
     dape = patchElpa prev.dape [./dape-shutdown-no-wait.patch];
     # A newline above a line whose diagnostic text was deleted failed on
     # the deleted overlay.
