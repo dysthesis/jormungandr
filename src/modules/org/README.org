@@ -9,7 +9,6 @@
 (require 'cl-lib)
 
 (use-package org :ensure nil :defer t
-  :functions (org-indent-mode)
   :defines (org-indent-mode)
   :init
   (+set org-startup-indented t

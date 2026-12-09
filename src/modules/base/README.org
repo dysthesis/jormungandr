@@ -100,7 +100,6 @@ Auto-revert does not watch Dired buffers. BSD =ls= on macOS lacks =--group-direc
 
 #+begin_src emacs-lisp
 (use-package dired :ensure nil :defer t
-  :functions (dired-hide-details-mode)
   :hook (dired-mode . dired-hide-details-mode)
   :init
   (+set dired-auto-revert-buffer 'dired-directory-changed-p

@@ -11,7 +11,7 @@ The cursor shape already shows Normal and Motion state, so hide their tags.
 #+begin_src emacs-lisp
   (use-package evil
     :demand t
-    :functions (evil-jump-forward evil-jump-backward
+    :functions (evil-jump-backward
                 evil-force-normal-state evil-ex-nohighlight evil-get-marker
                 evil-get-auxiliary-keymap)
     :init (+set evil-want-keybinding nil)
