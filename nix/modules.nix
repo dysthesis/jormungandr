@@ -54,18 +54,16 @@
   all = lib.listToAttrs (map (module: lib.nameValuePair module.name (read module)) found);
   enabled = lib.filterAttrs (_: module: module.enabled) all;
   validate = module:
-    builtins.foldl' (ok: dependency:
+    lib.all (dependency: let
+      name = lib.removePrefix "+" dependency;
+    in
       if !lib.hasPrefix "+" dependency
-      then ok
-      else let
-        name = lib.removePrefix "+" dependency;
-      in
-        if !builtins.hasAttr name all
-        then throw "${module.name}: unknown module ${dependency}"
-        else if !all.${name}.enabled
-        then throw "${module.name}: requires disabled module ${dependency}"
-        else ok)
-    true
+      then true
+      else if !builtins.hasAttr name all
+      then throw "${module.name}: unknown module ${dependency}"
+      else if !all.${name}.enabled
+      then throw "${module.name}: requires disabled module ${dependency}"
+      else true)
     module.needs;
 in
   if duplicates != []
