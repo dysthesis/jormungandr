@@ -184,7 +184,7 @@ CALLBACK and ARGS are as in `eldoc-documentation-functions'."
 (defun +rust--use-hover-echo ()
   "Replace Eglot's hover function in this Rust buffer while Eglot manages it."
   (when (derived-mode-p 'rust-ts-mode)
-    (if (bound-and-true-p eglot--managed-mode)
+    (if (eglot-managed-p)
         (when (memq #'eglot-hover-eldoc-function eldoc-documentation-functions)
           (setq-local eldoc-documentation-functions
                       (cl-substitute #'+rust-hover-eldoc-function
@@ -260,7 +260,7 @@ ARGS are passed on."
 (defun +rust--use-flymake-backend ()
   "Replace Eglot's Flymake backend in this Rust buffer while Eglot manages it."
   (when (and (derived-mode-p 'rust-ts-mode)
-             (bound-and-true-p eglot--managed-mode)
+             (eglot-managed-p)
              (memq #'eglot-flymake-backend flymake-diagnostic-functions))
     (setq-local flymake-diagnostic-functions
                 (cl-substitute #'+rust-flymake-backend #'eglot-flymake-backend
