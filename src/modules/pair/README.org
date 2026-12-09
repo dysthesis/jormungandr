@@ -49,11 +49,16 @@ does: it starts text."
        (not (seq-contains-p ";:.,=>" (char-after)))
        (not (+pair--string-end-p))))
 
+(defun +pair--string-at-opener ()
+  "Return the delimiter of the string before the opener just typed.
+As in `syntax-ppss': the quote character, t for a string fence, or
+nil.  Read the string from before the opener: in shell, \"$(\" makes
+the rest a command substitution, not the same string."
+  (nth 3 (save-excursion (syntax-ppss (1- (point))))))
+
 (defun +pair--string-end-p ()
-  "Return non-nil if the character after point ends the string at point.
-Read the string from before the opener just typed: in shell, \"$(\"
-makes the rest a command substitution, not the same string."
-  (let ((delimiter (nth 3 (save-excursion (syntax-ppss (1- (point)))))))
+  "Return non-nil if the character after point ends the string at point."
+  (let ((delimiter (+pair--string-at-opener)))
     (or (eq delimiter (char-after))
         ;; A string fence, such as Python's """.
         (and (eq delimiter t) (eq (+pair--syntax-at (point)) ?|)))))
@@ -78,7 +83,7 @@ makes the rest a command substitution, not the same string."
 There it is text, as \" in Python's \\='say \"hi\"\\=', and its closer would
 stay behind."
   (and (seq-contains-p "\"'`" char)
-       (let ((delimiter (nth 3 (save-excursion (syntax-ppss (1- (point)))))))
+       (let ((delimiter (+pair--string-at-opener)))
          (and delimiter (not (eq delimiter char))))))
 #+end_src
 
