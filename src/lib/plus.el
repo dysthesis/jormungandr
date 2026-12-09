@@ -128,14 +128,14 @@ Leave `:atomic' work queued until Emacs has been idle long enough."
                                    (list (list owner name function atomic))))))))
     (setq plus--queue (nconc (nreverse waiting) plus--queue)))
   (when plus--queue
-    (setq plus--timer
-          (run-with-idle-timer
-           (time-add (or (current-idle-time) 0)
-                     (if (seq-every-p #'plus--ready-p plus--queue)
-                         0.05
-                       (max 0.05 (- plus-atomic-idle-delay
-                                    (float-time (or (current-idle-time) 0))))))
-           nil #'plus--run-queue))))
+    (let ((idle (float-time (or (current-idle-time) 0))))
+      ;; Wake after 50 ms more idle time, or when waiting atomic work may start.
+      (setq plus--timer
+            (run-with-idle-timer
+             (if (seq-every-p #'plus--ready-p plus--queue)
+                 (+ idle 0.05)
+               (max (+ idle 0.05) plus-atomic-idle-delay))
+             nil #'plus--run-queue)))))
 
 ;;;###autoload
 (defun plus-defer-function (owner name function &optional atomic)
