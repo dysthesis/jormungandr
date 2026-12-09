@@ -9,9 +9,7 @@
 
 (dolist (pkg (sort (seq-filter (lambda (pkg) (string-prefix-p "+" (symbol-name pkg)))
                                package-activated-list)
-                   (if (getenv "JORMUNGANDR_REVERSE")
-                       (lambda (a b) (string< b a))
-                     #'string<)))
+                   :lessp #'string< :reverse (getenv "JORMUNGANDR_REVERSE")))
   (require pkg))
 
 ;;; init.el ends here
