@@ -121,7 +121,7 @@ Some syntax comes from text properties that only the language's own mode sets, f
   "Electric Pair settings that a major mode may set for its buffers.")
 
 (defvar +pair--languages (make-hash-table :test #'equal)
-  "Pairing syntax of each Org source language, or `none' without a mode.
+  "Pairing syntax of each Org source language, or nil without a mode.
 Each value is (TABLE . VARIABLES); VARIABLES are the mode's local
 values of `+pair--language-variables', as (SYMBOL . VALUE).")
 
@@ -129,26 +129,29 @@ values of `+pair--language-variables', as (SYMBOL . VALUE).")
   "Return (TABLE . VARIABLES) for Org source LANGUAGE, or nil.
 See `+pair--languages'."
   (let ((syntax (gethash language +pair--languages 'unknown)))
-    (when (eq syntax 'unknown)
-      (require 'org-src)
-      (setq syntax (or (when-let* ((mode (seq-find #'functionp
-                                                    (list (intern (concat language "-ts-mode"))
-                                                          (org-src-get-lang-mode language)))))
-                         ;; A Tree-sitter mode without its grammar signals.
-                         ;; Some modes report their setup in the echo area.
-                         (ignore-errors
-                           (let ((inhibit-message t)
-                                 (message-log-max nil))
-                             (with-temp-buffer
-                               (delay-mode-hooks (funcall mode))
-                               (cons (syntax-table)
-                                     (mapcan (lambda (symbol)
-                                               (and (local-variable-p symbol)
-                                                    (list (cons symbol (symbol-value symbol)))))
-                                             +pair--language-variables))))))
-                       'none))
-      (puthash language syntax +pair--languages))
-    (and (consp syntax) syntax)))
+    (if (eq syntax 'unknown)
+        (puthash language (+pair--language-syntax language) +pair--languages)
+      syntax)))
+
+(defun +pair--language-syntax (language)
+  "Return (TABLE . VARIABLES) from the major mode for LANGUAGE, or nil.
+Prefer LANGUAGE-ts-mode, then Org's mode for LANGUAGE."
+  (require 'org-src)
+  (when-let* ((mode (seq-find #'functionp
+                              (list (intern (concat language "-ts-mode"))
+                                    (org-src-get-lang-mode language)))))
+    ;; A Tree-sitter mode without its grammar signals.
+    ;; Some modes report their setup in the echo area.
+    (ignore-errors
+      (let ((inhibit-message t)
+            (message-log-max nil))
+        (with-temp-buffer
+          (delay-mode-hooks (funcall mode))
+          (cons (syntax-table)
+                (mapcan (lambda (symbol)
+                          (and (local-variable-p symbol)
+                               (list (cons symbol (symbol-value symbol)))))
+                        +pair--language-variables)))))))
 
 (defun +pair--org-context ()
   "Return (BEG END TABLE VARIABLES) for the Org element at point.
