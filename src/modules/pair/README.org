@@ -153,6 +153,23 @@ Prefer LANGUAGE-ts-mode, then Org's mode for LANGUAGE."
                                (list (cons symbol (symbol-value symbol)))))
                         +pair--language-variables)))))))
 
+(defun +pair--block-context (element)
+  "Return (BEG END TABLE VARIABLES) for the body of source or export ELEMENT."
+  (let ((language (+pair--language
+                   (downcase (or (org-element-property
+                                  (if (eq (org-element-type element) 'src-block)
+                                      :language
+                                    :type)
+                                  element)
+                                 "")))))
+    ;; After the #+begin_src line, not after #+name: or #+caption:.
+    (list (save-excursion (goto-char (org-element-post-affiliated element)) (pos-bol 2))
+          (save-excursion (goto-char (org-element-end element))
+                          (skip-chars-backward " \t\n")
+                          (pos-bol))
+          (or (car language) (syntax-table))
+          (cdr language))))
+
 (defun +pair--org-context ()
   "Return (BEG END TABLE VARIABLES) for the Org element at point.
 BEG and END bound the source block's body, a heading's line, or the
@@ -160,33 +177,19 @@ element; elsewhere, such as on a block's header line, the line at
 point.  TABLE is the syntax table to pair with, and VARIABLES are
 settings to bind, as (SYMBOL . VALUE)."
   (let* ((element (org-element-at-point))
-         (type (and element (org-element-type element)))
-         (beg (if element (org-element-begin element) (pos-bol)))
-         (end (if element (org-element-end element) (pos-eol)))
-         (table text-mode-syntax-table)
-         variables)
-    (when (memq type '(headline inlinetask))
-      (setq end (save-excursion (goto-char beg) (pos-eol))))
-    (when (memq type '(src-block export-block))
-      (let ((language (+pair--language
-                       (downcase (or (org-element-property
-                                      (if (eq type 'src-block) :language :type)
-                                      element)
-                                     "")))))
-        ;; After the #+begin_src line, not after #+name: or #+caption:.
-        (setq beg (save-excursion (goto-char (org-element-post-affiliated element))
-                                  (pos-bol 2))
-              end (save-excursion (goto-char end)
-                                  (skip-chars-backward " \t\n")
-                                  (pos-bol))
-              table (or (car language) (syntax-table))
-              variables (cdr language))))
-    (unless (<= beg (point) end)
-      (setq beg (pos-bol)
-            end (pos-eol)
-            table text-mode-syntax-table
-            variables nil))
-    (list beg end table variables)))
+         (context
+          (pcase (and element (org-element-type element))
+            ('nil nil)
+            ((or 'headline 'inlinetask)
+             (let ((beg (org-element-begin element)))
+               (list beg (save-excursion (goto-char beg) (pos-eol))
+                     text-mode-syntax-table nil)))
+            ((or 'src-block 'export-block) (+pair--block-context element))
+            (_ (list (org-element-begin element) (org-element-end element)
+                     text-mode-syntax-table nil)))))
+    (if (and context (<= (nth 0 context) (point) (nth 1 context)))
+        context
+      (list (pos-bol) (pos-eol) text-mode-syntax-table nil))))
 
 (defun +pair--paragraph-context ()
   "Return (BEG END TABLE VARIABLES) for the paragraph at point.
