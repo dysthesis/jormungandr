@@ -227,7 +227,7 @@
             }))
             deadnix
             alejandra
-            defuddle-cli
+            defuddle
           ];
         };
       };
