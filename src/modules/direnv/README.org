@@ -22,5 +22,5 @@ Each buffer gets its project's direnv environment, so the devshell supplies lang
 (defun +direnv-pending-p ()
   "Return non-nil while direnv is still loading this buffer's environment."
   ;; envrc records this state only in a private variable.
-  (bound-and-true-p envrc--running))
+  envrc--running)
 #+end_src

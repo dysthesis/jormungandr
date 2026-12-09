@@ -168,7 +168,7 @@ Eglot requests hints during fontification, so a window fontified before the conn
 (defvar eglot-inlay-hints-mode)
 (defun +lang--refresh-visible-hints ()
   "Ask for inlay hints in the windows that show this buffer."
-  (when (bound-and-true-p eglot-inlay-hints-mode)
+  (when eglot-inlay-hints-mode
     (dolist (window (get-buffer-window-list nil nil t))
       (jit-lock-refontify (window-start window) (window-end window)))))
 (add-hook 'eglot-managed-mode-hook #'+lang--refresh-visible-hints)
