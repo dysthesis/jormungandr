@@ -344,6 +344,8 @@ THING names the node in the documentation."
   (with-current-buffer (window-buffer (selected-window))
     (when (+evil--index-stale-p)
       (require 'consult-imenu)
+      ;; An Imenu index function can signal.  `SPC s' shows the error
+      ;; when the user asks for the index.
       (ignore-errors (consult-imenu--items))))
   nil)
 

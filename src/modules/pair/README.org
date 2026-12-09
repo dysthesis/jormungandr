@@ -525,6 +525,7 @@ END is after the closing parenthesis.  The name does not start with
       (skip-chars-forward ".:!" open)
       (when-let* ((start (point))
                   ((string-match-p "[[:alnum:]_]" (buffer-substring start open)))
+                  ;; An opener without a closer, as while typing, is not a call.
                   (end (ignore-errors (scan-lists open 1 0))))
         (list start open end)))))
 
