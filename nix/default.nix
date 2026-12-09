@@ -171,7 +171,7 @@
       turnCompilationWarningToError = true;
     };
 
-  mods = lib.listToAttrs (lib.mapAttrsToList (name: spec: lib.nameValuePair name (module spec)) discovered);
+  mods = lib.mapAttrs (_: module) discovered;
 
   # The Emacs wrapper adds package fonts to its Fontconfig search path.
   withModules = epkgs.withPackages (_: builtins.attrValues mods ++ fonts);
