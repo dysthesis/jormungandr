@@ -191,7 +191,7 @@ During startup, defer to `after-init-hook' so that theme bridges
 reload their theme once, however many modules change colours."
   (if (not after-init-time)
       (add-hook 'after-init-hook #'colour-refresh)
-    (when (bound-and-true-p colour-roles)
+    (when colour-roles
       (colour--apply colour-faces (colour-resolved-roles)))
     (run-hooks 'colour-update-hook)))
 
@@ -202,7 +202,7 @@ Each spec has the form (FACE ATTRIBUTE VALUE ...).
 A new spec replaces the existing spec for that face."
   (dolist (spec specs)
     (setf (alist-get (car spec) colour-faces) (cdr spec)))
-  (when (bound-and-true-p colour-roles)
+  (when colour-roles
     (colour--apply specs (colour-resolved-roles))))
 
 (defvar colour--updating nil
@@ -250,7 +250,7 @@ Use face names from `colour-faces' as capture names.")
   "Add registered rules for the buffer's active Tree-sitter parsers.
 The rules can override the major mode's highlighting.
 For use in `after-change-major-mode-hook'."
-  (when-let* (((bound-and-true-p treesit-font-lock-settings))
+  (when-let* ((treesit-font-lock-settings)
               ((not (memq 'colour (car treesit-font-lock-feature-list))))
               (rules (mapcan
                       (pcase-lambda (`(,language . ,queries))
