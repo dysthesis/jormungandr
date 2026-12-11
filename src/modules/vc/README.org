@@ -94,7 +94,7 @@ To-do comments of tracked files appear in the status buffer. A search process, r
 Jujutsu writes conflicts into files in its own marker style. Majutsu's conflict mode reads it, and falls back to =smerge-mode= for Git markers. VC already starts =smerge-mode= for files Git reports as conflicted.
 
 #+begin_src emacs-lisp
-(declare-function majutsu-conflict-check-enable "majutsu-conflict")
+(declare-function majutsu-conflict-ensure-mode "majutsu-conflict")
 
 (defun +vc-conflict-check ()
   "Start conflict resolution if this Jujutsu file has conflict markers."
@@ -104,7 +104,7 @@ Jujutsu writes conflicts into files in its own marker style. Majutsu's conflict 
                (goto-char (point-min))
                (re-search-forward "^<<<<<<< " nil t))
              (+vc-jj-p))
-    (majutsu-conflict-check-enable)))
+    (majutsu-conflict-ensure-mode)))
 
 (add-hook 'find-file-hook #'+vc-conflict-check)
 #+end_src
