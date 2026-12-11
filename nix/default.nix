@@ -93,11 +93,6 @@
         hash = "sha256-awNB54TikXtvH3BlMxc85MNMAhbvBALg0oMO1AhHGVA=";
       };
     });
-    # A jj warning on stderr, such as a deprecated configuration key,
-    # became part of the workspace root and broke every command.
-    majutsu = prev.majutsu.overrideAttrs (old: {
-      patches = (old.patches or []) ++ [./majutsu-jj-stderr.patch];
-    });
     # Its idle prefetch failed on a window that had no page yet, as on a
     # first display while Emacs was busy.
     pdf-tools = prev.pdf-tools.overrideAttrs (old: {
